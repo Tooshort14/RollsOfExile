@@ -132,6 +132,20 @@ for SCALE[0] in SCALES:
     for bar in ("Vertical.TScrollbar", "Horizontal.TScrollbar"):       # a list that fits had a white one
         for state in ((), ("disabled",), ("active",)):
             ck(m.ttk.Style(app).lookup(bar, "background", state) in (m.FIELD, m.CARD, m.BORDER), (bar, state))
+    # Search regex: a mod's name has room in a small window, too (26 Dec 2026: 24 pixels at 150% in a window of 1400); the number columns come back in a large one
+    app.tabs.select(next(i for i, p in enumerate(app.tabs._pages) if p["text"] == "Search regex"))
+    for wide in sorted({w for w in (1200, 1400, 1700, sw - 40) if w <= sw - 40 and w >= 1100 * min(SCALE[0], 1.25)}):
+        app.geometry(f"{wide}x900")
+        for mode, all_of in (("Waystones", 7), ("Tablet", 2), ("Gear stats", 4)):
+            app.vars["rx_mode"].set(mode)
+            app._rx_mode_changed()
+            wait(app, 250)
+            tree, there = app.rx_tree, app.rx_tree["displaycolumns"]
+            ck(tree.column("mod", "width") >= min(220 * SCALE[0], tree.winfo_width() - 80 * SCALE[0]), ("room for the mod's name", SCALE[0], wide, mode, tree.column("mod", "width"), there))
+            ck(sum(tree.column(c, "width") for c in there) <= tree.winfo_width() + 2, ("every column on the list", SCALE[0], wide, mode))
+            ck(wide < 1700 or SCALE[0] > 1.25 and wide < 1880 or len(there) == all_of, ("all columns in a large window", SCALE[0], wide, mode, there))
+    app.vars["rx_mode"].set("Waystones")
+    app._rx_mode_changed()
     # Fast mode's speed: the slider is there while Fast mode is ticked, and does what the mouse and the keys say
     app.geometry(f"{min(round(1300 * SCALE[0]), sw - 40)}x{min(round(940 * SCALE[0]), sh - 80)}")
     app.tabs.select(next(i for i, p in enumerate(app.tabs._pages) if p["text"] == "Chaos spam"))

@@ -1355,6 +1355,7 @@ His own copy went from 0.23.0 to 0.24.0 with the steps of 0.23.0's own updater: 
 - Terms: the game's own first (접두어, 등급, 경로석, 서판, 훼손된); the Forgemaster's Bench is 제련 장인의 작업대 since 1.0 (poe2db.tw/kr, 26 Dec 2026); 쿼드 보관함, 정규식, 옵션, 시세 as Korean sites and players write.
 - Still English: the other pages (steps 3 to 5), the voice in Safe, "What's new", the problem report, names like My regex and Load prices on pages that aren't done.
 - Not tried in a real Korean game or on Windows.
+- Found on the way, in English too: at 150% in a window of 1400 the stat names of Search regex had 24 pixels. `_rx_columns` hides number columns, the last one first, until the name has room (hovering shows the numbers).
 
 **Security check** (26 Dec 2026, the owner asked; fixes in 0.24.2, all in tests/smoke_security.py):
 - `BD.unpack` stops at 40 MB (388 KB of text took 770 MB before); a zip with build files and pobb.in's answer have the same limit.

@@ -519,5 +519,10 @@
 "Update available: version {#0}.": "업데이트가 있습니다: 버전 {#0}.",
 "Version {#0} is out (you have {#1}).": "버전 {#0}이(가) 나왔습니다 (현재 {#1}).",
 "You have version {#0}. No releases are published yet.": "현재 버전은 {#0}입니다. GitHub에 아직 공개된 배포판이 없습니다.",
-"Craft of Exile community estimates (craftofexile.com), imported {0}, with the drop-rate changes of patch {1} from GGG's notes": "Craft of Exile 커뮤니티 추정치(craftofexile.com, {0} 기준)에 GGG 패치 노트의 {1} 패치 확률 변경을 반영한 값"
+"Craft of Exile community estimates (craftofexile.com), imported {0}, with the drop-rate changes of patch {1} from GGG's notes": "Craft of Exile 커뮤니티 추정치(craftofexile.com, {0} 기준)에 GGG 패치 노트의 {1} 패치 확률 변경을 반영한 값",
+"Waystones {#0}%": "경로석 출현 {#0}%",
+"Rarity {#0}%": "희귀도 {#0}%",
+"Pack size {#0}%": "무리 규모 {#0}%",
+"Magic/Rare {#0}%": "마법/희귀 {#0}%",
+"Effect. {#0}%": "효율 {#0}%"
 }

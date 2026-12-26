@@ -9026,7 +9026,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         self.rx_tree.bind("<ButtonRelease-1>", self._rx_click)
         self.rx_tree.bind("<Motion>", self._rx_hover)
         self.rx_tree.bind("<Leave>", lambda e: self._rx_hover(None))
-        self.rx_sort = None
+        self.rx_tree.bind("<Configure>", lambda e: self._rx_columns(e.width))
+        self.rx_sort, self.rx_widths = None, {}
 
         right = tk.Frame(root, bg=BG, width=330)
         right.grid(row=2, column=1, sticky="nsew")
@@ -9122,16 +9123,30 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             self.rx_class_box.pack(side="left")
             cols = (("pick", "", 66), ("mod", "Stat", 300), ("t2", "T2", 118), ("t1", "T1", 118))
             self.rx_min_frame.grid_remove()
+        self.rx_tree.configure(displaycolumns="#all")
         self.rx_tree.configure(columns=[c[0] for c in cols])
         for key, title, width in cols:
             self.rx_tree.heading(key, text=title, command=lambda k=key: self._rx_sort_by(k))
             self.rx_tree.column(key, width=round(width * ui_scale(self)), minwidth=24, stretch=(key == "mod"),
                                 anchor="w" if key == "mod" else "center")
+        self.rx_widths = {key: width for key, _title, width in cols}
+        self._rx_columns()
         self.rx_sort = None
         self._rx_fill()
         self._rx_update()
         if not first:
             self._save_config(quiet=True)
+
+    def _rx_columns(self, room=0):
+        """In a small window or with large text the number columns step aside, the last one first, until a mod's text has room: hovering a mod shows its
+        numbers, too. room: the width of the list."""
+        s, room = ui_scale(self), room or int(self.rx_tree.winfo_width())
+        keep = list(self.rx_widths)
+        while room > 1 and len(keep) > 2 and room - 4 - sum(self.rx_widths[c] for c in keep if c != "mod") * s < 230 * s:
+            keep.remove("t2" if "t2" in keep else keep[-1])                # of gear's two tiers the better one stays longer
+        self.rx_tree.configure(displaycolumns=keep)
+        for c in keep:
+            self.rx_tree.column(c, width=round((self.rx_widths[c] if c != "mod" else 230) * s))
 
     def _rx_sort_by(self, col):
         if col in ("waystones", "rarity", "pack", "magic_rare", "effectiveness"):
