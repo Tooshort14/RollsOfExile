@@ -1338,6 +1338,14 @@ It found one bug that every test had missed: **the game ends its lines with \r\n
 **Released** 26 Dec 2026, 00:05 (the owner's yes from 22:43): the build took 17 minutes, 13 of them the tests. The published files were tried on the owner's PC (SHA-256 right, both exes start).
 His own copy went from 0.23.0 to 0.24.0 with the steps of 0.23.0's own updater: 58 files, the new window came up after 3 s, three new settings, none of the other 256 changed.
 
+**Korean pages, step 1** (26 Dec 2026, the owner's yes to claude/korean-update.md: a Korean speaker reads every page before it goes out, updates don't wait for Korean, only Korean for now):
+- `poe2_screen.Shown` turns stats, item names and types into the game's own words, only where they are shown: Item check, its popup, What can still roll, the stats window, the picked stats, Search regex.
+  Nobody translated anything. Behind the pages all stays English: picks, search texts, saved settings, "Copy summary".
+- `app_lang` (Settings > WINDOW > App language). A bar asks once when the game is Korean. It never switches by itself.
+- A line it can't place a number in stays English: 2 waystone and 2 tablet mods. The drop-down lists (item type, base) are English too: their text is the saved setting.
+- Not tried in a real Korean game. The five real items in tests/real_korean.txt come out word for word.
+- The player says he uses every page and would try crafting once it's Korean. Next is step 2: menu, Home, setup helper, Item check, Search regex, Settings (about 550 texts).
+
 **Security check** (26 Dec 2026, the owner asked; fixes in 0.24.2, all in tests/smoke_security.py):
 - `BD.unpack` stops at 40 MB (388 KB of text took 770 MB before); a zip with build files and pobb.in's answer have the same limit.
 - `UP.download` installs nothing without a checksum of 64 digits. It protects against damage, not against somebody with the owner's GitHub account: he has two-step login on, a lock on main is still open.

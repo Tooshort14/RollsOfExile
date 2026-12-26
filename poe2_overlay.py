@@ -249,7 +249,7 @@ def outcomes(item, pool_one, ilvl, kind, tier, omen, names, targets=(), need=1, 
         tgt = any(is_target(m[1]) for m in pool_one.get(k, []) if m[0] == fam) and targets
         best = (names.get(a["best"][1]) or ["", ""])[1]
         adds.append({"text": ("Adds " if removed else "") + stat_label(a["mod"][1], fam, names), "tier": tier_txt,
-                     "p": a["p"], "target": bool(tgt), "kind": k,
+                     "p": a["p"], "target": bool(tgt), "kind": k, "mid": a["mod"][1],
                      "range": best.replace(" / ", "\n") if best else stat_label(a["mod"][1], fam, names)})
     adds.sort(key=lambda r: (not r["target"], -r["p"]))
     if top is None:

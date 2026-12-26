@@ -39,6 +39,7 @@ import poe2_filter as FL
 import poe2_build as BD
 import poe2_lang as LN
 import poe2_search as SE
+import poe2_screen as SC
 import poe2_prices as PR
 import poe2_shop as SH
 import poe2_overlay as OV
@@ -519,6 +520,8 @@ DEFAULTS = {
     "pb_prices": "{}",               # My build: {item key: craft and buy estimates, with the time they were made}
     "g_box_view": "low",             # Craft planner stats box: low / best / range / build
     "game_lang": "English",          # the game's language, as the last copied item had it
+    "app_lang": "English",           # what the pages show stats and items in (poe2_screen.LANGUAGES)
+    "app_lang_asked": False,         # the bar that asks a player with a Korean game was answered
     "lang_learned": "{}",            # item types / bases the user named once (localized -> English, JSON)
     "queue_jobs": "[]",              # Craft queue (removed 2026-12-20): kept so saved settings stay as they are
     "st_from": "stash",              # Stash tools (removed 2026-12-20): kept so saved settings stay as they are
@@ -2350,6 +2353,7 @@ class App(tk.Tk):
     def _build_ui(self):
         self._build_update_bar()
         self.tabs = SideNav(self)
+        self._build_lang_bar()
         self.tabs.pack(fill="both", expand=True)
         self.tabs.bind("<<NotebookTabChanged>>", lambda e: self._tab_changed())
         self._build_home_tab()
@@ -3290,7 +3294,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             row.pack(fill="x", pady=1)
             mark, fg = {"nogo": ("✗ no-go", RED), "want": ("✓ wanted", GREEN)}.get(x["status"], ("", MUTED))
             tk.Label(row, text=mark, bg=CARD, fg=fg, font=("Segoe UI Semibold", 9), width=9, anchor="w").pack(side="left")
-            tk.Label(row, text=x["text"][:90], bg=CARD, fg=RED if x["status"] == "nogo" else TEXT,
+            tk.Label(row, text=self.map_text(self.mapmods[table].by_key[x["key"]])[:90], bg=CARD, fg=RED if x["status"] == "nogo" else TEXT,
                      font=("Segoe UI", 9), anchor="w").pack(side="left")
         tk.Label(box, text="Your choices live on the Search regex page: click a mod once to want it, twice for no-go.",
                  bg=CARD, fg="#5f6570", font=("Segoe UI", 8), anchor="w").pack(anchor="w", pady=(8, 0))
@@ -3401,7 +3405,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 for row in rows[:self.CR_SHOW]:
                     line = tk.Frame(col_f, bg=CARD)
                     line.pack(fill="x")
-                    tk.Label(line, text=("★ " if row["target"] else "") + row["text"][:52], bg=CARD,
+                    tk.Label(line, text=("★ " if row["target"] else "") + self.roll_text(row)[:52], bg=CARD,
                              fg=ACCENT if row["target"] else TEXT, font=("Segoe UI", 9), anchor="w").pack(side="left")
                     tk.Label(line, text=f"{row['tier']}  {row['p'] * 100:.1f}%", bg=CARD, fg=MUTED,
                              font=("Segoe UI", 9)).pack(side="right")
@@ -8035,6 +8039,10 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         if hasattr(self, "chk_trade_note"):
             self.chk_trade_note.config(text=text, fg=color)
 
+    def _item_head(self, res):
+        """A copied item's base (or its type) for a page."""
+        return self.thing(res["base"]) if res["base"] else self.thing(res["item_class"], kind=True)
+
     def check_text(self, text, popup=False):
         res = AX.analyze_item(text, self.affixes, self.pool, self.extra)
         self.chk_last = res
@@ -8045,17 +8053,18 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             self.chk_sub.config(text=f"Hover an item in the game and press {copy_name()} first.")
             self.chk_sum.config(text="")
             return res
-        title = res["base"] or res["item_class"]
+        title, seen = res["base"] or res["item_class"], self._item_head(res)
         if (res["rarity"] or "").lower() == "unique" and res.get("name") and res["name"] != title:
-            title = f"{res['name']}   ·   {title}"
-        self.chk_title.config(text=f"{title}   ·   {res['rarity'] or '?'}")
-        sub = [res["item_class"]]
+            title, seen = f"{res['name']}   ·   {title}", f"{self.thing(res['name'])}   ·   {seen}"
+        own = self._shown()
+        self.chk_title.config(text=f"{seen}   ·   {(own.rarity(res['rarity']) if own else res['rarity']) if res['rarity'] else '?'}")
+        sub = [self.thing(res["item_class"], kind=True)]
         if res["ilvl"]:
             sub.append(f"item level {res['ilvl']}")
         if res["base"]:
             g = self.pool.group(res["item_class"], res["base"])
             if g and g != "Standard":
-                sub.append(g)
+                sub.append(self.thing(g))
         self.chk_sub.config(text="   ·   ".join(sub))
         mods = res["mods"]
         good = [m for m in mods if AX.tier_of(m) in (1, 2)]
@@ -8098,9 +8107,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             body = tk.Frame(row, bg=CARD)
             body.pack(side="left", fill="x", expand=True)
             text_line = "  /  ".join(m["lines"]) or "(no text)"
-            tk.Label(body, text=text_line, bg=CARD, fg=TEXT, font=("Segoe UI", 10), anchor="w", justify="left",
-                     wraplength=grown(620)).pack(anchor="w")
-            extra = [f'"{m["name"]}"'] if m["name"] else []
+            tk.Label(body, text="  /  ".join(self.item_lines(m["lines"], text)) or text_line, bg=CARD, fg=TEXT, font=("Segoe UI", 10), anchor="w",
+                     justify="left", wraplength=grown(620)).pack(anchor="w")
+            extra = [f'"{own.affix(m["name"], self.__dict__.get("_raws", {}).get(text, "")) if own else m["name"]}"'] if m["name"] else []
             if m["flags"]:
                 extra.append(m["flags"].upper())
             if m.get("roll") is not None:
@@ -8119,8 +8128,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             body = tk.Frame(row, bg=CARD)
             body.pack(side="left", fill="x", expand=True)
             text_line = "  /  ".join(o["lines"])
-            tk.Label(body, text=text_line, bg=CARD, fg=TEXT, font=("Segoe UI", 10), anchor="w", justify="left",
-                     wraplength=grown(620)).pack(anchor="w")
+            tk.Label(body, text="  /  ".join(self.item_lines(o["lines"], text)), bg=CARD, fg=TEXT, font=("Segoe UI", 10), anchor="w",
+                     justify="left", wraplength=grown(620)).pack(anchor="w")
             tk.Label(body, text=o["label"], bg=CARD, fg=MUTED, font=("Segoe UI", 8), anchor="w").pack(anchor="w")
             self.chk_lines.append(f"[{chip}] {o['kind']}: {text_line}")
         vaal = self.vaal.read(text, res["item_class"], res["base"] or None)
@@ -8132,7 +8141,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                      ).pack(side="left", padx=(0, 8))
             body = tk.Frame(row, bg=CARD)
             body.pack(side="left", fill="x", expand=True, padx=(28, 0))
-            tk.Label(body, text=line, bg=CARD, fg=VAAL_C, font=("Segoe UI", 10), anchor="w", justify="left",
+            tk.Label(body, text=self.item_lines([line], text)[0], bg=CARD, fg=VAAL_C, font=("Segoe UI", 10), anchor="w", justify="left",
                      wraplength=grown(620)).pack(anchor="w")
             info = ["Vaal enchantment"]
             m = self.vaal.mods.get(mid) if mid else None
@@ -8406,17 +8415,17 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                      ).pack(side="left", anchor="n", padx=(0, 6))
             tk.Label(row, text="\n".join(lines), bg=CARD, fg=fg, font=("Segoe UI", 9), wraplength=grown(360),
                      justify="left").pack(side="left")
-        head = res["base"] or res["item_class"]
+        text, head = self.__dict__.get("chk_text") or "", self._item_head(res)
         if (res["rarity"] or "").lower() == "unique" and res.get("name"):
-            head = f"{res['name']}  ·  {head}"
+            head = f"{self.thing(res['name'])}  ·  {head}"
         tk.Label(inner, text=head, bg=CARD, fg=TEXT, font=("Segoe UI Semibold", 10)).pack(anchor="w")
         for m in res["mods"]:
             tier = AX.tier_of(m)
-            line(f"T{tier}" if tier else "?", self.tier_colors(tier), 4, m["lines"] or [m["name"]],
+            line(f"T{tier}" if tier else "?", self.tier_colors(tier), 4, self.item_lines(m["lines"], text) or [m["name"]],
                  PREFIX_C if m["kind"] == "Prefix" else SUFFIX_C)
         for o in res.get("other", []):
             line(f"{round(100 * o['roll'])}%" if o["roll"] is not None else "—", self.roll_colors(o["roll"]), 5,
-                 [AX.plain_line(x) for x in o["lines"]], TEXT)
+                 self.item_lines([AX.plain_line(x) for x in o["lines"]], text), TEXT)
         op = res.get("open", {})
         if op.get("cap") and res["advanced"]:
             tk.Label(inner, text=f"Open: {op['prefix']} prefix, {op['suffix']} suffix", bg=CARD, fg=MUTED,
@@ -8427,7 +8436,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             tk.Label(inner, text=label + (f"  ·  {len(wc['nogo'])} no-go" if wc["nogo"] else ""), bg=CARD, fg=col,
                      font=("Segoe UI Semibold", 11)).pack(anchor="w", pady=(4, 0))
             for bad in wc["nogo"][:3]:          # (not x: x and y hold the popup's position)
-                tk.Label(inner, text="✗ " + bad["text"], bg=CARD, fg=RED, font=("Segoe UI", 9), wraplength=grown(400),
+                tk.Label(inner, text="✗ " + self.map_text(self.mapmods["Waystones" if res["item_class"] == "Waystones" else "Tablet"].by_key[bad["key"]]), bg=CARD, fg=RED, font=("Segoe UI", 9), wraplength=grown(400),
                          justify="left").pack(anchor="w")
         b = getattr(self, "build", None)
         if b is not None and b.wears(res.get("item_class")):
@@ -9161,7 +9170,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                     st = sel.get(f["key"], "")
                     pick = "✓" if st == "want" else "✗" if st == "avoid" else ""
                     tags = (st,) if st else ("des",) if des else (kind.capitalize(),)
-                    vals = [pick, "   " + f["text"]]
+                    vals = [pick, "   " + self.map_text(f)]
                     if m == "Waystones":
                         vals += [f"{f['bonus'][k]}%" if f["bonus"].get(k) else "" for k, _ in TL.BONUS_KEYS]
                     tree.insert("", "end", iid=f["key"], values=vals, tags=tags)
@@ -9182,7 +9191,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                     st = sel.get(key, "")
                     short = lambda t: range_text(t).replace("  /  ", ", ") if t else ""
                     rune = f"  ·  {self.pool.runes.get(f.rune, {}).get('kind', '')} rune" if f.rune else ""
-                    tree.insert("", "end", iid=key, values=(st, "   " + f.label() + rune, short(f.text("T2")),
+                    tree.insert("", "end", iid=key, values=(st, "   " + self.fam_text(f) + rune, short(f.text("T2")),
                                                              short(f.text("T1"))),
                                 tags=("want",) if st else (f.affix,))
             if not fams:
@@ -9206,13 +9215,13 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             f = self.mapmods[m].by_key.get(iid)
             if f:
                 bon, say = ", ".join(f"{lbl} {f['bonus'][k]}%" for k, lbl in TL.BONUS_KEYS if f["bonus"].get(k)), self._native()
-                self.rx_hint.config(text=f"{f['text']}   ·   {bon}" + ("" if self._no_words() else
+                self.rx_hint.config(text=f"{self.map_text(f)}   ·   {bon}" + ("" if self._no_words() else
                                          f"   ·   searched as \"{(say.maps[m] if say else self.mapmods[m]).snippet(iid)}\""))
         else:
             cls = self.vars["rx_gear_class"].get()
             f = self.affixes.family(cls, *iid.split("|", 1))
             if f:
-                self.rx_hint.config(text=f"{f.label()}   ·   T1 {range_text(f.text('T1'))}"
+                self.rx_hint.config(text=f"{self.fam_text(f)}   ·   T1 {range_text(f.text('T1'))}"
                                          + (f",  T2 {range_text(f.text('T2'))}" if f.text("T2") else ""))
 
     def _rx_click(self, e):
@@ -9301,7 +9310,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             if mins and any(mins.values()):
                 notes.append(f"Totals need Ctrl+Alt+C-style header lines like \"{W.labels['rarity'] if say else 'Item Rarity:'} +45%\".")
             for mine, finds in ((want, "Also finds "), (avoid, "Also keeps out ")) if say else ():
-                twins = [keys[k]["text"] for k in W.also(mine)]
+                twins = [self.map_text(keys[k]) for k in W.also(mine)]
                 if twins:
                     notes.append(finds + ", ".join(twins[:2]) + (f" and {len(twins) - 2} more" if len(twins) > 2 else "") + ": the words are too alike.")
         else:
@@ -9318,14 +9327,14 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 if rx:
                     groups.append(rx)
                     hybrid = hybrid or " / " in f.text("T1")
-                    also.update((o.label(), 1) for o in T.also_finds(rx, f, fams) if f"{o.affix}|{o.family}" not in sel)
+                    also.update((self.fam_text(o), 1) for o in T.also_finds(rx, f, fams) if f"{o.affix}|{o.family}" not in sel)
                     top = {r["Mod ID"] for r in f.rows(want)}
                     low = [all_names.get(i, ("", ""))[1] for i in self.pool.tiers_of(f) if i not in top]
                     if any(TL.finds(rx, x) for x in low):         # their best rolls are as high as a wanted tier's lowest
                         # relics come in sizes with tiers of their own, so there "T3" would mean nothing
-                        close.setdefault("lower tiers" if cls == "Relics" else f"T{len(want) + 1}", []).append(f.label())
+                        close.setdefault("lower tiers" if cls == "Relics" else f"T{len(want) + 1}", []).append(self.fam_text(f))
                 else:
-                    skipped.append(f.label())
+                    skipped.append(self.fam_text(f))
             if want_all:
                 text = TL.join_groups(groups)
             else:
@@ -12004,7 +12013,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             r += 1
             for fam, depth in rows:
                 affix_tag(self.g_goal_box, fam.affix).grid(row=r, column=0, sticky="w")
-                tk.Label(self.g_goal_box, text=fam.label(), bg=CARD, fg=TEXT, font=("Segoe UI", 9), anchor="w").grid(
+                tk.Label(self.g_goal_box, text=self.fam_text(fam), bg=CARD, fg=TEXT, font=("Segoe UI", 9), anchor="w").grid(
                     row=r, column=1, sticky="w", padx=(4, 10))
                 tag = ("Well of Souls" if fam.desecrated else "Bloodmark" if fam.bloodforged else "Essence"
                        if fam.essence and len(fam.tier_names()) == 1 else GUIDE_DEPTHS.get(depth, "T1 or T2"))
@@ -13627,6 +13636,74 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         w = self._words() if "Rarity:" not in text else None
         return w.stat_lines(text, cls) if w else text
 
+    # ---------- the game's words on the pages (poe2_screen): only what is shown, everything behind it stays English ----------
+    def _shown(self):
+        """poe2_screen.Shown for the language the player chose, or None: English."""
+        lang, made = self.vars["app_lang"].get(), self.__dict__.setdefault("_shows", {})
+        if lang not in SC.LANGUAGES[1:]:
+            return None
+        if lang not in made:
+            say = self._native(lang)
+            made[lang] = SC.Shown(say) if say else None
+        return made[lang]
+
+    def fam_text(self, fam):
+        """A stat's name for a list."""
+        o = self._shown()
+        return o.stat([r["Mod ID"] for r in fam.rows(fam.tier_names())], fam.label()) if o else fam.label()
+
+    def roll_text(self, row):
+        """A mod that an orb can put on (poe2_overlay.outcomes)."""
+        o, text = self._shown(), row["text"].removeprefix("Adds ")
+        return o.stat([row["mid"]], text) if o and row.get("mid") else row["text"]
+
+    def map_text(self, f):
+        """The same for a waystone's or tablet's mod (poe2_tools.MapMods)."""
+        o = self._shown()
+        return o.spans(f["tiers"][0]["id"], f["tiers"][0]["text"], f["text"]) if o else f["text"]
+
+    def item_lines(self, lines, text=""):
+        """Lines of an item for a page. text: the item as the app reads it."""
+        o = self._shown()
+        return o.lines(lines, self.__dict__.get("_raws", {}).get(text, "")) if o else lines
+
+    def thing(self, english, kind=False):
+        """An item's name, or its type (kind)."""
+        o = self._shown()
+        return (o.kind(english) if kind else o.name(english)) if o and english else english
+
+    def _build_lang_bar(self):
+        """Asks once, in both languages, when the game is in one that the pages can show. It only lies there: no window over the game, no change by itself."""
+        self.lang_bar = bar = tk.Frame(self, bg=BORDER)
+        inner = tk.Frame(bar, bg=CARD, padx=12, pady=8)
+        inner.pack(fill="x", padx=1, pady=1)
+        tk.Label(inner, text="옵션과 아이템 이름을 게임처럼 한국어로 표시할까요? (메뉴는 아직 영어예요)\nShow stats and items in Korean, like your game? (The menus are still in English.)", bg=CARD, fg=ACCENT,
+                 font=("Segoe UI Semibold", 10), anchor="w", justify="left").pack(side="left")
+        ttk.Button(inner, text="English", command=lambda: self._lang_answer("English")).pack(side="right")
+        ttk.Button(inner, text="한국어", style="Accent.TButton", command=lambda: self._lang_answer("한국어")).pack(side="right", padx=(0, 6))
+        self.after(1500, self._lang_offer)
+
+    def _lang_offer(self):
+        if self.vars["game_lang"].get() in SC.LANGUAGES[1:] and not self.vars["app_lang_asked"].get() and self.vars["app_lang"].get() == "English":
+            self.lang_bar.pack(fill="x", padx=12, pady=(8, 0), before=self.tabs)
+
+    def _lang_answer(self, lang):
+        self.lang_bar.pack_forget()
+        self.vars["app_lang"].set(lang)
+        self._app_lang_changed()
+
+    def _app_lang_changed(self):
+        """Fills what is on the screen again. The player's picks, searches and a run stay as they are."""
+        self.vars["app_lang_asked"].set(True)
+        self.lang_bar.pack_forget()
+        self._save_config(quiet=True)
+        self._rx_fill()
+        self._rx_update()
+        self._refresh_targets()
+        self._ta_refresh_targets()
+        if self.__dict__.get("chk_text"):
+            self.check_text(self.chk_text)
+
     def game_words(self, ids):
         """What a game in another language calls these mods, for the search boxes above the app's lists, which are in English: small letters, "" in an
         English game. ids: mod ids."""
@@ -14411,6 +14488,14 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         InfoIcon(lr, "Seen from the items you copy and the game's log: nothing to choose. When it isn't English, the app reads your items with the game's own words "
                      f"for {len(LN.RARITY) - 1} other languages. A run stops when an item has a line it doesn't know.").pack(side="left", padx=(6, 0))
 
+        ar = ttk.Frame(f, style="Card.TFrame")
+        ar.grid(row=3, column=0, sticky="w", pady=(8, 0))
+        ttk.Label(ar, text="App language", style="TLabel").pack(side="left")
+        box = ttk.Combobox(ar, textvariable=self.vars["app_lang"], values=SC.LANGUAGES, state="readonly", width=10)
+        box.pack(side="left", padx=(12, 0))
+        box.bind("<<ComboboxSelected>>", lambda e: self._app_lang_changed())
+        InfoIcon(ar, "What the app shows stats, item names and item types in. The Korean words are the game's own. Menus, buttons and help are still in English.").pack(side="left", padx=(6, 0))
+
         c1, f1 = self._card(sl, "CLICKING AND READING")
         c1.pack(fill="x", pady=(0, 12))
         ttk.Label(f1, text="In milliseconds (1000 = 1 second). Try larger numbers when a run misses clicks or can't read your item.",
@@ -14637,7 +14722,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                      font=("Segoe UI Semibold", 9), width=6).pack(side="left", padx=(0, 8))
             affix_tag(row, fam.affix).pack(side="left")
             rng = range_text(fam.text("T1")) if t1 else f"{range_text(fam.text('T2'))}  to  {range_text(fam.text('T1'))}"
-            tk.Label(row, text=fam.label(), bg=CARD, fg=TEXT, font=("Segoe UI", 10), anchor="w").pack(side="left")
+            tk.Label(row, text=self.fam_text(fam), bg=CARD, fg=TEXT, font=("Segoe UI", 10), anchor="w").pack(side="left")
             tk.Label(row, text=rng, bg=CARD, fg=MUTED, font=("Segoe UI", 9), anchor="w").pack(side="left", padx=(10, 0))
         n = self.need_max()
         self.need_box.config(values=[str(i) for i in range(1, n + 1)])
@@ -15137,7 +15222,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                      font=("Segoe UI Semibold", 9), width=6).pack(side="left", padx=(0, 8))
             affix_tag(row, fam.affix).pack(side="left")
             rng = range_text(fam.text("T1")) if t1 else f"{range_text(fam.text('T2'))}  to  {range_text(fam.text('T1'))}"
-            tk.Label(row, text=fam.label(), bg=CARD, fg=TEXT, font=("Segoe UI", 10), anchor="w").pack(side="left")
+            tk.Label(row, text=self.fam_text(fam), bg=CARD, fg=TEXT, font=("Segoe UI", 10), anchor="w").pack(side="left")
             tk.Label(row, text=rng, bg=CARD, fg=MUTED, font=("Segoe UI", 9), anchor="w").pack(side="left", padx=(10, 0))
         n = self.need_max("ta")
         self.ta_need_box.config(values=[str(i) for i in range(1, n + 1)])
@@ -17894,6 +17979,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                     self.lang_note.config(text=msg[1])
                     self.maps.language(msg[1])
                     self._save_config(quiet=True)
+                    self._lang_offer()
                     if not self.__dict__.get("rx_own"):              # the search texts on the pages are made again; the player's own stays
                         self._rx_update()
                     if self.vaal_targets:
@@ -19743,7 +19829,7 @@ class StatPicker(tk.Toplevel):
         sec = {"title": title, "head": head, "body": body, "open": True}
         head.bind("<Button-1>", lambda e, s=sec: self._toggle_section(s))
         for c in classes:
-            lbl = tk.Label(body, text=c, bg=CARD, fg=TEXT, font=("Segoe UI", 10), anchor="w", padx=24, pady=3,
+            lbl = tk.Label(body, text=self.app.thing(c, kind=True), bg=CARD, fg=TEXT, font=("Segoe UI", 10), anchor="w", padx=24, pady=3,
                            cursor="hand2")
             lbl.pack(fill="x")
             lbl.bind("<Button-1>", lambda e, c=c: self._select_class(c))
@@ -19772,7 +19858,7 @@ class StatPicker(tk.Toplevel):
         for c, lbl in self.side_items.items():
             lbl.config(bg=SELECT if c == cls else CARD, fg=TEXT,
                        font=("Segoe UI Semibold", 10) if c == cls else ("Segoe UI", 10))
-        self.cls_lbl.config(text=cls)
+        self.cls_lbl.config(text=self.app.thing(cls, kind=True))
         runes = self.pool.runes_for(cls)
         self.rune_box.config(values=[NO_RUNE] + [self.app._rune_label(r) for r in runes])
         r = self.app._rune_from_label(self.rune_var.get())
@@ -19963,7 +20049,7 @@ class StatPicker(tk.Toplevel):
                 mark = "✓  " if id(fam) in chosen else "    "
                 if fam.essence or fam.desecrated or fam.bloodforged:
                     kind = "essence" if fam.essence else "Bloodmark" if fam.bloodforged else "Well of Souls"
-                    vals = (mark + fam.label() + f"  ·  {kind} only", range_text(fam.text("T1")) or fam.text("T1"),
+                    vals = (mark + self.app.fam_text(fam) + f"  ·  {kind} only", range_text(fam.text("T1")) or fam.text("T1"),
                             (range_text(fam.text("T2")) or fam.text("T2")) if fam.text("T2") else "-",
                             kind, kind)
                     iid = self.tree.insert("", "end", values=vals, tags=("chosen",) if id(fam) in chosen else
@@ -19973,7 +20059,7 @@ class StatPicker(tk.Toplevel):
                     continue
                 o1 = self._row_odds(pool, fam, ("T1",), ilvl)
                 o2 = self._row_odds(pool, fam, ("T1", "T2"), ilvl)
-                vals = (mark + fam.label() + (f"  ·  {self.pool.runes.get(fam.rune, {}).get('kind', '')}"
+                vals = (mark + self.app.fam_text(fam) + (f"  ·  {self.pool.runes.get(fam.rune, {}).get('kind', '')}"
                                               if fam.rune else ""), range_text(fam.text("T1")),
                         range_text(fam.text("T2")) if fam.text("T2") else "-",
                         self._odds_text(o1), self._odds_text(o2))
@@ -20183,7 +20269,7 @@ class StatPicker(tk.Toplevel):
                 cb.bind("<<ComboboxSelected>>", lambda e: self._recalc())
             affix_tag(row, fam.affix).pack(side="left", padx=(10, 0))
             ttk.Button(row, text="Remove", width=8, command=lambda f=fam: self._remove(f)).pack(side="right")
-            tk.Label(row, text=fam.label(), bg=CARD, fg=TEXT, font=("Segoe UI", 10), anchor="w").pack(side="left")
+            tk.Label(row, text=self.app.fam_text(fam), bg=CARD, fg=TEXT, font=("Segoe UI", 10), anchor="w").pack(side="left")
         n = max_need([f for f, _ in self.chosen], 1 if self.ta else self._slots(), self.pool) if self.chosen else 1
         if self.guide:
             n_any = sum(1 for f, _v in self.chosen if self.group_of.get(f) and self.group_of[f].get() == "Any of")
