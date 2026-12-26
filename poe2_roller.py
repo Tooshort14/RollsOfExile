@@ -2050,6 +2050,7 @@ class App(tk.Tk):
         self._mk_busy, self._mk_fetching = False, False
         self._log_thread = None                      # the one that reads the game's log; another one here, or none: it ends
         self.voice = VO.Voice() if SAFE else None
+        self._use_texts()
         TU.watch()                                   # before anything asks a website
         self._build_ui()
         self.attributes("-topmost", self.vars["on_top"].get())
@@ -3405,10 +3406,10 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 for row in rows[:self.CR_SHOW]:
                     line = tk.Frame(col_f, bg=CARD)
                     line.pack(fill="x")
-                    tk.Label(line, text=("★ " if row["target"] else "") + self.roll_text(row)[:52], bg=CARD,
-                             fg=ACCENT if row["target"] else TEXT, font=("Segoe UI", 9), anchor="w").pack(side="left")
                     tk.Label(line, text=f"{row['tier']}  {row['p'] * 100:.1f}%", bg=CARD, fg=MUTED,
                              font=("Segoe UI", 9)).pack(side="right")
+                    tk.Label(line, text=("★ " if row["target"] else "") + self.roll_text(row)[:52], bg=CARD,
+                             fg=ACCENT if row["target"] else TEXT, font=("Segoe UI", 9), anchor="w").pack(side="left")
                 if len(rows) > self.CR_SHOW:
                     rest = rows[self.CR_SHOW:]
                     tk.Label(col_f, text=f"+ {len(rest)} more ({sum(r['p'] for r in rest) * 100:.0f}%)", bg=CARD,
@@ -3582,7 +3583,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             chips.append(("League", self.book.league))
         x = w - 24 * s
         for title, val in reversed(chips):
-            tw = (max(len(val), len(title)) * 8 + 34) * s
+            shown = lambda t, font: int(c.tk.call("font", "measure", font, SC.say(t)))
+            tw = max((max(len(val), len(title)) * 8 + 34) * s, 32 * s + max(shown(title, ("Segoe UI", 9)), shown(val, ("Segoe UI Semibold", 13))))
             c.create_rectangle(x - tw, cy - 30 * s, x, cy + 30 * s, fill="#1d1b17", outline="#4a3d22")
             c.create_text(x - tw + 16 * s, cy - 10 * s, text=title, anchor="w", fill=MUTED, font=("Segoe UI", 9))
             c.create_text(x - tw + 16 * s, cy + 10 * s, text=val, anchor="w", fill=ACCENT, font=("Segoe UI Semibold", 13))
@@ -9138,7 +9140,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
 
     def _rx_section(self, iid, title, n, tag, ncols):
         """A heading row (not clickable) above a group of mods."""
-        self.rx_tree.insert("", "end", iid=iid, values=["", f"{title}   ·   {n}"] + [""] * (ncols - 2), tags=(tag,))
+        self.rx_tree.insert("", "end", iid=iid, values=["", f"{SC.say(title)}   ·   {n}"] + [""] * (ncols - 2), tags=(tag,))
 
     def _rx_fill(self):
         tree = self.rx_tree
@@ -13647,6 +13649,30 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             made[lang] = SC.Shown(say) if say else None
         return made[lang]
 
+    def _texts(self, lang):
+        """The app's own texts in a language (data/App_text_*.json), or None: English, also when the file is missing or damaged."""
+        try:
+            with open(os.path.join(APP_DIR, "data", SC.FILES[lang]), encoding="utf-8") as f:
+                pairs = json.load(f)
+            return SC.Texts({k: v for k, v in pairs.items() if isinstance(v, str)}, self._game_name)
+        except (KeyError, OSError, ValueError, AttributeError):
+            return None
+
+    def _game_name(self, english):
+        """What the game calls an orb, a base or an item type in the app's language, or None: it has no such thing."""
+        o = self._shown() if len(english) < 60 else None
+        got = o and next((g for g in (o.kind(english), o.kind(english.title())) if g not in (english, english.title())), "")
+        if o and not got and english[:1].isupper():
+            got = o.name(english)
+        return got if got and got != english else None
+
+    def _use_texts(self):
+        """The language of menus, buttons and help, as Settings has it. An English app is left exactly as tkinter makes it."""
+        texts = self._texts(self.vars["app_lang"].get())
+        if texts:
+            SC.hook(tk, ttk)
+        SC.use(texts)
+
     def fam_text(self, fam):
         """A stat's name for a list."""
         o = self._shown()
@@ -13677,7 +13703,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         self.lang_bar = bar = tk.Frame(self, bg=BORDER)
         inner = tk.Frame(bar, bg=CARD, padx=12, pady=8)
         inner.pack(fill="x", padx=1, pady=1)
-        tk.Label(inner, text="옵션과 아이템 이름을 게임처럼 한국어로 표시할까요? (메뉴는 아직 영어예요)\nShow stats and items in Korean, like your game? (The menus are still in English.)", bg=CARD, fg=ACCENT,
+        tk.Label(inner, text="프로그램을 한국어로 표시할까요? (일부 페이지는 아직 영어예요)\nShow the app in Korean, like your game? (Some pages are still in English.)", bg=CARD, fg=ACCENT,
                  font=("Segoe UI Semibold", 10), anchor="w", justify="left").pack(side="left")
         ttk.Button(inner, text="English", command=lambda: self._lang_answer("English")).pack(side="right")
         ttk.Button(inner, text="한국어", style="Accent.TButton", command=lambda: self._lang_answer("한국어")).pack(side="right", padx=(0, 6))
@@ -13697,6 +13723,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         self.vars["app_lang_asked"].set(True)
         self.lang_bar.pack_forget()
         self._save_config(quiet=True)
+        self._use_texts()
+        SC.redraw(self)
+        self._home_hero()                              # its boxes are as wide as their texts
         self._rx_fill()
         self._rx_update()
         self._refresh_targets()
@@ -14494,7 +14523,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         box = ttk.Combobox(ar, textvariable=self.vars["app_lang"], values=SC.LANGUAGES, state="readonly", width=10)
         box.pack(side="left", padx=(12, 0))
         box.bind("<<ComboboxSelected>>", lambda e: self._app_lang_changed())
-        InfoIcon(ar, "What the app shows stats, item names and item types in. The Korean words are the game's own. Menus, buttons and help are still in English.").pack(side="left", padx=(6, 0))
+        InfoIcon(ar, "What the app shows its texts in. Stats, items and orbs are in the game's own words. The menu, Home, Item check, Search regex and "
+                     "Settings are in Korean; the other pages are still mostly in English.").pack(side="left", padx=(6, 0))
 
         c1, f1 = self._card(sl, "CLICKING AND READING")
         c1.pack(fill="x", pady=(0, 12))

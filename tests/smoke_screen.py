@@ -13,6 +13,7 @@ def check(c, msg):
     ok += 1
 real = [AX.plain_copy(t) for t in open(os.path.join(ROOT, "tests", "real_korean.txt"), encoding="utf-8").read().strip("\n").split("\n=====\n")]
 a = m.App(); a.clog.enabled = False; a._save_config = lambda **k: None; a.lang_bar = mock.MagicMock()
+SC.hook = SC.redraw = lambda *x: None                      # the app's own texts need real windows: smoke_korean.py
 own = lambda on: a.vars["app_lang"].set(KO if on else "English")
 labels = []
 def shown(go):
@@ -42,6 +43,23 @@ for raw in real:
     check(re.search("[가-힣]", head) and not re.search("Ring|Amulet|Waystone|Tablet|Rare|Unique|Sapphire", head), head)
     check(sum(bool(re.search("[가-힣]", t)) for t in got) >= len(res["mods"]), got)
     check(all(not re.search("[가-힣]", t) for t in a.chk_lines), ("what is copied for a friend or a report stays English", a.chk_lines))
+a._home_hero = lambda: None
+# 2026-12-26: a tablet with 1 use left was shown with 10: the lists have the whole line, with a number of their own
+for n in ("1 use", "4 uses", "10 uses"):
+    got = " ".join(a.item_lines(["Adds Irradiated to a Map", n + " remaining"])); check(re.findall(r"\d+", got) == [n.split()[0]] and not re.search("[a-z]{3}", got), got)
+raw = "{ 고정 속성 부여 }\n지도에 방사능 노출 추가, 잔여 사용 횟수 4회"
+got = " ".join(a._shown().lines(["Adds Irradiated to a Map", "4 uses remaining"], raw)); check("4회" in got and "10" not in got, got)
+def numbers(t): return sorted(float(x) for x in re.findall(r"\d+(?:\.\d+)?", t))
+odd = english_too = 0
+for raw in open(os.path.join(ROOT, "tests", "real_items.txt"), encoding="utf-8").read().strip("\n").split("\n=====\n"):
+    res = AX.analyze_item(AX.plain_copy(raw), a.affixes, a.pool, a.extra)
+    for mod in res["mods"] + res.get("other", []):
+        here = " ".join(a.item_lines(mod["lines"])); en = " ".join(mod["lines"]); more = numbers(here)
+        for x in numbers(en): check(x in more, ("a number got lost", en, here)); more.remove(x)
+        check(more in ([], [1.0], [2.0]) and (not more or re.search(r"\ban?\b|twice|per second", en, re.I)), ("a number that the item doesn't have", en, here))
+        odd += 1; english_too += not re.search("[가-힣]", here)
+check(a.item_lines(["Players have 37(40-36)% less Recovery Rate of Life and Energy Shield"])[0].count("37(40-36)%") == 1, "the item's own roll, not only the range")
+check(odd > 200 and english_too <= 3, (odd, english_too))
 check(lines == 31 and names > 15, (lines, names))
 jewel = a._tr(real[4]); got = shown(lambda: a.check_text(jewel))
 check(not [t for t in got if "increased" in t or "Adds" in t] and not any("Lethal" in t for t in got), ("what can still roll", got))

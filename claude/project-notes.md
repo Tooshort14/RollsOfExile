@@ -1342,9 +1342,19 @@ His own copy went from 0.23.0 to 0.24.0 with the steps of 0.23.0's own updater: 
 - `poe2_screen.Shown` turns stats, item names and types into the game's own words, only where they are shown: Item check, its popup, What can still roll, the stats window, the picked stats, Search regex.
   Nobody translated anything. Behind the pages all stays English: picks, search texts, saved settings, "Copy summary".
 - `app_lang` (Settings > WINDOW > App language). A bar asks once when the game is Korean. It never switches by itself.
-- A line it can't place a number in stays English: 2 waystone and 2 tablet mods. The drop-down lists (item type, base) are English too: their text is the saved setting.
+- A line it can't place a number in stays English: 2 waystone and 2 tablet mods. `Shown.line` never shows a number the item doesn't have (a tablet with 1 use left came out with 10, found before any release).
 - Not tried in a real Korean game. The five real items in tests/real_korean.txt come out word for word.
-- The player says he uses every page and would try crafting once it's Korean. Next is step 2: menu, Home, setup helper, Item check, Search regex, Settings (about 550 texts).
+- The player says he uses every page and would try crafting once it's Korean.
+
+**Korean pages, step 2** (26 Dec 2026, built, not released: a Korean speaker reads it first): menu, Home, Item check and its popup, Search regex, Settings, the setup helper, the update bar.
+- `data/App_text_ko.json`: {English: Korean}, about 520 texts. `{0}` takes anything, `{#0}` only a number: use that in short texts, or "{0} suffix" swallows sentences of other pages.
+- `poe2_screen.hook` turns the text on its way into tkinter (Misc._options, table headings, window titles, drop-downs). The code never sees Korean: `cget("text")`, `box.get()` and every setting stay English.
+  An English app doesn't get the hook at all. Rows of a table don't pass it: `SC.say(text)` there.
+- A drop-down has a variable of its own for what it shows (`_seen`); two words that would look the same in Korean stay English in it.
+- **To add a page:** put its texts in the file, run tests/smoke_korean.py (no number, key or name lost), look at 100, 125 and 150%. Names of orbs, bases and item types come from the game's words by themselves.
+- Terms: the game's own first (접두어, 등급, 경로석, 서판, 훼손된); the Forgemaster's Bench is 제련 장인의 작업대 since 1.0 (poe2db.tw/kr, 26 Dec 2026); 쿼드 보관함, 정규식, 옵션, 시세 as Korean sites and players write.
+- Still English: the other pages (steps 3 to 5), the voice in Safe, "What's new", the problem report, names like My regex and Load prices on pages that aren't done.
+- Not tried in a real Korean game or on Windows.
 
 **Security check** (26 Dec 2026, the owner asked; fixes in 0.24.2, all in tests/smoke_security.py):
 - `BD.unpack` stops at 40 MB (388 KB of text took 770 MB before); a zip with build files and pobb.in's answer have the same limit.
