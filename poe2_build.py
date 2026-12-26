@@ -21,6 +21,20 @@ _SKIP = re.compile(r"^(Rarity|Unique ID|Item Level|Quality|Sockets|Rune|LevelReq
                    r"Energy Shield|Ward|Spirit|Corrupted|Mirrored|Item Class|Crafted|Talisman)", re.I)
 
 
+MOST = 40_000_000                                   # bytes: a build with every item set and gem is about 1 MB
+
+
+def unpack(raw, most=MOST):
+    """zlib's data, but never more than most: a short pasted code can unpack to gigabytes. Raises ValueError, also when it's cut off."""
+    d = zlib.decompressobj()
+    out = d.decompress(raw, most + 1)
+    if len(out) > most:
+        raise ValueError("it is far too big")
+    if not d.eof:
+        raise ValueError("it is cut off")
+    return out
+
+
 def decode(code):
     """The build XML from an export code (also accepts the XML itself)."""
     code = (code or "").strip()
@@ -28,7 +42,7 @@ def decode(code):
         return code
     raw = code.replace("-", "+").replace("_", "/")
     raw += "=" * (-len(raw) % 4)
-    return zlib.decompress(base64.b64decode(raw)).decode("utf-8", errors="replace")
+    return unpack(base64.b64decode(raw)).decode("utf-8", errors="replace")
 
 
 def encode(xml):

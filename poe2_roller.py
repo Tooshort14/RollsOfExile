@@ -98,7 +98,7 @@ except Exception as _e:          # pragma: no cover - depends on the PC
 APP_NAME = "Rolls of Exile Safe" if SAFE else "Rolls of Exile"
 TAGLINE = "Your crafting buddy for PoE2."
 FORMERLY = "Formerly PoE2 Roller"           # shown for a few releases after the rename (2026-12-20)
-APP_VERSION = "0.24.1"
+APP_VERSION = "0.24.2"
 IS_MAC = sys.platform == "darwin"
 IS_WIN = sys.platform.startswith("win")
 COPY_KEYS = ("command", "alt", "c") if IS_MAC else ("ctrl", "alt", "c")   # PoE2's advanced item copy
@@ -20563,7 +20563,7 @@ def save_screen(bbox, path):
           "$g = [System.Drawing.Graphics]::FromImage($b); "
           f"$g.CopyFromScreen({x1}, {y1}, 0, 0, $b.Size); "
           f"$b.Save('{path}', [System.Drawing.Imaging.ImageFormat]::Png)")
-    subprocess.run(["powershell", "-NoProfile", "-Command", ps], timeout=30,
+    subprocess.run([AL.powershell(), "-NoProfile", "-Command", ps], timeout=30,
                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
 

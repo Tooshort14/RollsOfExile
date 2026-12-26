@@ -1,6 +1,14 @@
-### New in 0.24.1
+### New in 0.24.2
 
 **You have 0.23.0 or older, and the app is in a folder with signs like ( ) & % or letters like ü or 한 in its path?** Then download this version by hand this one time: the old updater closes the app there and can't open it again.
+
+**Safer, in both editions** (from a check of the whole app; nobody was harmed by any of this)
+- **Updates:** a version without its checksum isn't installed.
+- **Pasted codes and build files:** one that unpacks to something huge is refused. It could freeze the app.
+- **Damage check:** Path of Building's code can only calculate now. It can't reach files or programs on your PC.
+- **Windows' own PowerShell** is used for notifications, never a file of that name beside the app.
+
+### New in 0.24.1
 
 **If your game isn't in English**
 - **My regex (Full):** the app knows your game's words now and shows the stats, tiers, odds and cost of your text. English words find nothing in your game and used up every orb. Now it asks before the first one.

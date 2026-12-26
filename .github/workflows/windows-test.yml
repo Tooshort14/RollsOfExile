@@ -32,8 +32,8 @@ jobs:
       TEXT_SIZE: ${{ matrix.text }}
       SHOTS: ${{ github.workspace }}/results
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262      # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065      # v5
         with: {python-version: '3.12'}
       - run: pip install -r requirements.txt pillow pywin32
       - name: A screen as large as a player's
@@ -49,7 +49,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/his"
           POE2ROLLER_EDITION=safe timeout 400 python tests/window_upgrades.py "$RUNNER_TEMP/his"
           POE2ROLLER_EDITION=full timeout 200 python tests/window_upgrades.py "$RUNNER_TEMP/his" again
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02      # v4
         if: ${{ !cancelled() }}
         with:
           name: pictures-${{ matrix.text }}
@@ -71,8 +71,8 @@ jobs:
     env:
       WINDOW_TESTS: "1"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262      # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065      # v5
         with: {python-version: '3.12'}
       - run: pip install -r requirements.txt pillow pywin32
       - name: A screen as large as a player's
@@ -87,8 +87,8 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262      # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065      # v5
         with: {python-version: '3.12'}
       - run: pip install -r requirements.txt pillow pywin32
       - name: A screen as large as a player's

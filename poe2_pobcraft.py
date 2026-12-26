@@ -16,7 +16,7 @@ import zipfile
 import xml.etree.ElementTree as ET
 
 from poe2_affixes import data_slots, template, ladders, req_text
-from poe2_build import decode
+from poe2_build import MOST, decode
 
 UA = "RollsOfExile/{ver} (+https://github.com/Tooshort14/RollsOfExile)"
 POBB_RAW = "https://pobb.in/{id}/raw"
@@ -57,7 +57,10 @@ def fetch_code(url, version, opener=None, timeout=15):
     """The PoB code behind a pobb.in raw link: one request, made when the player clicks."""
     req = urllib.request.Request(url, headers={"User-Agent": UA.format(ver=version)})
     with (opener or urllib.request.urlopen)(req, timeout=timeout) as r:
-        return r.read().decode("utf-8", errors="replace").strip()
+        got = r.read(MOST + 1)
+    if len(got) > MOST:
+        raise ValueError("the answer is far too big")
+    return got.decode("utf-8", errors="replace").strip()
 
 
 # ------------------------------------------------------------------------------------------------- items
@@ -320,7 +323,10 @@ def load_build_file(path):
     stem = os.path.splitext(os.path.basename(path))[0]
     if path.lower().endswith(".zip"):
         with zipfile.ZipFile(path) as z:
-            files = [(n, z.read(n)) for n in z.namelist() if n.lower().endswith(".build")]
+            inside = [i for i in z.infolist() if i.filename.lower().endswith(".build")]
+            if sum(i.file_size for i in inside) > MOST:          # what is unpacked is never more than the zip says: zipfile stops there
+                raise ValueError("That zip is far too big to be a build.")
+            files = [(i.filename, z.read(i)) for i in inside]
         if not files:
             raise ValueError("That zip has no .build files in it.")
         return PlannerBuild(files, stem)

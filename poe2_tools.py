@@ -14,6 +14,7 @@ import re
 import zlib
 
 from poe2_affixes import template, eligible, is_corrupted, target_ids, CHAOS_TIERS, ORB_TIERS
+from poe2_build import unpack
 
 # ---------------------------------------------------------------------------------------------------------------
 # regex helpers
@@ -362,7 +363,7 @@ def read_code(text):
     kind = {v: k for k, v in SHARE_KINDS.items()}.get(m.group(1))
     body = re.sub(r"\s+", "", m.group(2))
     try:
-        payload = json.loads(zlib.decompress(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4))))
+        payload = json.loads(unpack(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4))))
     except Exception:
         raise ValueError("The code is cut off or damaged: copy all of it.")
     if kind is None or not isinstance(payload, dict):

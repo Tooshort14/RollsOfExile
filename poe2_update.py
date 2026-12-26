@@ -5,7 +5,7 @@ A release is tagged like v0.6.3 and has these files attached:
 - RollsOfExile.exe             the single-file version
 - RollsOfExile-Safe-<version>.zip and RollsOfExile-Safe.exe: the same for the Safe edition (no automation). Each
   edition only ever downloads its own files, so an update never turns one into the other.
-- <file>.sha256                checksum next to each file; checked when present
+- <file>.sha256                checksum next to each file; without it, or with another one, nothing is installed
 The Safe edition for Linux and Mac (there is no Full one) has a project of its own, OTHER_REPO, so nobody on Windows can take the wrong file
 (owner's decision, 23 Dec 2026). Its files: RollsOfExile-Safe-Linux and RollsOfExile-Safe-Mac.zip. Each system only asks its own project.
 The rename bridge (from 0.16.0): each release also carries byte-identical copies under the old names
@@ -130,11 +130,13 @@ def notes_lines(text):
 
 
 def download(url, dest, sha_url=None, progress=None, min_size=1000):
-    """Download url to dest; check its SHA-256 when sha_url is given. progress(done, total)."""
-    expected = None
+    """Download url to dest and compare it with its published SHA-256. Without one nothing is downloaded. progress(done, total)."""
+    expected = ""
     if sha_url:
         with _get(sha_url) as r:
-            expected = r.read().decode("utf-8", "replace").split()[0].strip().lower()
+            expected = (r.read(300).decode("utf-8", "replace").split() or [""])[0].lower()
+    if not re.fullmatch(r"[0-9a-f]{64}", expected):
+        raise RuntimeError("This version has no checksum on GitHub, so it wasn't installed. Try again later.")
     h = hashlib.sha256()
     with _get(url, timeout=30) as r, open(dest, "wb") as f:
         total = int(r.headers.get("Content-Length") or 0)
@@ -148,7 +150,7 @@ def download(url, dest, sha_url=None, progress=None, min_size=1000):
             done += len(chunk)
             if progress and total:
                 progress(done, total)
-    if expected and h.hexdigest().lower() != expected:
+    if h.hexdigest().lower() != expected:
         os.remove(dest)
         raise RuntimeError("The download did not match its checksum, so it was discarded.")
     if os.path.getsize(dest) < min_size:

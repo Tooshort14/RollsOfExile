@@ -1338,6 +1338,15 @@ It found one bug that every test had missed: **the game ends its lines with \r\n
 **Released** 26 Dec 2026, 00:05 (the owner's yes from 22:43): the build took 17 minutes, 13 of them the tests. The published files were tried on the owner's PC (SHA-256 right, both exes start).
 His own copy went from 0.23.0 to 0.24.0 with the steps of 0.23.0's own updater: 58 files, the new window came up after 3 s, three new settings, none of the other 256 changed.
 
+**Security check** (26 Dec 2026, the owner asked; fixes in 0.24.2, all in tests/smoke_security.py):
+- `BD.unpack` stops at 40 MB (388 KB of text took 770 MB before); a zip with build files and pobb.in's answer have the same limit.
+- `UP.download` installs nothing without a checksum of 64 digits. It protects against damage, not against somebody with the owner's GitHub account: he has two-step login on, a lock on main is still open.
+- `AL.powershell()` and the .bat launchers name Windows' own PowerShell with its whole path.
+- `EN.closed` runs Path of Building's code without files, programs, ffi, Python or ready-made bytecode (`WALLS`). The numbers of both test builds are the same to the last digit. After a new engine: a missing
+  function there shows as "attempt to call a nil value".
+- The release is built from `tools/requirements-first.txt` and `tools/requirements-build.txt` (exact versions with SHA-256), and GitHub's tools are named by commit. **To take a new version:** change it there by hand.
+  The script version's launcher still takes the newest pyautogui, pyperclip, pynput and lupa on a player's PC. The Linux and Mac builds do, too (on hold).
+
 **Open after 0.24.0** (small things seen while testing, none of them decided):
 - A run stops at Alt+Tab. Pausing and going on would be nicer; going on in the middle of an orb is the hard part.
 - In 0.24.1: "Fill all positions" knows the Orb of Alchemy, Annulment, Chance and Fracturing too, and the Perfect column is

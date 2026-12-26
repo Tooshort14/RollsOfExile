@@ -35,8 +35,25 @@ PICTURES = (".png", ".jpg", ".zst", ".dds", ".webp")
 # ---------------------------------------------------------------------------------------------------------------
 # the engine's side
 # ---------------------------------------------------------------------------------------------------------------
-LUA = r'''
-local read, asked = ...
+WALLS = r'''
+-- Path of Building's code gets what it needs for its numbers, and no way out: no files, no programs, no libraries, nothing of Python
+local text = load
+load = function(s, name, _, env) if env ~= nil then return text(s, name, "t", env) end return text(s, name, "t") end
+loadstring = function(s, name) return text(s, name, "t") end
+python, newproxy = nil, nil
+io = { read = io.read, write = function() end }
+os = { time = os.time, clock = os.clock, date = os.date, difftime = os.difftime, getenv = function() end }
+debug = { traceback = debug.traceback, getmetatable = debug.getmetatable, getinfo = debug.getinfo, sethook = debug.sethook }
+if jit then jit = { arch = jit.arch, os = jit.os, version = jit.version, version_num = jit.version_num, opt = jit.opt, on = jit.on, off = jit.off, flush = jit.flush } end
+package.path, package.cpath, package.loadlib = "", "", nil
+for k in pairs(package.preload) do package.preload[k] = nil end
+for i = #package.loaders, 2, -1 do table.remove(package.loaders, i) end
+for _, k in ipairs({ "ffi", "jit.util", "jit.profile", "string.buffer", "table.new", "table.clear", "python" }) do package.loaded[k] = nil end
+package.loaded.io, package.loaded.os, package.loaded.debug, package.loaded.jit = io, os, debug, jit
+'''
+
+FILES = r'''
+local read = ...
 loadfile = function(name)
   local s = read(name)
   if not s then return nil, "cannot open " .. tostring(name) end
@@ -61,13 +78,14 @@ io.open = function(name, mode)
   return f
 end
 io.read = function() error("the engine stopped: " .. tostring(__mainObject__ and __mainObject__.promptMsg)) end
-os.execute, io.popen, os.remove, os.rename = nil, nil, nil, nil
-package.path, package.cpath = "", ""
 table.insert(package.loaders, 2, function(name)
   local file = name:gsub("%.", "/") .. ".lua"
   local s = read(file) or read(name .. "/init.lua")
   if s then return assert(loadstring(s, "@" .. file)) end
 end)
+'''
+
+LUA = r'''
 utf8 = { reverse = string.reverse, gsub = string.gsub, find = string.find, sub = string.sub, match = string.match,
          next = function(s, i, d) i = i + d; if i < 1 or i > #s + 1 then return nil end; return i end }
 package.loaded["lua-utf8"] = utf8
@@ -500,13 +518,25 @@ def _plain(v, lua_type):
     return [d[i] for i in range(1, len(d) + 1)] if all(isinstance(k, int) for k in d) else d              # an empty one: a list
 
 
+def _shut(_obj, name, _setting):
+    raise AttributeError(f"{name}: closed")
+
+
+def closed(lj, read):
+    """A Lua that can calculate and nothing else (WALLS). read(name) gives it its own files; what a Python function has inside is closed, too."""
+    lua = lj.LuaRuntime(encoding=None, unpack_returned_tuples=True, register_eval=False, register_builtins=False, attribute_filter=_shut)
+    lua.execute(WALLS.encode())
+    lua.execute(FILES.encode(), read)
+    return lua
+
+
 def start_engine(path=FILE):
     """(ask function, version). ask("item", {...}) -> the answer as Python values. Raises when the engine or the library isn't there."""
     import lupa.luajit21 as lj
     z = zipfile.ZipFile(path)
     about = json.loads(z.read("engine.json"))
-    lua = lj.LuaRuntime(encoding=None, unpack_returned_tuples=True, register_eval=False)
-    call = lua.execute(LUA.encode(), _reader(z, set(z.namelist())), None)
+    lua = closed(lj, _reader(z, set(z.namelist())))
+    call = lua.execute(LUA.encode())
 
     def table(v):
         if isinstance(v, str):

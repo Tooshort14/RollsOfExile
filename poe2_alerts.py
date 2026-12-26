@@ -166,12 +166,17 @@ def toast_problem(output, name=APP_NAME):
     return BLOCKED.get(setting, "Windows notification setting: " + setting).format(name=name)
 
 
+def powershell():
+    """Windows' own PowerShell, with its whole path. By its bare name Windows looks in the app's folder first, so in a file of that name among the downloads."""
+    return "\\".join((os.environ.get("SystemRoot") or "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe"))
+
+
 def _toast(title, text):
     if IS_WIN:
         own = register_app_id()
         app_id, name = (APP_ID, APP_NAME) if own else (PS_APP_ID, "Windows PowerShell")
         enc = base64.b64encode(toast_script(title, text, app_id).encode("utf-16-le")).decode("ascii")
-        r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+        r = subprocess.run([powershell(), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
                             "-EncodedCommand", enc], timeout=20, creationflags=NO_WINDOW,
                            stdin=subprocess.DEVNULL, capture_output=True, text=True)
         problem = toast_problem(r.stdout, name)

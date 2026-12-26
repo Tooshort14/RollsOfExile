@@ -106,7 +106,7 @@ class R:
     def __init__(self, url): self.url = url
     def __enter__(self): return self
     def __exit__(self, *a): pass
-    def read(self): return encode(XML).encode()
+    def read(self, _most=None): return encode(XML).encode()
 
 
 got = PC.fetch_code("https://pobb.in/x/raw", "0.17.0", opener=lambda req, timeout=15: (seen.update(ua=req.get_header("User-agent"), url=req.full_url), R(req.full_url))[1])
