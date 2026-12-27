@@ -32,6 +32,7 @@ networth.csv
 
 # Claude Code: this computer only
 .claude/.last_check
+.claude/.check_tries
 .claude/settings.local.json
 
 # game files fetched by tools/rebuild_data.py

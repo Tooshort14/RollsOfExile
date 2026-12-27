@@ -50,9 +50,9 @@ also help the owner think of new ideas, so they matter as much as the answers.
 4. **Build.** Change what the task needs. Any bug you find while testing gets reproduced, fixed and tested too, and
    the report says so (owner, 2026-12-21). Bigger changes to how something works still get asked first.
 5. **Prove it.** Run every test (stubbed tkinter, no PC needed): `python tests/run_all.py`. The quick ones also run
-   by themselves when you finish (`.claude/hooks/check.py`). If a cost, chance, price or profit changed, have
-   `numbers-checker` review the diff. For a screen change, use it the way a player would (`screen-checker`), and send the
-   owner the screenshots before saying it's done. Take as long as this needs.
+   by themselves when you finish (`.claude/hooks/check.py`): after 3 failed tries, stop and tell the owner what's wrong.
+   If a cost, chance, price or profit changed, have `numbers-checker` review the diff. For a screen change, use the
+   `verify` skill (the real app on Windows, made-up data) and send the owner the screenshots before saying it's done.
 6. **Install.** Close the running app, copy the changed files to the owner's PC (`Desktop\poestuff\PoE2Roller`),
    and start it with `Start_RollsOfExile.bat`. Do this without being asked. If the PC can't be reached, say so.
 7. **Report.** What changed, what was tested and the result, what was NOT tested (say "not tried in the game"

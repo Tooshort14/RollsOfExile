@@ -4,6 +4,7 @@
     python tests/run_all.py --quick    leaves out the slow ones (SLOW)
 """
 import glob
+import importlib.util
 import os
 import subprocess
 import sys
@@ -25,6 +26,12 @@ def run(path):
     return os.path.basename(path), ok, time.time() - start, out
 
 
+def not_here(out, has_tk=importlib.util.find_spec("tkinter") is not None):
+    """The test needs a window and this computer has no tkinter (a Mac or a cloud machine; on Windows Python brings it). Everything else that goes wrong is a
+    failure."""
+    return not has_tk and "ModuleNotFoundError: No module named 'tkinter'" in out
+
+
 def main():
     quick = "--quick" in sys.argv[1:]
     tests = sorted(glob.glob(os.path.join(HERE, "smoke_*.py")) + glob.glob(os.path.join(HERE, "test_*.py")))
@@ -35,12 +42,15 @@ def main():
     start = time.time()
     with ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 2)) as pool:
         results = list(pool.map(run, tests))
-    failed = [r for r in results if not r[1]]
+    missed = [r[0] for r in results if not r[1] and not_here(r[3])]
+    failed = [r for r in results if not r[1] and r[0] not in missed]
+    if missed:
+        print("NOT TESTED HERE, this computer has no tkinter:", ", ".join(missed))
     for name, _ok, secs, out in failed:
         print(f"FAIL {name} ({secs:.1f}s)")
         print("   " + "\n   ".join(out.strip().splitlines()[-8:]))
     left_out = f", {len(slow)} slow ones not run" if quick and slow else ""
-    print(f"{len(results) - len(failed)} of {len(results)} tests passed in {time.time() - start:.0f}s{left_out}")
+    print(f"{len(results) - len(failed) - len(missed)} of {len(results)} tests passed in {time.time() - start:.0f}s{left_out}{f', {len(missed)} not tested here' if missed else ''}")
     sys.exit(1 if failed else 0)
 
 

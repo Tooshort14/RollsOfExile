@@ -1379,3 +1379,11 @@ His own copy went from 0.23.0 to 0.24.0 with the steps of 0.23.0's own updater: 
 - The Stash scanner needs half a second for each cell, also for the empty ones.
 - In 0.24.1: "What's new" shows headings, bold words and dots instead of GitHub's ###, ** and - (`UP.notes_lines`). Players see it from the update after that one on: the
   window belongs to the version they have.
+
+**Verify skill and the 3-tries check** (27 Dec 2026, the owner asked):
+- `tests/verify_app.py` opens the real app behind a fence (`Guard`): stand-ins for pyautogui, pynput and pyperclip, no internet, no other programs, an empty settings folder, no game log. `tests/verify_steps.py` is rewritten per change.
+  Owner: on his PC first (second monitor, never while the game runs), else GitHub's Windows (job `verify` in windows-test.yml, branch windows-test, a yes for each push).
+- It can't try: clicks in the game, trade searches, live prices, the player's hotkeys. Clicking with a stand-in for the game is `tests/window_bench.py` (GitHub only).
+- `.claude/hooks/check.py` sends a failure back 3 times (it was once), then Claude has to stop and say what's wrong. Too slow (540 s) counts as failed; before, the hook was cut off at 300 s and that passed silently.
+- `run_all.py` lists tests that need tkinter as "NOT TESTED HERE" where a computer has none (the cloud), never as passed.
+- Tests: smoke_hook, smoke_verify_app.
