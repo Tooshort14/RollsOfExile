@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SLOW = ("smoke_guide.py", "smoke_transaug.py", "smoke_chaos.py", "smoke_lang.py", "smoke_search.py")      # 80% of the total time
-LONG = ("smoke_myregex.py", "smoke_engine.py", "smoke_fast.py", "smoke_tools.py")      # in the quick run, too: started first, so none is left over at the end
+LONG = ("smoke_upgrades.py", "smoke_myregex.py", "smoke_engine.py", "smoke_fast.py", "smoke_tools.py")      # in the quick run, too: started first, so none is left over at the end
 
 
 def run(path):
