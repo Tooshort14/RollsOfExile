@@ -1390,5 +1390,7 @@ His own copy went from 0.23.0 to 0.24.0 with the steps of 0.23.0's own updater: 
 
 **1 Divine is "unknown" until prices load** (27 Dec 2026, the owner chose it over "marked as old"):
 - `_rates_shown` leaves out a rate that is only the number the app came with (11.9 and 33.4). Home and the rate line on Prices use it; the two tables there use `_rates_book`. Home draws its boxes again by itself when a rate changes.
-- Costs elsewhere still go by the numbers the app came with and say "old prices". A price check on Prices and Home does, too, without saying so: open.
-- Tests: smoke_rates. Not tried with real prices from poe.ninja.
+- A price check (Prices, F7, "Last price check" on Home) without a rate shows prices as listed, each currency on its own line, nothing converted (the owner, the same day). `MK.by_currency` groups them; Chaos, Divine and Exalted come before other orbs, so junk listings never make the headline.
+- `_conv_now`: a search asks for the converter after the window took over the rates just loaded. Before, the first check could count a Divine as 11.9 Chaos and show it at 25. Price checks and Net worth use it.
+- Costs elsewhere still go by the numbers the app came with and say "old prices". Net worth's uniques and My shop's comparison do, too, without saying so: open.
+- Tests: smoke_rates, smoke_market. Not tried with real prices from poe.ninja or real listings.

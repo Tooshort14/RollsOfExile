@@ -3640,6 +3640,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             self.home_stats["last"].config(text=self._mk_lines(last)[1] if last else "—")
             if self.__dict__.get("_hero_seen", ()) not in ((), (*self._rates_shown(), self.book.league)):
                 self._home_hero()
+            self._mk_look()
         except Exception:
             pass
         self.after(5000, self._home_tick)
@@ -6224,6 +6225,24 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             orbs.setdefault(k, v)
         return lambda p: TR.to_chaos(p, cpd, epc, orbs)
 
+    def _conv_now(self):
+        """For a thread that has just refreshed the price book: the converter with those rates (the window takes them over first, or a Divine still counts
+        as many Chaos as before the refresh). None when a rate is only the number the app came with."""
+        ev, box = threading.Event(), []
+
+        def take():
+            try:
+                self._sync_prices()
+                box.append(self._conv() if all(self._rates_shown()) else None)
+            except Exception as e:
+                log_error("prices", type(e), e, e.__traceback__)
+            finally:
+                ev.set()
+        take() if threading.current_thread() is threading.main_thread() else self.q.put(("engine", take))
+        if not ev.wait(60) or not box:
+            raise RuntimeError("the app was too busy, price it again")
+        return box[0]
+
     def _fmt_chaos(self, chaos):
         cpd, epc = self._rates()
         return PR.fmt_div(PR.chaos_to_div(chaos, cpd), cpd, epc) if chaos is not None else "?"
@@ -6249,7 +6268,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 except Exception:
                     pass
                 index, client = self._market()
-                res = MK.price_any(text, index, client, lg, self._conv(), self.book)
+                res = MK.price_any(text, index, client, lg, self._conv_now(), self.book)
                 res["league"] = lg
             except TR.RateLimited as e:
                 res = {"kind": "error", "error": f"The trade site asks to slow down: {e}."}
@@ -6264,6 +6283,26 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
     def _sellers(n):
         return f"{n} seller{'' if n == 1 else 's'}"
 
+    @staticmethod
+    def _as_listed(g, key="low"):
+        """A price in the currency the sellers wrote: "60 Chaos"."""
+        v, name = g[key], TR.TRADE_CURRENCY.get(g["currency"], g["currency"])
+        num = f"{v:,.1f}" if v >= 10 else f"{v:.2f}" if v >= 0.01 else f"{v:.4f}"
+        return f"{num.rstrip('0').rstrip('.')} {' '.join(w if w == 'of' else w[:1].upper() + w[1:] for w in name.split())}"
+
+    def _mk_listed(self, groups):
+        """(headline, orange?, detail lines) for prices without a rate to convert them: every currency on its own."""
+        few, lines = TR.MIN_SELLERS, []
+        for g in groups[:3]:
+            who = (f"only {self._sellers(g['n'])}: not a market price yet" if g["n"] < few
+                   else f"{self._sellers(g['n'])}, cheapest {self._as_listed(g, 'min').split(' ', 1)[0]}")
+            lines.append(f"{self._as_listed(g)}  ·  {who}")
+        rest = sum(g["n"] for g in groups[3:])
+        if rest:
+            lines.append(f"{self._sellers(rest)} ask{'s' if rest == 1 else ''} for other currencies")
+        lines.append("Prices as listed: 1 Divine is unknown until prices load." if not self._rates_shown()[0] else "Prices as listed: not all rates are known.")
+        return f"≈ {self._as_listed(groups[0])}", groups[0]["n"] < few, lines
+
     def _mk_lines(self, res):
         """(title, headline, colour, detail lines) for a price result."""
         k = res.get("kind")
@@ -6274,7 +6313,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         if k == "error":
             return title, "No price", RED, [res.get("error", "")]
         if k == "exchange":
-            cpd, epc = self._rates()
+            cpd, epc = self._rates_book()
             f = lambda d: PR.fmt_div(d, cpd, epc)
             lines = [f"{f(res['each_div'])} each (poe.ninja)"]
             if res["stack"] > 1:
@@ -6282,6 +6321,22 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             return title, f(res["each_div"]), GREEN, lines
         if k == "unique":
             fl, lk = res.get("floor"), res.get("like")
+            as_is = res.get("like_listed") or res.get("floor_listed")
+            if as_is:
+                head, few, lines = self._mk_listed(as_is)
+                if res.get("fixed"):
+                    lines.insert(0, PRICE_FIXED)
+                if res.get("like_listed"):
+                    lines.append(f"These roll like yours ({res['like_total']} listed)")
+                    if res.get("floor_listed"):
+                        lines.append(f"Any copy: from {' or '.join(self._as_listed(g, 'min') for g in res['floor_listed'][:3])}  ({res['floor_total']} listed)")
+                else:
+                    lines.append(f"Any copy: {res['floor_total']} listed")
+                    if res.get("used"):
+                        lines.append(f"{res['like_total']} with rolls as good as yours, but at no price that can be read." if res.get("like_total") else "None listed with rolls as good as yours.")
+                if res.get("roll") is not None:
+                    lines.append(f"Your rolls: {round(100 * res['roll'])}% of their ranges")
+                return title, head, ORANGE if few else GREEN, lines
             main = lk or fl
             if not main:
                 n = res.get("floor_total")
@@ -6305,6 +6360,14 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         if k == "rare":
             if res.get("error"):
                 return title, "No estimate", "#e0a050", [res["error"]]
+            conf = {"good": (GREEN, "close matches"), "fair": (ACCENT, "one stat may differ"),
+                    "rough": (ORANGE, "rough: several stats differ"), "few": (ORANGE, "few sellers")}[res["confidence"]]
+            if res["confidence"] == "rough" and res["of"] - res["need"] <= 1:
+                conf = (ORANGE, "rough: few sellers")          # rough because of the seller count, not the stats
+            if res.get("listed"):
+                head, few, lines = self._mk_listed(res["listed"])
+                return title, head, ORANGE if few else conf[0], ([PRICE_FIXED] if res.get("fixed") else []) + lines + [
+                    f"With {res['need']} of its {res['of']} stats ({conf[1]})  ·  {res['total']} listed in all"]
             sm = res.get("summary")
             if not sm:
                 if res.get("total"):              # listed, but in currencies with no price here
@@ -6318,10 +6381,6 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 lines = [f"Only {self._sellers(sm['n'])} with {stats}: not a market price yet",
                          f"Cheapest {fc(sm['min'])}  ·  {res['total']} listed in all"]
                 return title, f"≈ {fc(sm['low'])}", ORANGE, lines + ([PRICE_FIXED] if res.get("fixed") else [])
-            conf = {"good": (GREEN, "close matches"), "fair": (ACCENT, "one stat may differ"),
-                    "rough": (ORANGE, "rough: several stats differ")}[res["confidence"]]
-            if res["confidence"] == "rough" and res["of"] - res["need"] <= 1:
-                conf = (ORANGE, "rough: few sellers")          # rough because of the seller count, not the stats
             head = fc(sm["low"]) if abs(sm["median"] - sm["low"]) < 0.05 * max(sm["low"], 1) else \
                 f"{fc(sm['low'])} – {fc(sm['median'])}"
             return title, head, conf[0], [
@@ -6333,6 +6392,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         if res.get("kind") != "busy":
             self._mk_busy = False
             self.mk_last = res
+            self._mk_look()
         title, head, color, lines = self._mk_lines(res)
         if hasattr(self, "mk_name"):
             self.mk_name.config(text=title)
@@ -6342,7 +6402,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             if res.get("kind") not in ("busy", "error"):
                 self._log(f"Price: {title}: {head}", MUTED)
         if popup:
-            self._price_popup(title, head, color, lines)
+            self._price_popup(title, head, color, lines, 9 if any(res.get(k) for k in ("listed", "floor_listed", "like_listed")) else 4)
 
     def _mk_bars(self, values):
         c = getattr(self, "mk_bars", None)
@@ -6362,7 +6422,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         c.create_text(4, h - 2, anchor="sw", text="cheapest sellers, left to right", fill=MUTED,
                       font=("Segoe UI", 8))
 
-    def _price_popup(self, title, head, color, lines):
+    def _price_popup(self, title, head, color, lines, most=4):
         old = getattr(self, "mk_pop", None)
         if old is not None:
             try:
@@ -6385,7 +6445,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         inner.pack(padx=1, pady=1)
         tk.Label(inner, text=title, bg=CARD, fg=MUTED, font=("Segoe UI", 9)).pack(anchor="w")
         tk.Label(inner, text=head, bg=CARD, fg=color, font=("Segoe UI Semibold", 16)).pack(anchor="w")
-        for l in lines[:4]:
+        for l in lines[:most]:
             tk.Label(inner, text=l, bg=CARD, fg=ORANGE if l.startswith("⚠") else TEXT,
                      font=("Segoe UI", 9)).pack(anchor="w")
         pop.update_idletasks()
@@ -6494,12 +6554,18 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         self.mk_pay = tv
         self._mk_fill()
 
+    def _mk_look(self):
+        """The Prices page again when a rate or the price list isn't the one it shows: a price check loads them too, and he can type one elsewhere."""
+        if self.__dict__.get("_mk_seen", ()) not in ((), (*self._rates_shown(), self.book.when)):
+            self._mk_fill()
+
     def _mk_fill(self):
         tv = getattr(self, "mk_tree", None)
         if tv is None:
             return
         self._sync_prices()                              # or the rates of before stand beside "updated just now"
         cpd, epc = self._rates_shown()
+        self._mk_seen = (cpd, epc, self.book.when)
         self.mk_rates.config(text=(f"1 Divine = {cpd:,.1f} Chaos" if cpd else "1 Divine = unknown until prices load")
                              + (f"  ·  1 Chaos = {epc:,.1f} Exalted" if epc else ""))
         cpd, epc = self._rates_book()
@@ -6715,7 +6781,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 except Exception:
                     pass
                 index, client = self._market()
-                client, conv, cpd = client.patient(lambda: not wanted(), room=6), self._conv(), self._rates()[0]
+                client, conv, cpd = client.patient(lambda: not wanted(), room=6), self._conv_now() or self._conv(), self._rates()[0]
                 for nm, text in names.items():
                     if not wanted():
                         break

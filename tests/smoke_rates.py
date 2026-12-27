@@ -367,4 +367,67 @@ check(first_start("27", "33", 21) == ("27", "33"), "his rates stay")
 base_cpd, base_epc = m.DEFAULTS["chaos_per_div"], m.DEFAULTS["ex_per_chaos"]
 check(first_start(base_cpd, base_epc, 21) == ("19.00", "20.00"), "the ones the app came with are replaced")
 check(first_start("27", "33", 0) == ("19.00", "20.00"), "and prices of today replace both")
+V["prices_when"].set(""); V["price_times"].set("{}"); V["orb_prices"].set(""); [V[k].set(m.DEFAULTS[k]) for k in m.RATES]
+# a price check without a Divine rate says what the sellers ask, in their own currency, never converted with the number the app came with (owner, 27 Dec 2026)
+CH, DV = {"currency": "chaos", "n": 5, "min": 50.0, "low": 60.0, "median": 65.0}, {"currency": "divine", "n": 1, "min": 2.0, "low": 2.0, "median": 2.0}
+rare = lambda **k: a._mk_lines(dict({"kind": "rare", "name": "X", "need": 3, "of": 3, "total": 40, "confidence": "good", "summary": None, "listed": [CH, DV]}, **k))
+t, h, c, l = rare()
+check(h == "≈ 60 Chaos" and c == m.GREEN and l[0] == "60 Chaos  ·  5 sellers, cheapest 50" and l[1] == "2 Divine  ·  only 1 seller: not a market price yet", (h, c, l))
+check(any("1 Divine is unknown" in x for x in l) and any("3 of its 3 stats" in x and "40 listed" in x for x in l), l)
+check(rare(listed=[CH])[3][0].startswith("60 Chaos") and rare(listed=[DV], confidence="few")[1:3] == ("≈ 2 Divine", m.ORANGE), rare(listed=[DV], confidence="few"))
+check(rare(fixed=True)[3][0] == m.PRICE_FIXED, "the warning comes first")
+many = [dict(DV, currency=x) for x in ("chaos", "divine", "exalted", "alch", "wisdom")]
+l = rare(listed=many)[3]; check("2 sellers ask for other currencies" in l and not any("Alchemy" in x for x in l), l)
+check(rare(listed=[dict(DV, currency="alch")])[1] == "≈ 2 Orb of Alchemy" and rare(listed=[dict(DV, currency="chaos", low=1234.56)])[1] == "≈ 1,234.6 Chaos" and rare(listed=[dict(DV, currency="exalted", low=0.333)])[1] == "≈ 0.33 Exalted", "names and amounts")
+check(rare(listed=[], total=0)[1] == "No similar items listed" and rare(listed=[], total=4)[1] == "No estimate", "nothing to show")
+uni = lambda **k: a._mk_lines(dict({"kind": "unique", "name": "B", "floor": None, "floor_total": 72, "like": None, "like_total": 6, "used": ["x"], "fixed": False, "roll": 0.71, "floor_listed": [CH, DV], "like_listed": [DV]}, **k))
+t, h, c, l = uni()
+check(h == "≈ 2 Divine" and c == m.ORANGE and any(x == "Any copy: from 50 Chaos or 2 Divine  (72 listed)" for x in l) and any("71%" in x for x in l), (h, c, l))
+t, h, c, l = uni(like_listed=[], like_total=0)
+check(h == "≈ 60 Chaos" and "None listed with rolls as good as yours." in l and "Any copy: 72 listed" in l, (h, l))
+check(uni(floor_listed=[], like_listed=[], floor_total=0)[1] == "Not listed", uni(floor_listed=[], like_listed=[], floor_total=0))
+# an orb from a price list that was not taken over: by the list's own rates
+_b = a.book.cpd, a.book.epc; a.book.cpd, a.book.epc = 25.0, 10.0
+h = a._mk_lines({"kind": "exchange", "name": "Y", "each_div": 0.1, "stack": 1, "total_div": 0.1})[1]
+check(h == "25 Ex", ("not 40 Ex with the number the app came with", h)); a.book.cpd, a.book.epc = _b
+# Net worth: the rate that was just loaded, too
+_k = a.book.refresh, a._league_now, a._market, m.MK.unique_value; seen_ = []
+V["prices_when"].set(""); a.book.when = 0; V["league"].set("L"); V["prices_league"].set("L")
+a.book.refresh = lambda lg, force=False: a.book.put(lg, {"chaos orb": 0.04, "divine orb": 1.0, "exalted orb": 0.004}, 25.0, 10.0, {})
+class _Cl:
+    def patient(self, *x, **k): return self
+a._league_now, a._market = lambda: "L", lambda: (None, _Cl())
+m.MK.unique_value = lambda text, i, c, lg, conv, like=True: (seen_.append(conv({"amount": 60, "currency": "chaos"})), {"floor": {"low": 60.0, "n": 5}})[1]
+a.nw_items, a.nw_uniques = [{"text": "Item Class: Belts\nRarity: Unique\nMageblood\nUtility Belt\n"}], {}; a.nw_running = None
+a._nw_price_uniques(); import time as _t; _e = _t.time() + 10; _t.sleep(.3)
+while "Mageblood" not in a.nw_uniques and _t.time() < _e:
+    a._poll(); _t.sleep(.02)
+check(a.nw_uniques.get("Mageblood") == 2.4, ("60 Chaos at 25 for a Divine", a.nw_uniques)); a.nw_running = None
+a.book.refresh, a._league_now, a._market, m.MK.unique_value = _k
+# the whole way: which rate the check is asked with
+import time as _t
+def asked(fetched):
+    """The converter a price check gives the market, with poe.ninja giving these prices or nothing."""
+    got = []
+    V["prices_when"].set(""); V["price_times"].set("{}"); V["orb_prices"].set(""); V["prices_league"].set(""); V["league_manual"].set(False)
+    [V[k].set(m.DEFAULTS[k]) for k in m.RATES]
+    a.book.cpd = a.book.epc = None; a.book.prices, a.book.when, a.book.league = {}, 0, ""
+    def refresh(lg, force=False):
+        if not fetched:
+            raise OSError("no poe.ninja")
+        a.book.put(lg, *fetched)
+    keep = a.book.refresh, a._league_now, a._market, m.MK.price_any
+    a.book.refresh, a._league_now, a._market = refresh, lambda: "L", lambda: (None, None)
+    m.MK.price_any = lambda text, i, cl, lg, conv, book: (got.append(conv), {"kind": "none"})[1]
+    a._mk_busy = False; a.price_item("Item Class: Rings\nRarity: Rare\nDoom Loop\nTopaz Ring\n"); end = _t.time() + 10; _t.sleep(.3)          # the window is busy for a moment
+    while a._mk_busy and _t.time() < end:
+        a._poll(); _t.sleep(.02)
+    a.book.refresh, a._league_now, a._market, m.MK.price_any = keep
+    return got[0] if got else "never asked"
+check(asked(None) is None, "poe.ninja doesn't answer and there is no rate: no converter")
+f = asked(({"chaos orb": 0.04, "divine orb": 1.0, "exalted orb": 0.004}, 25.0, 10.0, {}))
+_said = last(a.mk_rates)
+check("1 Divine = 25.0 Chaos" in _said, ("the Rates card doesn't stay at unknown when a price check loaded them", _said))
+check(callable(f) and f({"amount": 1, "currency": "divine"}) == 25.0, ("the rate that was just loaded, not the one the app came with", f and f({"amount": 1, "currency": "divine"})))
+
 print(count, "checks passed")

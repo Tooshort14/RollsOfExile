@@ -132,4 +132,25 @@ class LikeOddFake(Fake):
         return a, ([{"amount": 50 + k, "currency": "chaos"} for k in range(10)] if len(self.queries) == 1 else list(odd))
 u = MK.price_any(UNI, IDX, LikeOddFake([72, 10]), "L", conv, book)
 check(u["fixed"] is True and u["like"], ("the headline's page looks price-fixed", u.get("fixed")))
+# --- no Divine rate (conv None): prices stay in the currency they are listed in, each on its own (owner, 27 Dec 2026) ---
+class Mixed(Fake):
+    def prices(self, q, league, n=10):
+        self.queries.append(q); return self.answers.pop(0)
+def listing(*ps): return [{"amount": x, "currency": c} for x, c in ps]
+MIX = listing((40, "chaos"), (50, "chaos"), (2, "divine"), (60, "Chaos"), (90, "chaos"), (3, "regal"), ("?", "chaos"), (None, None))
+g = MK.by_currency(MIX)
+check([(x["currency"], x["n"], x["min"], x["low"]) for x in g] == [("chaos", 4, 40, 60), ("divine", 1, 2, 2), ("regal", 1, 3, 3)], ("one group for each currency, most sellers first", g))
+JUNK = listing((1, "transmute"), (1, "transmute"), (1, "transmute"), (1, "transmute"), (80, "chaos"), (90, "chaos"), (95, "chaos"), (4, "divine"))
+check([x["currency"] for x in MK.by_currency(JUNK)] == ["chaos", "divine", "transmute"], ("Chaos, Divine and Exalted lead: four sellers asking one Transmutation Orb aren't its price", MK.by_currency(JUNK)))
+check(MK.by_currency([]) == [] and MK.by_currency(listing((-1, "chaos"))) == [], "nothing listed")
+f = Mixed([(40, MIX)]); e = MK.estimate_rare(RARE2, IDX, f, "L", None)
+check(e["listed"] == g and e["summary"] is None and e["values"] == [] and e["confidence"] == "good" and len(f.queries) == 1, ("rare: no more searches than with a rate, nothing added up across currencies", e))
+f = Mixed([(3, listing((5, "chaos"), (1, "divine")))] * 2); e = MK.estimate_rare(RARE2, IDX, f, "L", None)
+check(e["confidence"] == "few" and len(f.queries) == 2, ("two sellers aren't a market price", e))
+e = MK.estimate_rare(RARE2, IDX, Mixed([(9, listing((5, "chaos"), (4, "chaos"), (6, "chaos"), (7, "chaos")))]), "L", None)
+check(e["values"] == [4, 5, 6, 7] and MK._one_currency(listing((5, "chaos"), (3, None)), MK.by_currency(listing((5, "chaos")))) == [5], ("one currency: its prices can be compared", e))
+u = MK.price_any(UNI, IDX, Mixed([(72, MIX), (6, listing((3, "divine")))]), "L", None, book)
+check(u["kind"] == "unique" and u["floor"] is None and u["like"] is None and u["floor_listed"] == g and u["like_listed"][0]["low"] == 3 and u["values"] == [3], u)
+check("listed" not in MK.estimate_rare(RARE2, IDX, Fake([20]), "L", conv), "with a rate nothing changes")
+
 print(f"{ok} checks passed")
