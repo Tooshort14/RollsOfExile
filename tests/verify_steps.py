@@ -1,43 +1,95 @@
-"""What tests/verify_app.py does with the app: rewritten for each change by the "verify" skill. Now: a price check without a Divine rate shows the prices as
-listed, each currency on its own; with a rate it converts as before. The listings are made up."""
-RING = "Item Class: Rings\nRarity: Rare\nDoom Loop\nTopaz Ring\n--------\nItem Level: 80\n--------\n+99 to maximum Life\n"
-MADE_UP = [(60, "chaos"), (50, "chaos"), (65, "chaos"), (2, "divine"), (70, "chaos"), (3, "divine"), (90, "chaos"), (4, "divine"), (900, "exalted")]
+"""What tests/verify_app.py does with the app: rewritten for each change by the "verify" skill. Now: Net worth and My shop without a Divine rate say
+"unknown" instead of converting, and convert as before once there is a rate. Items, sellers and rates are made up."""
+import datetime
+
+UNIQUES = {"Mageblood": [(2, "divine")] * 6, "Headhunter": [(60, "chaos")] * 5, "Lost Belt": [(60, "chaos"), (4, "divine"), (4, "divine")]}
+# my listing: (name, amount, currency, hours ago) and what the others ask
+SHOP = [("Doom Ring", 2, "divine", 1, [(30, "chaos"), (31, "chaos"), (32, "chaos")]), ("Fate Ring", 10, "divine", 1, [(6, "divine"), (6, "divine"), (7, "divine")]),
+        ("Old Ring", 10, "divine", 40, []), ("Slow Ring", 10, "divine", 40, [(90, "chaos")] * 3), ("Good Ring", 50, "chaos", 1, [(55, "chaos")] * 4)]
+
+
+def item(name):
+    return {"name": name, "typeLine": "Topaz Ring", "baseType": "Topaz Ring", "rarity": "Rare", "frameType": 2, "w": 1, "h": 1,
+            "explicitMods": [{"description": "+99 to maximum Life", "hash": "stat.explicit.stat_3299347043"}]}
 
 
 class Site:                                                            # the trade site's answers, made up
+    def patient(self, *a, **k):
+        return self
+
     def prices(self, query, league, n=10):
-        return 40, [{"amount": x, "currency": c} for x, c in MADE_UP]
+        got = UNIQUES.get(query["query"].get("name"), [])
+        return len(got), [{"amount": x, "currency": c} for x, c in got]
 
 
 def steps(v):
+    import poe2_shop as SH
     import poe2_trade as TR
-    a = v.app
-    index = TR.StatIndex(TR.parse_stats({"result": [{"id": "explicit", "entries": [{"id": "explicit.life", "text": "# to maximum Life", "type": "explicit"}]}]}))
+    a, old_list = v.app, SH.listings
+    index = TR.StatIndex({"entries": [{"id": "explicit.life", "text": "# to maximum Life", "type": "explicit"}]})
     a._market, a._league_now = lambda: (index, Site()), lambda: "Made-up league"
-    price = lambda: a.mk_price.cget("text")
+    now = datetime.datetime.now(datetime.timezone.utc)
+    ago = lambda h: (now - datetime.timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    one = lambda i, who, x, c, name, h: {"id": i, "listing": {"indexed": ago(h), "stash": {"name": "Shop", "x": 0, "y": 0}, "price": {"type": "~b/o", "amount": x, "currency": c},
+                                                               "account": {"name": who}}, "item": item(name)}
+    mine = [one(f"m{i}", "Me#1234", x, c, name, h) for i, (name, x, c, h, _o) in enumerate(SHOP)]
+    rows = lambda: {a.sh_tree.set(i)[a.sh_tree["columns"][0]].split(",")[0]: a.sh_tree.item(i, "values") for i in a.sh_tree.get_children()}
+    ask = [0]
 
-    def check_ring():
-        v.copy_item(RING)
-        v.click("Price clipboard")
-        v.wait(lambda: price() not in ("—", "Pricing..."), 15, "the price check ends")
+    def listings(client, query, league, n=100):
+        if n == 100:
+            ask[0] = 0
+            return len(mine), mine
+        return len(ask[1:]), ask[1:]
+    real = SH.market
+    SH.listings = listings
+
+    def market(client, row, *x, **k):
+        i = int(row["id"][1:])
+        ask[1:] = [one(f"o{j}", f"Other#{j}", p, c, "Other Ring", 1) for j, (p, c) in enumerate(SHOP[i][4])]
+        return real(client, row, *x, **k)
+    SH.market = market
+    a.vars["shop_account"].set("Me#1234")
+    [a.vars[k].set(False) for k in ("shop_alert_sold", "shop_alert_under", "shop_alert_slow")]
+
+    def shop():
+        v.page("My shop")
+        a.shop_state.markets.clear()
+        a._shop_check(manual=True)
+        v.wait(lambda: not a._shop_busy, 15, "the shop check ends")
         v.rest(1)
-    v.page("Prices")
-    check_ring()                                                       # poe.ninja can't be reached here
-    v.check(price() == "≈ 67 Chaos", f"no rate: the headline is in Chaos as listed ({price()})")
-    v.see("Prices as listed: 1 Divine is unknown until prices load.")
-    v.check("3 Divine  ·  3 sellers, cheapest 2" in a.mk_detail.cget("text"), "Divine listings have their own line")
-    v.shot("price check without a rate")
-    a._price_popup("Doom Loop", price(), a.mk_price.cget("fg"), a.mk_detail.cget("text").split("\n"), 7)      # what F7 shows at the mouse
-    v.rest(1)
-    v.shot("the same at the mouse", a.mk_pop)
-    a.mk_pop.destroy()
-    v.page("Home")
-    v.rest(6)
-    v.shot("home, last price check")
+        return [a.sh_tree.item(i, "values") for i in a.sh_tree.get_children()]
+    got = shop()
+    find = lambda name: next(r for r in got if name in str(r[0]))
+    v.check("3 ask another currency" in find("Doom Ring")[4] and not find("Doom Ring")[5], f"2 Divine against Chaos: {find('Doom Ring')[4]}")
+    v.check(find("Fate Ring")[5] == "6 divine", f"Divine against Divine: {find('Fate Ring')[4]}, new price {find('Fate Ring')[5]}")
+    v.check(find("Old Ring")[5] == "9 divine", "listed for long, nobody else sells one: 10% less")
+    v.check(not find("Slow Ring")[5], f"listed for long, others in Chaos: {find('Slow Ring')[4]}")
+    v.check(find("Good Ring")[4].startswith(a.SHOP_WORDS["ok"]), "Chaos against Chaos is compared")
+    v.see("1 Divine is unknown: only listings in the same currency are compared")
+    v.shot("my shop without a rate")
+
+    def worth():
+        a._nw_price_uniques()
+        v.wait(lambda: a.nw_running is None, 15, "the uniques are priced")
+        v.rest(1)
+    if not v.m.SAFE:
+        v.page("Net worth")
+        a.nw_items = [{"text": f"Item Class: Belts\nRarity: Unique\n{n}\nUtility Belt\n"} for n in UNIQUES]
+        worth()
+        v.check(a.nw_uniques == {"Mageblood": 2.0, "Headhunter": None, "Lost Belt": None}, f"Net worth: {a.nw_uniques}")
+        v.see("2 uniques without a price: their value is unknown")
+        v.see("then press Price uniques again")
+        v.shot("net worth without a rate")
     a._prices_in("Made-up league", {"divine orb": 1.0, "chaos orb": 0.04, "exalted orb": 0.004})      # what a real load hands over
-    v.page("Prices")
-    check_ring()
-    v.check(price() == "2.4 Div – 2.8 Div", f"with a rate it converts as before ({price()})")
-    v.shot("price check with made-up rates")
-    v.see("1 Divine = 25.0 Chaos")                                     # by itself
-    v.not_tested("a price check with real listings from the trade site and poe.ninja down")
+    v.rest(1)
+    if not v.m.SAFE:
+        a.nw_items = [{"text": f"Item Class: Belts\nRarity: Unique\n{n}\nUtility Belt\n"} for n in UNIQUES]
+        worth()
+        v.check(a.nw_uniques.get("Headhunter") == 2.4, "with a rate 60 Chaos is 2.4 Divine")
+        v.shot("net worth with a made-up rate")
+    got = shop()
+    v.check("another currency" not in str(got) and find("Doom Ring")[5], f"with a rate My shop compares: {find('Doom Ring')[4]}, new price {find('Doom Ring')[5]}")
+    v.shot("my shop with a made-up rate")
+    SH.listings, SH.market = old_list, real
+    v.not_tested("a real shop and real listings, and Reprice in game")

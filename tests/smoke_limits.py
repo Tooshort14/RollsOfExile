@@ -101,6 +101,19 @@ def pressed(q): a._nw_price_uniques(); return sells(q)                          
 c = worth(0, pressed); check(len(c.asked) == 1 and "Stopped" in said(a.nw_note) and a.nw_running is None, (len(c.asked), said(a.nw_note)))
 c = worth(0); n = len(c.asked); a.nw_uniques = {}; a._nw_price_uniques(); check(len(c.asked) == n and a.nw_uniques["Mageblood"] == 2.0, "again within ten minutes: nothing is asked twice")
 
+# ---- without a Divine rate a unique's value is unknown, unless everyone asks for it in Divine (owner, 27 Dec 2026)
+_keep = {k: a.vars[k].get() for k in ("prices_when", "price_times", "orb_prices", *m.RATES)}, a.book.cpd, a.book.epc
+a.vars["prices_when"].set(""); a.vars["price_times"].set("{}"); a.vars["orb_prices"].set(""); [a.vars[k].set(m.DEFAULTS[k]) for k in m.RATES]; a.book.cpd = a.book.epc = None
+mix = lambda q: {"Mageblood": [(2, "divine", f"s{i}") for i in range(6)], "Headhunter": [(60, "chaos", f"s{i}") for i in range(5)], "Lost Belt": [(60, "chaos", "s1"), (4, "divine", "s2"), (4, "divine", "s3")]}.get(q.get("name"), [])
+c = worth(0, mix); check(a.nw_uniques == {"Mageblood": 2.0, "Headhunter": None, "Lost Belt": None} and a.nw_snap["divine"] == 2.0, ("60 Chaos isn't 5 Divine", a.nw_uniques))
+check("2 have no price: unknown. 1 Divine is unknown until prices load: then press Price uniques again." in said(a.nw_note), said(a.nw_note)); check("2 uniques without a price: their value is unknown" in last_(a.nw_parts), last_(a.nw_parts))
+a._nw_save(); check("without 2 uniques" in last_(a.nw_note), last_(a.nw_note))
+a.vars["prices_when"].set(str(time.time())); a.vars["chaos_per_div"].set("25"); a.vars["ex_per_chaos"].set("10"); a._nw_price_uniques()
+check(a.nw_uniques["Headhunter"] == 2.4 and a.nw_uniques["Lost Belt"] and a.nw_snap["priced"] == 3, ("with a rate they get their price, without starting over", a.nw_uniques))
+a.nw_note.config.reset_mock(); a._nw_price_uniques(); check("No unpriced uniques." in said(a.nw_note), said(a.nw_note))
+for k, v in _keep[0].items(): a.vars[k].set(v)
+a.book.cpd, a.book.epc = _keep[1:]; a.nw_uniques = {}; TR.BRAKE.at.clear()
+
 # ---- a search opened in his browser counts like two of the app's own questions, and when it could lock him out he is asked first
 import webbrowser, types
 gone, asked, answer = [], [], {"yes": True}; webbrowser.open = gone.append
