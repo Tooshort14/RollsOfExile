@@ -2547,11 +2547,11 @@ class App(tk.Tk):
                                "at once.")
         self._refresh_targets()
 
-        self.views["chaos"] = self._status_card(right, 1, ("Chaos used", "Chaos / min", "Elapsed"), "chaos")
+        self.views["chaos"] = self._status_card(right, 1, ("Chaos used", "Chaos / min", "Elapsed"), "chaos", now=True)
         self.views["chaos"].update(self._log_card(right, 2))
         self.views["chaos"].update(start_btn=self.start_btn, pause_btn=self.pause_btn, stop_btn=self.stop_btn)
 
-    def _status_card(self, parent, row, stat_names, ready=""):
+    def _status_card(self, parent, row, stat_names, ready="", now=False):
         c, f = self._card(parent, "LIVE STATUS")
         c.grid(row=row, column=0, sticky="ew", pady=(0, 12))
         for i in range(len(stat_names)):
@@ -2563,6 +2563,11 @@ class App(tk.Tk):
             v["why_btn"] = ttk.Button(f, text="Find out why", command=lambda: self.ready_check(ready))
             v["why_btn"].grid(row=1, column=len(stat_names) - 1, sticky="e")
             v["why_btn"].grid_remove()
+        if now:                                            # shown after a hit only: _set_status
+            v["now_btn"] = ttk.Button(f, text="What now?", style="Accent.TButton", command=lambda: self._ap_start(v.get("item") or ""))
+            v["now_btn"].grid(row=1, column=len(stat_names) - 1, sticky="e")
+            v["now_btn"].grid_remove()
+            Tooltip(v["now_btn"], "Sell this item, or finish it first? Appraise asks the trade site and says what to do, step by step.")
         v["detail_lbl"] = self._fit_wrap(ttk.Label(f, text="Ready.", style="Muted.TLabel", wraplength=grown(300), justify="left"), 14)
         v["detail_lbl"].grid(row=2, column=0, columnspan=len(stat_names), sticky="w", pady=(0, 8))
         v["stats"] = [self._stat(f, 3, i, n) for i, n in enumerate(stat_names)]
@@ -8517,22 +8522,20 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         root.columnconfigure(0, weight=1)
         head = tk.Frame(root, bg=BG)
         head.grid(row=0, column=0, sticky="ew", pady=(0, 14))
-        self._head(head, "Appraise", "Is this item worth crafting on? Copy it in the game " +
-                   (f"({COPY_NAME}) and click below, or press {hk_show(HOTKEYS['check'])} and click Appraise in the "
-                    "popup. Every number is an estimate."))
+        self._head(head, "Appraise", f"Sell a good item, or finish it first? Copy it in the game ({COPY_NAME}), then click below. Every number is an estimate.")
         bar = tk.Frame(root, bg=BG)
         bar.grid(row=1, column=0, sticky="ew", pady=(0, 12))
         self.ap_btn = ttk.Button(bar, text="Appraise the copied item", style="Accent.TButton",
                                  command=lambda: self._ap_start(self._clip_get()))
         self.ap_btn.pack(side="left")
         InfoIcon(bar, "1. The built-in lists say at once if the item has top-tier stats players want (no prices).\n"
-                      "2. The trade site: the dearest rares of the same base with your stats, and which other stats "
-                      "most of them have. That picks what to add.\n"
-                      "3. The Craft planner works out what finishing it from your item costs (average and unlucky), "
-                      "and the trade site what a finished one sells for, with the number of sellers.\n"
+                      "2. The trade site: the dearest rares with your stats, and which other stats most of them have. That picks what "
+                      "to add. Few like yours for sale? Then it looks at other bases, a tier lower, and one of your stats at a time, and says so.\n"
+                      "3. The trade site says what a finished one sells for, with the number of sellers, and the Craft planner what "
+                      "finishing yours costs (average and unlucky), with the steps.\n"
                       "Worth crafting = a finished one sells for more than your item is worth now plus even an unlucky craft (9 in 10 cost "
                       "less). A gamble = more than your item plus an average craft only. Too few sellers = Unknown.\n"
-                      f"3 to 5 searches on the trade site per click, nothing else. Stat lists: {AP.WANTED_REV}, "
+                      f"Up to about 10 searches on the trade site per click. It only allows 30 questions in ten minutes, two for each search. Stat lists: {AP.WANTED_REV}, "
                       "updated each league.").pack(side="left", padx=(6, 0))
         self.ap_status = tk.Label(bar, text="", bg=BG, fg=MUTED, font=("Segoe UI", 9), anchor="w", justify="left",
                                   wraplength=grown(760))
@@ -8634,15 +8637,23 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         if job is None:
             self.ap_status.config(text=why, fg=MUTED)
             return
-        prices = dict(self._g_prices())
-        if not prices:
-            self.ap_status.config(text="Prices aren't loaded yet: click Load prices on the Craft planner first.",
-                                  fg=RED)
-            return
         self.ap_busy = True
         self.ap_btn.state(["disabled"])
-        self.ap_status.config(text="Asking the trade site what sells...", fg=MUTED)
-        threading.Thread(target=self._ap_work, args=(job, prices, None, None, self._same_league()), daemon=True).start()
+
+        def go(err=""):
+            prices = dict(self._g_prices())
+            if err or not prices:
+                self.ap_busy = False
+                self.ap_btn.state(["!disabled"])
+                self.ap_status.config(text=f"The orbs have no prices yet and poe.ninja doesn't answer ({err or 'nothing came back'}). Try again later.", fg=RED)
+                return
+            self.ap_status.config(text="Asking the trade site what sells...", fg=MUTED)
+            threading.Thread(target=self._ap_deep, args=(job, prices, self._same_league()), daemon=True).start()
+        if self._g_prices():
+            go()
+        else:
+            self.ap_status.config(text="Getting orb prices from poe.ninja...", fg=MUTED)
+            self._g_load_prices(then=go)
 
     def _ap_plan(self, info, text):
         """(the instant hint or None, what the background work needs or None, why there is nothing to ask the market)."""
@@ -8842,6 +8853,169 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             tell(self.AGAIN + "appraise it again.")
         post(done)
 
+    def _ap_deep(self, job, prices, same=lambda: True):
+        """What to do with the item (the Appraise page): what it sells for, what the good ones like it also have, what each of those would bring and cost. Looks further when
+        few like it are for sale (AP.scopes). At most as many questions as the trade site has room for. In the background; ends in _ap_show(out)."""
+        post = lambda fn: self.after(0, fn)
+        say = lambda t: post(lambda: self.ap_status.config(text=t, fg=MUTED))
+        cpd, epc, names, keep = job["cpd"], job["epc"], self.extra.names, job["keep"]
+        omen = sorted(v for k, v in prices.items() if k.startswith("omen"))
+        med_omen = omen[len(omen) // 2] if omen else None
+        line_of = lambda f, t: PC.tier_lines(f, t, job["ilvl"], names, "low")[0]
+        label = self._ap_name
+        locked = {(mm.get("kind") or "").lower() + (mm.get("family") or "") for mm in job["info"].get("mods", []) if "fractured" in (mm.get("flags") or "").lower()}
+        frac = [f.side + f.family in locked for f, _t in keep]
+        category = UG.CATEGORY.get(job["cls"])
+
+        def price(nm):
+            v = self._g_price(nm, prices)
+            return med_omen if v is None and job["all_omens"] and nm.startswith("Omen") else v
+
+        def summary(rows):
+            """seller_summary in Divine Orbs of [(price, seller)]"""
+            out_ = []
+            for p, who in rows:
+                c = TR.to_chaos(p, cpd, epc, prices) if p else None
+                out_.append((c / cpd if c is not None and cpd else None, who))
+            return TR.seller_summary(out_)
+
+        def ask(what, scope, add=(), rarity=None, sort="asc"):
+            """(how many there are, rows, link) for the item with these stats more. what: the client's "items" or "listings"."""
+            mine = [(f, max(t, AP.TOP) if scope.get("loose") else t, fr) for i, ((f, t), fr) in enumerate(zip(keep, frac)) if scope.get("only", i) == i]
+            q, skipped = self._ap_query(job, [line_of(f, t) for f, t, _fr in mine] + [line_of(f, AP.TOP) for f in add], rarity=rarity, sort=sort)
+            if skipped:
+                raise ValueError("the trade site can't search for " + skipped[0])
+            if scope.get("any"):
+                q = TR.any_base(q, category)
+            plain_q = q
+            for f, t, fr in mine:
+                if fr:
+                    q = TR.fractured_too(q, line_of(f, t), job["index"], job["local"])
+            get = lambda q_: getattr(client, what)(q_, lg, *([20] if what == "items" else []))
+            try:
+                total, rows = get(q)
+            except TR.TooComplex:
+                q = plain_q
+                total, rows = get(q)
+            return total, rows, TR.search_url(q, lg)
+
+        out = {"job": job, "error": "", "counts": [], "n": 0, "as_is": None, "as_is_why": "not asked", "finishes": [], "ways": 0, "scope": {}, "missing": [], "deep": True}
+        try:
+            low_priority_thread()
+            client = self.__dict__.get("_g_trade") or TR.TradeClient(APP_VERSION)
+            self._g_trade = client
+            free = lambda: client.brake.free(client.clock()) if hasattr(client, "brake") else 99
+            lg = job["league"]
+            if not job["manual"]:
+                try:
+                    lg = AX.pick_league(lg, AX.fetch_leagues())
+                except Exception:
+                    pass
+            out["league"] = lg = lg or "Standard"
+            job["index"] = TR.StatIndex(TR.load_stats(os.path.join(DATA_DIR, "trade_stats.json")))
+            weak = AP.weak(job["info"], {(f.side, f.family) for f, _t in keep})
+            space = {side: n + weak[side] for side, n in job["room"].items()}           # what's open and what crafting can swap out
+            room, own_rarity = sum(space.values()) > 0, job["rarity"] if job["rarity"] in ("magic", "rare") else None
+            client.book(9 if room else 2)
+
+            def as_is(scope):
+                _n, rows, url = ask("listings", scope, rarity=own_rarity)
+                return summary(rows), "no price that can be read" if rows else "nobody sells one like it", url
+            if not room:
+                out["as_is"], out["as_is_why"], out["as_is_url"] = as_is({})
+                raise LookupError("every slot has a good stat already, so there's nothing to add")
+            # 1. what the good ones like it also have: further and further away until enough are for sale
+            scope, rows = {}, []
+            for scope in AP.scopes([t for _f, t in keep], frac, bool(category)):
+                say("Looking at the best ones like yours..." if not scope else "Few like yours are for sale: looking further...")
+                _n, rows, _url = ask("items", scope, rarity="rare", sort="desc")
+                rows = [r for r in rows if r[0]]
+                if len(rows) >= AP.MIN_LISTINGS:
+                    break
+            out["scope"], out["n"] = scope, len(rows)
+            out["missing"] = [label(f) for i, (f, _t) in enumerate(keep) if scope.get("only", i) != i]
+            # 2. what it sells for as it is
+            say("Pricing it as it is...")
+            out["as_is"], out["as_is_why"], out["as_is_url"] = as_is(scope)
+            s2 = out["as_is"]
+            value = s2["low"] if s2 and s2["sellers"] >= AP.MIN_SELLERS else None
+            if out["n"] < AP.MIN_LISTINGS:
+                raise LookupError(("nothing" if not out["n"] else "only 1 item" if out["n"] == 1 else f"only {out['n']} items") + " like yours for sale: too few to learn what sells")
+            out["counts"] = AP.extra_counts([r[2] for r in rows], job["fams"], job["cls"], {(f.side, f.family) for f, _t in keep}, names)
+            groups = set().union(*(f.groups for f, _t in keep))
+            plans = AP.plans(out["counts"], out["n"], space, groups)
+            if not plans:
+                raise LookupError("the good ones share no other stat that still fits on yours")
+            # 3. what each of them would bring
+            out["ways"], fins = len(plans), []
+            for i, add in enumerate(plans):
+                if fins and free() < 2:
+                    out["error"] = "The trade site has no room for more questions now: try again in a few minutes."
+                    break
+                say(f"What would it sell for with {' and '.join(label(f) for f in add)}? ({i + 1} of {len(plans)})")
+                fin = {"add": add, "sell": None, "sellers": 0, "url": "", "listed": False, "value": value, "cost": None, "bad": None, "p": 0.0, "uses": [], "unknown": []}
+                try:
+                    _n, got, fin["url"] = ask("listings", scope, add, rarity="rare")
+                except ValueError:                       # the site has no such stat: nobody can say
+                    got = []
+                except TR.RateLimited as e:
+                    out["error"] = f"The trade site is busy ({e})."
+                    if fins:
+                        break
+                    raise
+                s3, fin["listed"] = summary(got), bool(got)
+                if s3:
+                    fin["sell"], fin["sellers"] = s3["low"], s3["sellers"]
+                fins.append(fin)
+            first_good = AP.any_plan(fins, value)
+            if first_good:                               # cheaper than one certain stat, and nothing more to ask
+                fins.insert(0, {"add": first_good[0], "any": True, "sell": first_good[1], "sellers": first_good[2], "url": "", "listed": True, "value": value, "cost": None, "bad": None,
+                                "p": 0.0, "uses": [], "unknown": []})
+            # 4. what the crafting costs. Not asked for one that sells for no more than yours does now
+            for i, fin in enumerate(fins):
+                if value is not None and fin["sell"] is not None and fin["sellers"] >= AP.MIN_SELLERS and fin["sell"] <= value:
+                    fin["verdict"] = AP.rough(("no", "it sells for no more than yours does now"), out["missing"])
+                    continue
+                say(f"Working out what the crafting costs ({i + 1} of {len(fins)}). This can take a minute...")
+                self._ap_craft(job, fin, price, value)
+                fin["verdict"] = AP.rough(AP.verdict(fin["cost"], fin["bad"], fin["sell"], fin["sellers"], fin["unknown"], own=value is not None, listed=fin["listed"]) if not fin.get("far")
+                                          else ("no", "the crafting costs far more than it sells for"), out["missing"])
+            out["finishes"] = sorted(fins, key=AP.safest)
+        except TR.RateLimited as e:
+            out["error"] = f"The trade site is busy ({e})."
+        except LookupError as e:
+            out["error"] = f"Unknown: {e}."
+        except Exception as e:
+            log_error("appraise", type(e), e, e.__traceback__)
+            out["error"] = f"Appraise failed ({type(e).__name__}: {e})."
+
+        def done():
+            if same():
+                return self._ap_show(out)
+            self.ap_busy = False
+            self.ap_btn.state(["!disabled"])
+            self.ap_status.config(text=self.AGAIN + "appraise it again.", fg=MUTED)
+        post(done)
+
+    def _ap_craft(self, job, fin, price, value):
+        """The cheapest way to get fin["add"] on the item (all of them, or the first one that lands: fin["any"]): cost, bad, uses and route into fin. value: what the item sells
+        for now, or None when nobody knows."""
+        chosen = [(job["fam_of"][(f.side, f.family)], max(1, f.depth_at(t, job["ilvl"])), "Must have") for f, t in job["keep"]]
+        for f in fin["add"]:
+            fam = job["fam_of"].get((f.side, f.family))
+            if fam is not None:
+                chosen.append((fam, max(1, f.depth_at(AP.TOP, job["ilvl"])), "Any of" if fin.get("any") else "Must have"))
+        own = {"start_repeat": True} if value is not None else {}                # a dead end means buying another item like yours
+        R = GD.best_routes(self._g_goal_from(job["pool"], chosen, 1), job["pool"], job["cls"], price=price, base_price=value or 0.0, essences=job["ess"], start=job["start"],
+                           allowed=lambda nm: price(nm) is not None, worth=fin["sell"], **own)
+        r = R.get("cheapest")
+        fin["unknown"] = [] if value is not None else ["your item"]
+        fin["far"] = bool(r is not None and R.get("far"))
+        if r is not None:
+            bad = r.pct_cost(0.9)
+            fin.update(cost=r.mean_cost(), bad=bad if bad != float("inf") else None, p=r.p, uses=GD.shopping_list(r), route=r)
+            fin["unknown"] += sorted(x for x in r.cost_unknown if x != GD.BASE)
+
     def _ap_show(self, out):
         self.ap_busy = False
         self.ap_btn.state(["!disabled"])
@@ -8852,7 +9026,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         if out["counts"]:
             tk.Label(self.ap_extras, text="WHAT IT CAN BECOME", bg=CARD, fg=ACCENT,
                      font=("Segoe UI Semibold", 9)).pack(anchor="w")
-            tk.Label(self.ap_extras, text=f"The {out['n']} dearest {job['base']} rares with your stats on the trade "
+            what = "with " + ("some of " if out.get("missing") else "") + "your stats"
+            tk.Label(self.ap_extras, text=f"The {out['n']} dearest rare {AP.noun(job['cls']) if (out.get('scope') or {}).get('any') else job['base'] + 's'} {what} on the trade "
                                           f"site. Most also had:", bg=CARD, fg=MUTED, font=("Segoe UI", 9)).pack(
                 anchor="w", pady=(2, 4))
             for f, n in out["counts"][:5]:
@@ -8862,101 +9037,170 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 tk.Label(row, text=AP.plain(self.extra.names[f.tiers[0][0]][1]), bg=CARD, fg=TEXT,
                          font=("Segoe UI", 9)).pack(side="left", padx=(4, 10))
                 tk.Label(row, text=f"{n} of {out['n']}", bg=CARD, fg=MUTED, font=("Segoe UI", 9)).pack(side="right")
+        self._ap_answer(out)
+
+    AP_TITLE = {"craft": "Craft it, then sell it", "gamble": "Sell it now, or gamble", "sell": "Sell it as it is", "ask": "Don't spend anything on it yet"}
+    AP_TITLE_COL = {"craft": GREEN, "gamble": ACCENT, "sell": ACCENT, "ask": MUTED}
+
+    def _ap_name(self, f):
+        """A stat without its numbers: "maximum Life", "increased maximum Energy Shield"."""
+        return re.sub(r"^[+#%\s]*(to )?", "", AP.plain(self.extra.names[f.tiers[0][0]][1]))
+
+    def _ap_add_text(self, fin):
+        """What a way to finish it adds: "maximum Life", "maximum Life and Cold Resistance", "any one of ..."."""
+        names = [self._ap_name(f) for f in fin["add"]]
+        return ("any one of: " + ", ".join(names)) if fin.get("any") else " and ".join(names)
+
+    def _ap_as_is(self, out):
         s2 = out.get("as_is")
-        as_is = (f"{self._g_money(s2['low'])} · {s2['sellers']} seller{'s' if s2['sellers'] != 1 else ''}"
-                 + ("" if s2["sellers"] >= AP.MIN_SELLERS else " (too few for a market price)")) if s2 else \
-            f"unknown ({out.get('as_is_why') or 'nobody sells one like it'})"
-        box = self.ap_verdict
-        if out["error"] and not out["finishes"]:
-            card = tk.Frame(box, bg=CARD, highlightthickness=1, highlightbackground=BORDER, padx=16, pady=12)
-            card.grid(row=0, column=0, sticky="ew")
-            full = sum(job["room"].values()) <= 0
-            tk.Label(card, text="Use it or sell it as it is" if full else "Unknown", bg=CARD,
-                     fg=ACCENT if full else MUTED, font=("Segoe UI Semibold", 16)).pack(anchor="w")
-            err = out["error"].replace("Unknown: ", "")
-            tk.Label(card, text=err[:1].upper() + err[1:], bg=CARD, fg=MUTED,
-                     font=("Segoe UI", 9), wraplength=grown(900), justify="left").pack(anchor="w", pady=(2, 6))
-            if out.get("as_is") is not None or out.get("league"):
-                tk.Label(card, text=f"Sell it as it is: {as_is}", bg=CARD, fg=TEXT, font=("Segoe UI", 9)).pack(
-                    anchor="w")
-            self.ap_status.config(text="Done. Every number is an estimate.", fg=MUTED)
-            return
-        best = out["finishes"][0]
-        key, why = best["verdict"]
-        col = self.AP_COL[key]
-        card = tk.Frame(box, bg=CARD, highlightthickness=1, highlightbackground=col if key != "unknown" else BORDER,
-                        padx=16, pady=12)
+        if not s2:
+            return f"unknown ({out.get('as_is_why') or 'nobody sells one like it'})"
+        return (f"{self._g_money(s2['low'])} · {s2['sellers']} seller{'s' if s2['sellers'] != 1 else ''}" + ("" if s2["sellers"] >= AP.MIN_SELLERS else " (too few for a market price)"))
+
+    def _ap_answer(self, out):
+        """One thing to do on top, then the ways to finish it, then the steps of the chosen one."""
+        job, fins, box = out["job"], out["finishes"], self.ap_verdict
+        s2 = out.get("as_is")
+        value = s2["low"] if s2 and s2["sellers"] >= AP.MIN_SELLERS else None
+        kind = AP.advice(fins, value)
+        best = fins[0] if fins else None
+        col = self.AP_TITLE_COL[kind]
+        money, as_is = self._g_money, self._ap_as_is(out)
+
+        def text(parent, t, fg=TEXT, font=("Segoe UI", 10), pady=(4, 0)):
+            lbl = tk.Label(parent, text=t, bg=parent.cget("bg"), fg=fg, font=font, anchor="w", justify="left", wraplength=grown(900))
+            lbl.pack(fill="x", pady=pady)
+            return lbl
+        card = tk.Frame(box, bg=CARD, highlightthickness=1, highlightbackground=col if kind != "ask" else BORDER, padx=16, pady=12)
         card.grid(row=0, column=0, sticky="ew")
-        top = tk.Frame(card, bg=CARD)
-        top.pack(fill="x")
-        tk.Label(top, text=AP.VERDICT_TEXT[key], bg=CARD, fg=col, font=("Segoe UI Semibold", 18)).pack(side="left")
-        tk.Label(top, text="  " + why, bg=CARD, fg=MUTED, font=("Segoe UI", 9)).pack(side="left", pady=(6, 0))
-        if out["error"]:
-            tk.Label(card, text=f"Only {len(out['finishes'])} of {out['ways']} ways to finish it was checked. {out['error']}", bg=CARD, fg=ORANGE, font=("Segoe UI", 9), anchor="w",
-                     wraplength=grown(900), justify="left").pack(fill="x", pady=(4, 0))
-        add = ", ".join(AP.plain(self.extra.names[f.tiers[0][0]][1]) for f in best["add"])
-        tk.Label(card, text=f"Finish: keep your stats and add {add} (T2 or better).", bg=CARD, fg=TEXT,
-                 font=("Segoe UI", 9), anchor="w").pack(fill="x", pady=(6, 4))
-        grid = tk.Frame(card, bg=CARD)
-        grid.pack(fill="x")
-        cost, value = best.get("cost"), best.get("value") or 0.0
-        sure = cost is not None and cost != float("inf")
-        cost_t = ("unknown" if not sure else
-                  self._g_money(max(0.0, cost - value)) + (f" + {', '.join(best['unknown'])} (no price)" if best["unknown"] else "")
-                  + (f"  ·  bad run {self._g_money(max(0.0, best['bad'] - value))} (9 in 10 cost less)" if best.get("bad") is not None
-                     else "  ·  bad run: very swingy"))
-        if best["unknown"] == ["your item"] and best.get("p"):
-            cost_t += f"  ·  {best['p'] * 100:.0f}% chance per try from your item"
-        sell_t = (f"{self._g_money(best['sell'])}  ·  average of the cheapest sellers, {best['sellers']} seller"
-                  f"{'s' if best['sellers'] != 1 else ''}" if best["sell"] is not None else "unknown (no price that can be read)" if best.get("listed") else "unknown (nobody sells one)")
-        both = [("Your item and the crafting", self._g_money(cost))] if value and sure else []
-        for j, (a_, b_) in enumerate([("Your item as it is", as_is), ("Crafting on top of it", cost_t)] + both +
-                                     [("What a finished one sells for", sell_t)]):
-            tk.Label(grid, text=a_, bg=CARD, fg=MUTED, font=("Segoe UI", 9)).grid(row=j, column=0, sticky="w",
-                                                                                  pady=1)
-            tk.Label(grid, text=b_, bg=CARD, fg=TEXT, font=("Segoe UI", 9), wraplength=grown(700), justify="left").grid(
-                row=j, column=1, sticky="w", padx=(16, 0), pady=1)
+        tk.Label(card, text="WHAT TO DO", bg=CARD, fg=ACCENT, font=("Segoe UI Semibold", 9)).pack(anchor="w")
+        tk.Label(card, text=self.AP_TITLE[kind], bg=CARD, fg=col, font=("Segoe UI Semibold", 18)).pack(anchor="w")
+        err = (out["error"] or "").replace("Unknown: ", "")
+        err = err[:1].upper() + err[1:]
+        sell = money(best["sell"]) if best and best["sell"] is not None else "?"
+        if kind in ("craft", "gamble"):
+            spend = max(0.0, best["cost"] - (best.get("value") or 0.0))
+            most = f"up to {money(max(0.0, best['bad'] - (best.get('value') or 0.0)))} with bad luck (9 in 10 cost less)" if best.get("bad") is not None else "far more with bad luck"
+            text(card, f"Add {self._ap_add_text(best)}. Then sell it for {sell}.", font=("Segoe UI Semibold", 11))
+            text(card, f"The crafting costs {money(spend)}, {most}." + ("" if kind == "craft" else " So it can lose you money: if you don't like risk, sell it now."))
+        elif kind == "sell":
+            text(card, err if not fins else f"Whether finishing it pays more isn't known: {best['verdict'][1]}." if best["verdict"][0] == "unknown" else
+                 "None of the ways to finish it that were checked pays more.", font=("Segoe UI", 10))
+        else:
+            text(card, err or (best["verdict"][1][:1].upper() + best["verdict"][1][1:] + "." if best else "Nobody knows what it's worth."))
+            text(card, "Want to sell it? Put it up at a high price and lower it a little every day until somebody buys it.", MUTED, ("Segoe UI", 9))
+        text(card, f"Sell it as it is: {as_is}", font=("Segoe UI Semibold", 10), pady=(8, 0))
+        if out.get("missing"):
+            text(card, f"Too few like yours are for sale. These prices are of items without your {' and '.join(out['missing'])}, so yours should bring more.", ORANGE, ("Segoe UI", 9))
+        elif out.get("scope"):
+            text(card, f"Few like yours are for sale, so these prices are of {AP.noun(job['cls'])} on any base" + (" with your stats at T2 or better." if out["scope"].get("loose") else "."), MUTED, ("Segoe UI", 9))
+        if fins and out["error"]:
+            text(card, f"Not every way to finish it was checked. {err}", ORANGE, ("Segoe UI", 9))
+        used = {x[0] for f in fins for x in f.get("uses") or ()}
+        old = self._old_prices(tuple(used)).replace("press Load prices", "press Load prices on the Craft planner")
+        self.ap_status.config(text="Done. Every number is an estimate: costs from the Craft planner, prices from the trade site's cheapest sellers." + old, fg=ORANGE if old else MUTED)
+        if out.get("as_is_url"):
+            bf = tk.Frame(card, bg=CARD)
+            bf.pack(anchor="w", pady=(10, 0))
+            ttk.Button(bf, text="See ones like yours on the trade site", command=lambda u=out["as_is_url"]: self._open_url(u)).pack(side="left")
+        if fins:
+            self._ap_ways(out, 0 if kind in ("craft", "gamble") else None)
+
+    def _ap_ways(self, out, chosen):
+        """The ways to finish it, the safest first. A click on one shows its steps."""
+        fins, money = out["finishes"], self._g_money
+        card = tk.Frame(self.ap_verdict, bg=CARD, highlightthickness=1, highlightbackground=BORDER, padx=16, pady=12)
+        card.grid(row=1, column=0, sticky="ew", pady=(12, 0))
+        card.columnconfigure(0, weight=1)
+        tk.Label(card, text="WAYS TO FINISH IT, SAFEST FIRST", bg=CARD, fg=ACCENT, font=("Segoe UI Semibold", 9)).grid(row=0, column=0, sticky="w")
+        tk.Label(card, text="Click one for its steps", bg=CARD, fg=MUTED, font=("Segoe UI", 9)).grid(row=0, column=1, columnspan=4, sticky="e")
+        for c, head in enumerate(("Add (T2 or better)", "Crafting", "Bad luck", "Sells for", "Left over")):
+            tk.Label(card, text=head, bg=CARD, fg=MUTED, font=("Segoe UI", 9)).grid(row=1, column=c, sticky="w" if c == 0 else "e", padx=(0 if c == 0 else 18, 0), pady=(8, 2))
+        rows = []
+        for n, fin in enumerate(fins):
+            key, why = fin["verdict"]
+            mine, cost = fin.get("value") or 0.0, fin.get("cost")
+            sure = cost not in (None, float("inf")) and not fin.get("far")
+            left = tk.Frame(card, bg=CARD, cursor="hand2")
+            left.grid(row=2 + n, column=0, sticky="ew", pady=4)
+            name = self._ap_add_text(fin)
+            labels = [tk.Label(left, text=name[:1].upper() + name[1:], bg=CARD, fg=TEXT, font=("Segoe UI Semibold", 10), anchor="w", justify="left"),
+                      tk.Label(left, text=f"{AP.VERDICT_TEXT[key]}: {why}", bg=CARD, fg=self.AP_COL[key], font=("Segoe UI", 9), anchor="w", justify="left")]
+            for lbl in labels:
+                lbl.pack(fill="x")
+                wraps_in(lbl)
+            cells = [("far too much" if fin.get("far") else money(max(0.0, cost - mine)) if sure else "not worked out" if key == "no" else "unknown", TEXT),
+                     ("" if not sure else money(max(0.0, fin["bad"] - mine)) if fin.get("bad") is not None else "very swingy", MUTED),
+                     (f"{money(fin['sell'])}\n{fin['sellers']} seller{'s' if fin['sellers'] != 1 else ''}" if fin["sell"] is not None else "unknown", TEXT)]
+            known = sure and fin["sell"] is not None and fin["sellers"] >= AP.MIN_SELLERS and not fin["unknown"]
+            gain = fin["sell"] - cost if known else None
+            cells.append((("+" if gain > 0 else "-") + money(abs(gain)).replace("≈ ", "") if known else "unknown" if key != "no" else "", GREEN if known and gain > 0 else RED if known else MUTED))
+            for c, (t, fg) in enumerate(cells, 1):
+                lbl = tk.Label(card, text=t, bg=CARD, fg=fg, font=("Segoe UI Semibold" if c == 4 else "Segoe UI", 10), justify="right", cursor="hand2")
+                lbl.grid(row=2 + n, column=c, sticky="e", padx=(18, 0))
+                labels.append(lbl)
+            for w in [left] + labels:
+                w.bind("<Button-1>", lambda e, n=n: self._ap_steps(out, n))
+            rows.append(labels[0])
+        self.ap_way_names = rows
+        self.ap_steps = tk.Frame(self.ap_verdict, bg=BG)
+        self.ap_steps.grid(row=2, column=0, sticky="ew", pady=(12, 0))
+        self.ap_steps.columnconfigure(0, weight=1)
+        if chosen is not None:
+            self._ap_steps(out, chosen)
+
+    def _ap_steps(self, out, n):
+        """What to buy, what to click in which order and when to stop, for one way to finish the item."""
+        fin, job, money = out["finishes"][n], out["job"], self._g_money
+        for i, lbl in enumerate(self.ap_way_names):
+            lbl.config(fg=ACCENT if i == n else TEXT)
+        for w in self.ap_steps.winfo_children():
+            w.destroy()
+        card = tk.Frame(self.ap_steps, bg=CARD, highlightthickness=1, highlightbackground=BORDER, padx=16, pady=12)
+        card.grid(row=0, column=0, sticky="ew")
+
+        def text(t, fg=TEXT, font=("Segoe UI", 10), pady=(4, 0), left=0):
+            lbl = tk.Label(card, text=t, bg=CARD, fg=fg, font=font, anchor="w", justify="left", wraplength=grown(900 - left))
+            lbl.pack(fill="x", pady=pady, padx=(left, 0))
+        tk.Label(card, text="HOW TO DO IT", bg=CARD, fg=ACCENT, font=("Segoe UI Semibold", 9)).pack(anchor="w")
+        name = self._ap_add_text(fin)
+        text(f"Add {name}", font=("Segoe UI Semibold", 12))
+        res = fin.get("route")
+        if res is None or fin.get("far"):
+            text("The crafting would cost far more than it sells for, so there are no steps." if fin.get("far") else f"No steps: {fin['verdict'][1]}.", MUTED)
+        else:
+            buy = [(x, k) for x, k in fin["uses"] if x != GD.BASE and k >= 0.05]
+            if buy:
+                text("Buy first (on average): " + ", ".join(f"{math.ceil(k)} {x}" for x, k in buy) + ".", MUTED, ("Segoe UI", 9))
+            i = 0
+            for i, (what, how, odds) in enumerate(AP.plain_steps(GD.guide(res, job["base"], job["ilvl"])), 1):
+                text(f"{i}.  {what}" + (f"  ({odds} lands it)" if odds else ""), font=("Segoe UI Semibold", 10), pady=(10, 0))
+                if how:
+                    text(how, MUTED, ("Segoe UI", 9), pady=(1, 0), left=22)
+            if i > 1:
+                text("Do a step again until it lands or can't be used any more, then go on with the next one.", MUTED, ("Segoe UI", 9), pady=(8, 0))
+            hit = "one of these is" if fin.get("any") else "it's" if len(fin["add"]) == 1 else "both are"
+            text(f"Done when {hit} on the item at T2 or better. Then sell it for {money(fin['sell']) if fin['sell'] is not None else 'an unknown price'}.", GREEN, ("Segoe UI Semibold", 10), pady=(12, 0))
+            if fin.get("bad") is not None:
+                text(f"Stop when you've spent {money(max(0.0, fin['bad'] - (fin.get('value') or 0.0)))} on it: only 1 in 10 crafts is that unlucky. Then sell what you have.", ORANGE, ("Segoe UI", 9))
+            fixed = [re.sub(r" \(fractured\)$", "", AX.plain_line(m_line)) for mm in job["info"].get("mods", []) if "fractured" in (mm.get("flags") or "").lower() for m_line in mm.get("lines") or []]
+            if fixed:
+                text(f"Can't be lost: {', '.join(fixed)} (fractured).", MUTED, ("Segoe UI", 9))
+            text("Another good stat landed on the way? Copy the item and appraise it again: it may be worth selling right there.", MUTED, ("Segoe UI", 9))
         bf = tk.Frame(card, bg=CARD)
         bf.pack(anchor="w", pady=(10, 0))
-        ttk.Button(bf, text="Open in Craft planner (the steps)", style="Hero.TButton",
-                   command=lambda: self._ap_to_planner(out, 0)).pack(side="left")
-        if best.get("url"):
-            ttk.Button(bf, text="Open the trade search", command=lambda u=best["url"]: self._open_url(u)).pack(
-                side="left", padx=(8, 0))
-        if len(out["finishes"]) > 1:
-            oc = tk.Frame(box, bg=CARD, highlightthickness=1, highlightbackground=BORDER, padx=16, pady=10)
-            oc.grid(row=1, column=0, sticky="ew", pady=(10, 0))
-            tk.Label(oc, text="OTHER FINISH IT TRIED", bg=CARD, fg=ACCENT, font=("Segoe UI Semibold", 9)).pack(
-                anchor="w")
-            for i, fin in enumerate(out["finishes"][1:], start=1):
-                k2, w2 = fin["verdict"]
-                row = tk.Frame(oc, bg=CARD)
-                row.pack(fill="x", pady=(4, 0))
-                add2 = ", ".join(AP.plain(self.extra.names[f.tiers[0][0]][1]) for f in fin["add"])
-                tk.Label(row, text=f"+ {add2}: ", bg=CARD, fg=TEXT, font=("Segoe UI", 9)).pack(side="left")
-                tk.Label(row, text=AP.VERDICT_TEXT[k2], bg=CARD, fg=self.AP_COL[k2],
-                         font=("Segoe UI Semibold", 9)).pack(side="left")
-                nums = []
-                if fin.get("cost") not in (None, float("inf")):
-                    nums.append(f"{self._g_money(max(0.0, fin['cost'] - (fin.get('value') or 0.0)))} of crafting")
-                if fin.get("sell") is not None:
-                    nums.append(f"sells {self._g_money(fin['sell'])} ({fin['sellers']} sellers)")
-                tk.Label(row, text=f"  ·  {w2}" + (f"  ({', '.join(nums)})" if nums else ""), bg=CARD, fg=MUTED,
-                         font=("Segoe UI", 9)).pack(side="left")
-                ttk.Button(row, text="Open in Craft planner", command=lambda n=i: self._ap_to_planner(out, n)).pack(
-                    side="right")
-        used = {x[0] for f in out["finishes"] for x in f.get("uses") or ()}
-        old = self._old_prices(tuple(used)).replace("press Load prices", "press Load prices on the Craft planner")
-        self.ap_status.config(text="Done. Every number is an estimate: costs from the Craft planner, prices from the "
-                                   "trade site's cheapest sellers." + old, fg=ORANGE if old else MUTED)
+        ttk.Button(bf, text="Open in Craft planner (all details)", style="Accent.TButton", command=lambda: self._ap_to_planner(out, n)).pack(side="left")
+        if fin.get("url"):
+            ttk.Button(bf, text="See finished ones on the trade site", command=lambda u=fin["url"]: self._open_url(u)).pack(side="left", padx=(8, 0))
 
     def _ap_to_planner(self, out, n):
         """Load finish n into the Craft planner, starting from the appraised item, and show it."""
         job, fin = out["job"], out["finishes"][n]
         rows = [{"affix": f.side.capitalize(), "family": f.family, "floor": t, "group": "Must have",
                  "depth": max(1, f.depth_at(t, job["ilvl"]))} for f, t in job["keep"]]
-        rows += [{"affix": f.side.capitalize(), "family": f.family, "floor": 2, "group": "Must have",
+        rows += [{"affix": f.side.capitalize(), "family": f.family, "floor": 2, "group": "Any of" if fin.get("any") else "Must have",
                   "depth": max(1, f.depth_at(2, job["ilvl"]))} for f in fin["add"]]
+        self.vars["g_any_need"].set(1)
         self.vars["g_class"].set(job["cls"])
         self.vars["g_base"].set(job["base"])
         self.vars["g_ilvl"].set(job["ilvl"])
@@ -12318,7 +12562,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             return None
         return GD.item_from_analysis(info, pool)
 
-    def _g_load_prices(self):
+    def _g_load_prices(self, then=None):
+        """then(what went wrong or ""): what waits for the prices."""
+        then = then or (lambda err: None)
         self.g_status.config(text="Fetching prices from poe.ninja...", fg=MUTED)
         league, same = (self.vars["league"].get() or "").strip(), self._same_league()
 
@@ -12333,12 +12579,14 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
 
                 def done():
                     if not same():                           # he went to another league meanwhile: its prices are there already
-                        return self.g_status.config(text=f"Prices from poe.ninja ({self.vars['league'].get()}).", fg=GREEN)
+                        self.g_status.config(text=f"Prices from poe.ninja ({self.vars['league'].get()}).", fg=GREEN)
+                        return then("")
                     self._prices_in(lg, prices)
                     self.g_status.config(text=f"Prices from poe.ninja ({lg}), {time.strftime('%H:%M')}.", fg=GREEN)
+                    then("")
                 self.after(0, done)
             except Exception as err:
-                self.after(0, lambda err=err: self.g_status.config(text=f"Couldn't reach poe.ninja: {err}", fg=RED))
+                self.after(0, lambda err=err: (self.g_status.config(text=f"Couldn't reach poe.ninja: {err}", fg=RED), then(str(err))))
         threading.Thread(target=work, daemon=True).start()
 
     def _g_find(self):
@@ -18285,8 +18533,12 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         v["red"] = color == RED
         if v.get("why_btn"):
             v["why_btn"].grid() if color == RED and label in ("ERROR", "NO ITEMS", "NO POSITIONS") else v["why_btn"].grid_remove()
+        if v.get("now_btn"):
+            good = label == "MATCH FOUND" and AX.parse_item(v.get("item") or "").get("item_class") in AP.WANTED
+            v["now_btn"].grid() if good else v["now_btn"].grid_remove()
 
     def _set_item(self, text, hits=(), kind=None):
+        self._view(kind)["item"] = text                     # for "What now?"
         box = self._view(kind)["item_box"]
         box.config(state="normal")
         box.delete("1.0", "end")

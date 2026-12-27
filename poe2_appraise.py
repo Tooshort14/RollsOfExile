@@ -101,6 +101,16 @@ def rare_room(info):
     return {k: max(0, n) for k, n in slots.items()}
 
 
+def weak(info, keep):
+    """{"prefix": n, "suffix": n}: the mods that crafting may take off to make room: not one of `keep` ({(side, family)}) and not fractured."""
+    out = {"prefix": 0, "suffix": 0}
+    for m in info.get("mods", []):
+        side = (m.get("kind") or "").lower()
+        if side in out and (side, m.get("family")) not in keep and "fractured" not in (m.get("flags") or "").lower():
+            out[side] += 1
+    return out
+
+
 def hint(info, side_of=None):
     """The instant line for an item (poe2_affixes.analyze_item output). side_of(label) -> "prefix"/"suffix"/None:
     where a required stat would go, so 'room for movement speed' can be judged. Returns {"level": "look"/"maybe"/
@@ -146,6 +156,10 @@ def hint(info, side_of=None):
     if len(got) == 1 and room > 0:
         return {"level": "maybe", "wanted": got, "text": f"Maybe: 1 top-tier stat players want on {noun(cls)} "
                                                          f"({labels}), {more}."}
+    bad = len(info.get("mods", [])) - len(got) - sum("fractured" in (m.get("flags") or "").lower() and not (m.get("tier") and m["tier"] <= TOP and wanted_label(cls, " / ".join(m.get("lines") or [])))
+                                                     for m in info.get("mods", []))
+    if got and bad > 0:
+        return {"level": "full", "wanted": got, "text": f"Good stats ({labels}). It's full, but crafting can swap out its {bad} weaker stat{'s' if bad != 1 else ''}: Appraise says if that pays."}
     if got:
         return {"level": "full", "wanted": got, "text": f"Good stats ({labels}) but no room to add more: price it as "
                                                         "it is."}
@@ -205,6 +219,74 @@ def finishes(counts, n_listings, room, groups_taken=()):
     return out
 
 
+def plans(counts, n_listings, room, groups_taken=(), most=5):
+    """What to ask the prices of, for the page that says what to do with an item: [[Fam to add]], at most `most`. The three commonest extras alone, the two
+    commonest together, then the next one alone. The same rules as finishes()."""
+    ok, taken = [f for f, n in counts if n >= max(1, MIN_SHARE * n_listings)], set(groups_taken)
+    ok = [f for f in ok if room.get(f.side, 0) > 0 and not f.groups & taken]
+    if not ok:
+        return []
+    first, left = ok[0], dict(room)
+    left[first.side] -= 1
+    both = next((f for f in ok[1:] if left[f.side] > 0 and not f.groups & first.groups), None)
+    alone = [[f] for f in ok]
+    return (alone[:3] + ([[first, both]] if both else []) + alone[3:])[:most]
+
+
+def any_plan(fins, value=None):
+    """(stats, price, sellers) or None: "the first good one that lands, then sell". Far cheaper than waiting for one certain stat. From what was asked already: the
+    stats that sell for more than the item does now, on the side that has more of them (each orb adds to one side). The price is the lowest of theirs, so it's what the
+    worst of them brings."""
+    good = [f for f in fins if len(f["add"]) == 1 and f["sell"] is not None and f["sellers"] >= MIN_SELLERS and f["sell"] > (value or 0)]
+    sides = [[f for f in good if f["add"][0].side == s] for s in ("prefix", "suffix")]
+    pick = max(sides, key=lambda fs: (len(fs), min((f["sell"] for f in fs), default=0)))
+    if len(pick) < 2:
+        return None
+    low = min(pick, key=lambda f: f["sell"])
+    return [f["add"][0] for f in pick], low["sell"], low["sellers"]
+
+
+def scopes(tiers, fractured, any_base):
+    """Where to look for items like this one, the closest first; the next one only when too few are for sale. {}: the same base with your stats at their
+    tier. "any": every base of the item type. "loose": T2 is enough. "only": i: with this one of your stats alone (the fractured one first: it can't be
+    lost), so what it finds is worth less than yours. any_base: whether the trade site has a name for the item type."""
+    wide = {"any": True} if any_base else {}
+    out = [{}] + ([wide] if wide else [])
+    if 1 in tiers:
+        out.append(dict(wide, loose=True))
+    if len(tiers) > 1:
+        out += [dict(wide, only=i) for i in sorted(range(len(tiers)), key=lambda i: not fractured[i])]
+    return out
+
+
+def rough(v, missing):
+    """A verdict from items that lack some of your stats (missing: their names): yours sells for more than they do, nobody knows how much more."""
+    if not missing or v[0] == "unknown":
+        return v
+    what = f"judged by items without your {' and '.join(missing)}, so yours may sell for more"
+    return ("gamble", f"{v[1]} ({what})") if v[0] in ("worth", "gamble") else ("unknown", what)
+
+
+def advice(fins, value):
+    """The one thing to do, for somebody who doesn't know the game: "craft" (a way to finish it pays even with bad luck), "gamble" (one pays on average),
+    "sell" (it has a market price and no way is known to beat it) or "ask" (nobody knows what it's worth: don't spend anything on it yet)."""
+    got = {f["verdict"][0] for f in fins}
+    return "craft" if "worth" in got else "gamble" if "gamble" in got else "sell" if value is not None else "ask"
+
+
+def plain_steps(steps):
+    """[(what to do, how, the chance or "")] from the planner's written steps (poe2_guide.guide), for an item you already have: without the base to buy
+    and without the lines that send you to another step by its number."""
+    out = []
+    for st in steps:
+        if st["id"] in ("intro", "buy", "done"):
+            continue
+        how = next((t for k, t in st["lines"] if k == "how"), "").removeprefix("How: ")
+        odds = next((m.group(0) for _k, t in st["lines"] for m in [re.search(r"about 1 in [\d,.]+|about \d+%", t)] if m), "")
+        out.append((st["title"], how, odds.rstrip(".,")))
+    return out
+
+
 def verdict(cost, bad, sell, sellers, unknown=(), own=False, listed=False):
     """("worth"/"gamble"/"no"/"unknown", reason). cost and bad: one finished item's average and unlucky (9 in 10 cost
     less) cost, in Divine Orbs; bad None = too swingy to bound. sell: what the finished item sells for (average of the
@@ -234,6 +316,12 @@ def finish_order(f):
     """Sort key, the one to show first: worth it before a gamble before unknown before not worth it (when one way doesn't pay, the unknown one still can),
     then by what is left over."""
     return ("worth", "gamble", "unknown", "no").index(f["verdict"][0]), (f.get("cost") or 0) - (f.get("sell") or 0)
+
+
+def safest(f):
+    """Sort key for the Appraise page: like finish_order, but of the gambles the one that loses the least with bad luck comes first."""
+    order, left = finish_order(f)
+    return order, (f["bad"] - f["sell"] if f.get("bad") is not None else float("inf")) if f["verdict"][0] == "gamble" and f.get("sell") is not None else left
 
 
 VERDICT_TEXT = {"worth": "Worth crafting", "gamble": "A gamble", "no": "Not worth it", "unknown": "Unknown"}

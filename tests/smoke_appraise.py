@@ -133,6 +133,39 @@ check("nobody sells" in AP.verdict(1.0, 2.0, None, 0)[1] and AP.verdict(1.0, 2.0
 check([AP.finish_order({"verdict": (k, ""), "cost": 1, "sell": 1})[0] for k in ("worth", "gamble", "unknown", "no")] == [0, 1, 2, 3], "one way doesn't pay and the other is unknown: the item is unknown, not \"Not worth it\"")
 check(AP.verdict(1.0, 2.0, 3.0, 5, unknown=["Omen of Light"])[0] == "unknown", "an unpriced part")
 check(AP.verdict(5.0, 9.0, 3.0, 5, unknown=["Omen of Light"])[0] == "no", "below even the priced part: not worth it")
+
+# ---- what to do with it (27 Dec 2026, the owner: "if i land something really good then idk what to even do with it")
+R22 = {"prefix": 2, "suffix": 2}
+pl_ = AP.plans(cnt, len(L), R22)
+check([len(p) for p in pl_][:3] == [1, 1, 2] and pl_[2] == [pl_[0][0], pl_[1][0]], ("each alone, then both", pl_))
+P1, P2, S1 = (by[k] for k in ("LocalArmourAndEvasion", "LocalIncreasedArmourAndEvasionAndLife", "ColdResistance"))
+F_ = lambda f, sell, n=5: {"add": [f], "sell": sell, "sellers": n}
+check(AP.any_plan([F_(P1, 6.0, 8), F_(P2, 5.0, 4), F_(S1, 9.0)], 2.0) == ([P1, P2], 5.0, 4), "the first good one that lands: the side with more of them, at the lowest price")
+check(AP.any_plan([F_(P1, 6.0), F_(P2, 1.5)], 2.0) is None and AP.any_plan([F_(P1, 6.0), F_(P2, 5.0, 2)], 2.0) is None and AP.any_plan([F_(P1, 6.0), F_(P2, None, 0)], None) is None, "one that sells for less than yours does now, or has no market price, doesn't count")
+check(AP.plans(cnt, 40, R22) == [] and AP.plans(cnt, len(L), {"prefix": 0, "suffix": 0}) == [], "no pattern or no room: nothing to add")
+check(all(len(AP.plans(cnt, len(L), R22, most=n)) <= n for n in (1, 2, 3)), "never more than there is room to ask")
+check([len(p) for p in AP.plans(cnt, len(L), {"prefix": 1, "suffix": 0})] == [1], "one prefix free: one stat")
+# where to look when few like it are for sale: first the same base, then any base, then a tier lower, then one stat at a time (the fractured one first)
+sc_ = AP.scopes([1, 1], [False, True], True)
+check(sc_ == [{}, {"any": True}, {"any": True, "loose": True}, {"any": True, "only": 1}, {"any": True, "only": 0}], sc_)
+check(AP.scopes([1], [False], True) == [{}, {"any": True}, {"any": True, "loose": True}], "one stat: nothing to leave out")
+check(AP.scopes([2, 2], [False, False], False) == [{}, {"only": 0}, {"only": 1}], "T2 already, and an item type the site has no name for")
+# judged by items that have only one of its stats: nothing is sure, and "no" isn't either
+check(AP.rough(("worth", "x"), ["to Spirit"])[0] == "gamble" and AP.rough(("no", "x"), ["to Spirit"])[0] == "unknown" and "to Spirit" in AP.rough(("no", "x"), ["to Spirit"])[1], "rough")
+check(AP.rough(("worth", "x"), []) == ("worth", "x"), "nothing left out: as it is")
+# the answer for somebody who doesn't know the game: one thing to do
+W, G, N, U = ({"verdict": (k, "")} for k in ("worth", "gamble", "no", "unknown"))
+check([AP.advice(f, v) for f, v in (([W, N], 2.0), ([G, N], 2.0), ([G], None), ([N, N], 2.0), ([U], 2.0), ([U], None), ([], 2.0), ([], None), ([N], None))] ==
+      ["craft", "gamble", "gamble", "sell", "sell", "ask", "sell", "ask", "ask"], "one answer each")
+g_ = lambda cost, bad, sell: {"verdict": ("gamble", ""), "cost": cost, "bad": bad, "sell": sell}
+check(sorted([g_(4.3, 7.2, 6.0), g_(3.2, 4.6, 4.6), g_(3.0, None, 9.0)], key=AP.safest)[0]["bad"] == 4.6, "of the gambles the one that can lose the least comes first")
+# the steps, from the planner's own: only what to do from here (no base to buy, no "go to step 3")
+raw_ = [{"id": "intro", "title": "Read this first", "lines": [("note", "x")], "uses": {}}, {"id": "buy", "title": "Buy white bases", "lines": [], "uses": {}},
+        {"id": "exalt_prefix", "title": "Activate Omen of Sinistral Exaltation, then use a Greater Exalted Orb", "uses": {},
+         "lines": [("how", "How: First right-click the omen."), ("keep", "Hit (about 1 in 17): one of +# to Spirit, +# to maximum Life lands."), ("miss", "Miss: go to step 3."), ("note", "Next: step 4")]},
+        {"id": "done", "title": "Done.", "lines": [], "uses": {}}]
+st_ = AP.plain_steps(raw_)
+check(st_ == [("Activate Omen of Sinistral Exaltation, then use a Greater Exalted Orb", "First right-click the omen.", "about 1 in 17")], st_)
 print(ok, "module checks passed")
 
 # ======================================================================== the app: page, popup button, the work
@@ -169,6 +202,8 @@ class FakeRes:
 
 
 calls, queries = [], []
+real_guide = m.GD.guide
+m.GD.guide = lambda res, base, ilvl, **k: raw_
 orig = (m.GD.best_routes, m.TR.TradeClient, m.TR.load_stats, m.threading.Thread, m.AX.fetch_leagues)
 m.GD.best_routes = lambda goal, pool, cls, **k: (calls.append(k) or {"cheapest": FakeRes(1.0, 2.0)})
 DEAR = [["+150 to maximum Life", "+44% to Fire Resistance", "90% increased Armour and Evasion",
@@ -209,26 +244,26 @@ a.vars["orb_prices"].set(json.dumps({"exalted orb": 0.004, "chaos orb": 0.02}))
 a.vars["chaos_per_div"].set("50"); a.vars["ex_per_chaos"].set("5")
 a._ap_start(helm)
 out = a.ap_last
-check(out and not out["error"] and len(out["finishes"]) == 2, (out or {}).get("error"))
+check(out and not out["error"] and [(len(f["add"]), bool(f.get("any"))) for f in out["finishes"]].count((1, False)) == 2 and len(out["finishes"]) == 3, (out or {}).get("error"))
 check([f.family for f, n in out["counts"]][:2] in (["LocalArmourAndEvasion", "ColdResistance"],
                                                     ["ColdResistance", "LocalArmourAndEvasion"]), out["counts"])
-fin = out["finishes"][0]
-check(len(fin["add"]) == 2 and fin["sell"] == 4.0 and fin["sellers"] == 6, fin)
+fin = next(f for f in out["finishes"] if len(f["add"]) == 2)
+check(fin["sell"] == 4.0 and fin["sellers"] == 6, fin)
 check(fin["verdict"][0] == "worth", ("sells 4 > bad run 2", fin["verdict"]))
 check(abs(out["as_is"]["low"] - 0.2) < 1e-9 and out["as_is"]["sellers"] == 5, out["as_is"])
 check(calls[0]["start_repeat"] is True and abs(calls[0]["base_price"] - 0.2) < 1e-9 and calls[0]["start"] is not None,
       ("a dead end buys another item like yours at its market price", calls[0]))
 kinds = [k for k, q in queries]
-check(kinds.count("items") == 1 and kinds.count("listings") == 3, ("1 reading + as-is + 2 finishes", kinds))
+check(kinds.count("items") == 1 and kinds.count("listings") == 4, ("1 reading + as-is + 3 finishes", kinds))
 dear = next(q for k, q in queries if k == "items")
 check(dear["sort"] == {"price": "desc"} and dear["query"]["type"] == "Gladiatorial Helm" and
       dear["query"]["filters"]["type_filters"]["filters"]["rarity"]["option"] == "rare", dear)
 check(len(dear["query"]["stats"][0]["filters"]) == 2, "the reading searches your 2 stats")
 # the first finish isn't worth it and the second one is: the big answer is the second one
-costs = [FakeRes(9.0, 12.0), FakeRes(1.0, 2.0)]; was = m.GD.best_routes
+costs = [FakeRes(9.0, 12.0), FakeRes(1.0, 2.0), FakeRes(9.0, 12.0)]; was = m.GD.best_routes
 m.GD.best_routes = lambda *x, **k: {"cheapest": costs.pop(0)}
 a._ap_start(helm); m.GD.best_routes = was
-check([f["verdict"][0] for f in a.ap_last["finishes"]] == ["worth", "no"], [f["verdict"] for f in a.ap_last["finishes"]])
+check([f["verdict"][0] for f in a.ap_last["finishes"]] == ["worth", "no", "no"], [f["verdict"] for f in a.ap_last["finishes"]])
 # items like yours can't be priced: their value stays unknown, never 0
 calls.clear(); queries.clear()
 STATE["as_is"] = 1
@@ -242,7 +277,7 @@ check(a.ap_last["finishes"][0]["verdict"][0] == "no", ("sells below even the cur
                                                        a.ap_last["finishes"][0]["verdict"]))
 STATE.update(as_is=5, sell=4.0, n=3)
 a._ap_start(helm)
-check(a.ap_last["error"].startswith("Unknown: only 3 rares") and not a.ap_last["finishes"], a.ap_last["error"])
+check(a.ap_last["error"].startswith("Unknown: only 3 items like yours") and not a.ap_last["finishes"], a.ap_last["error"])
 STATE["n"] = 20
 # a full rare: priced as it is, no market reading and no planner
 full_txt = helm.replace("Rarity: Magic", "Rarity: Rare").replace("Gladiatorial Helm\n", "Doom Crown\nGladiatorial Helm\n")
@@ -253,7 +288,7 @@ m.App._ap_job = lambda self, info, text: dict(orig_job(self, info, text), room={
 a._ap_start(full_txt)
 m.App._ap_job = orig_job
 check(not calls and [k for k, q in queries] == ["listings"] and a.ap_last["as_is"] and
-      "no open slot" in a.ap_last["error"], (calls, [k for k, q in queries], a.ap_last["error"]))
+      "nothing to add" in a.ap_last["error"], (calls, [k for k, q in queries], a.ap_last["error"]))
 # ...but not when the site can't search for one of its stats: what one without it costs isn't its price
 fire_, TEXTS[1] = TEXTS[1], "# to something else"; queries.clear(); m.App._ap_job = lambda self, info, text: dict(orig_job(self, info, text), room={"prefix": 0, "suffix": 0})
 a._ap_start(full_txt); m.App._ap_job = orig_job; TEXTS[1] = fire_
@@ -264,11 +299,13 @@ m.tk.Label = lambda *x, **k: (texts.append(str(k.get("text"))), plain(*x, **k))[
 def appraise(**state): was = dict(STATE); STATE.update(state); queries.clear(); booked.clear(); texts.clear(); a._ap_start(helm); STATE.clear(); STATE.update(was); return a.ap_last, " | ".join(texts)
 out, said = appraise(room=5); check(booked == [9] and not queries and "busy" in out["error"] and "Sell it as it is: unknown (not asked)" in said and "nobody" not in said, (booked, len(queries), out["error"], said))
 out, said = appraise(as_is=0); check("unknown (nobody sells one like it)" in said, said)
-out, said = appraise(answers=2, sell=4.0); check(len(out["finishes"]) == 1 and out["finishes"][0]["verdict"][0] == "worth" and "Only 1 of 2 ways to finish it was checked" in said and "busy" in said, said)
-out, said = appraise(answers=2, sell=0.5); check(out["finishes"][0]["verdict"][0] == "unknown" and "the other one wasn't checked" in out["finishes"][0]["verdict"][1] and "Not worth it" not in said, (out["finishes"][0]["verdict"], said))
-out, said = appraise(sell=0.5, both=60, few=2); check([f["verdict"][0] for f in out["finishes"]] == ["unknown", "no"] and "Unknown" in said.split("OTHER FINISH")[0] and "Not worth it" not in said.split("OTHER FINISH")[0], ("two sellers at 60: that one is unknown, and it comes first", said))
+out, said = appraise(answers=2, sell=4.0); check(len(out["finishes"]) == 1 and out["finishes"][0]["verdict"][0] == "worth" and "Not every way to finish it was checked" in said and "busy" in said, said)
+out, said = appraise(answers=2, sell=0.5); check(out["finishes"][0]["verdict"][0] == "no" and "Not every way to finish it was checked" in said and "pays more" in said, (out["finishes"][0]["verdict"], said))
+out, said = appraise(sell=0.5, both=60, few=2); check([f["verdict"][0] for f in out["finishes"]] == ["unknown", "no", "no"] and "Sell it as it is" in said, ([f["verdict"] for f in out["finishes"]], said))
 line = a._sc_market({"market": out})[0]; check(line.startswith("Unknown: only 2 sellers"), ("the scanner says so, too", line))
-out, said = appraise(coin="some-new-orb"); check("unknown (no price that can be read)" in said and "nobody sells" not in said, ("six for sale in an orb without a rate", said))
+# sells for no more than yours does now: no crafting is worked out for it, and it says so
+calls.clear(); out, said = appraise(sell=0.1); check(not calls and all(f["verdict"] == ("no", "it sells for no more than yours does now") for f in out["finishes"]) and "HOW TO DO IT" not in said, (len(calls), [f["verdict"] for f in out["finishes"]]))
+out, said = appraise(coin="some-new-orb"); check("have no price that can be read" in said and "nobody sells" not in said, ("six for sale in an orb without a rate", said))
 turn_ = a.__dict__.get("_league_turn", 0); before_ = a.ap_last; real_book = FakeClient.book if hasattr(FakeClient, "book") else None
 job0_ = a._ap_plan(AX.analyze_item(helm, a.affixes, a.pool, a.extra), helm)[1]; same_ = a._same_league(); a._league_turn = turn_ + 1; a.ap_busy = True; a._ap_work(job0_, dict(a._g_prices()), None, None, same_)
 check(a.ap_last is before_ and not a.ap_busy and "another league" in a.ap_status.config.call_args_list[-1][1]["text"], ("he went to another league meanwhile: nothing of the one before is shown", a.ap_status.config.call_args_list[-1]))
@@ -279,12 +316,17 @@ out, said = appraise(answers=1); check(not out["finishes"] and "Sell it as it is
 weak = helm.replace("(Tier: 1)", "(Tier: 6)")
 queries.clear()
 a.vars["orb_prices"].set("{}")
+loads, load_ = [], a._g_load_prices
+a._g_load_prices = lambda then=None: (loads.append(1), then("no answer"))
 a._ap_start(helm)
-check(not queries and "Load prices" in a.ap_status.config.call_args_list[-1][1]["text"], "needs prices first")
+check(loads == [1] and not queries and not a.ap_busy and "no answer" in a.ap_status.config.call_args_list[-1][1]["text"], "no prices yet: it gets them itself, and says so when that fails")
+a._g_load_prices = lambda then=None: (a.vars["orb_prices"].set(json.dumps({"exalted orb": 0.004})), then(""))
+a._ap_start(helm); check(queries and a.ap_last["finishes"], "with the prices there it goes on by itself")
+a._g_load_prices = load_
 a.vars["orb_prices"].set(json.dumps({"exalted orb": 0.004}))
 # open in the Craft planner: your item, its stats and the finish
 a._ap_start(helm)
-a._ap_to_planner(a.ap_last, 0)
+a._ap_to_planner(a.ap_last, next(i for i, f in enumerate(a.ap_last["finishes"]) if len(f["add"]) == 2))
 rows = json.loads(a.vars["g_targets"].get())
 check(a.vars["g_start"].get() == "item" and a.vars["g_item_text"].get() == helm and len(rows) == 4 and
       a.vars["g_base"].get() == "Gladiatorial Helm" and {r["family"] for r in rows} >=
@@ -292,5 +334,97 @@ check(a.vars["g_start"].get() == "item" and a.vars["g_item_text"].get() == helm 
 check([r["floor"] for r in rows] == [1, 1, 2, 2], "your stats at their tier, the extras T2 or better")
 a._ap_start("")
 check("No item on the clipboard" in a.ap_status.config.call_args_list[-1][1]["text"], "empty clipboard")
+
+# ---- the owner's amulet (27 Dec 2026): fractured Spirit and +3 Trap Skills, and hardly anybody sells one like it
+B_ = "Bloodstone Amulet"
+af_ = PC.families(a.pool.data["Amulets"][B_], a.extra.names); nm_ = lambda f: a.extra.names[f.tiers[0][0]]
+SP_, TR_ = (next(f for f in af_ if w in nm_(f)[1]) for w in ("to Spirit", "Trap Skills"))
+amulet = item("Amulets", B_, "Rare", [f"{{ Fractured Prefix Modifier \"{nm_(SP_)[0]}\" (Tier: 1) }}", "+49(47-50) to Spirit (fractured)",
+                                      f"{{ Suffix Modifier \"{nm_(TR_)[0]}\" (Tier: 1) — Gem }}", "+3 to Level of all Trap Skills", "--------", "Fractured Item"])
+AT = ["# to Spirit", "# to Level of all Trap Skills", "# to maximum Life", "# to maximum Energy Shield", "#% to all Elemental Resistances", "#% increased maximum Energy Shield"]
+m.TR.load_stats = lambda path, fetch=True: {"entries": [{"id": f"{k}.a{i}", "text": t, "type": k} for k in ("explicit", "fractured") for i, t in enumerate(AT)]}
+asked = lambda q: {f["id"].split(".")[1] for g in q["query"]["stats"] for f in g["filters"]}
+SELL = {"a2": 9.0, "a3": 7.0, "a4": 6.0}                                   # with life, energy shield, resistances
+
+
+class Market:
+    """few(q): how many there are of it"""
+    def __init__(self, few): self.few, self.log, self.left = few, [], 99
+    def book(self, n): pass
+    @property
+    def brake(self): return self
+    def clock(self): return 0
+    def free(self, now): return self.left
+    def items(self, q, lg, n=20):
+        self.log.append(q); k = self.few(q)
+        mods = ["+49 to Spirit", "+3 to Level of all Trap Skills", "+150 to maximum Life", "+80 to maximum Energy Shield", "+20% to all Elemental Resistances"]
+        return k, [({"amount": 9, "currency": "divine"}, f"d{i}", [TR.mod_line({"description": l}) for l in mods]) for i in range(min(k, 20))]
+    def listings(self, q, lg, n=10):
+        self.log.append(q); self.left -= 2
+        k, more = self.few(q), asked(q) - {"a0", "a1"}
+        price_ = max([SELL.get(x, 1.0) for x in more], default=2.0) + (3 if len(more) > 1 else 0)
+        return k, [({"amount": price_, "currency": "divine"}, f"s{i}") for i in range(min(k, 6))]
+
+
+def amu(few, left=99):
+    a._g_trade = Market(few); a._g_trade.left = left; texts.clear(); m.tk.Label = lambda *x, **k: (texts.append(str(k.get("text"))), plain(*x, **k))[1]
+    a._ap_start(amulet); m.tk.Label = plain
+    return a.ap_last, " | ".join(texts), a._g_trade.log
+
+
+out, said, log = amu(lambda q: 20)
+check(not out["error"] and out["scope"] == {} and log[0]["query"]["type"] == B_ and out["job"]["keep"][0][0].family == SP_.family and len(out["job"]["keep"]) == 2, (out["error"], out["scope"]))
+frac_ = [g for g in log[0]["query"]["stats"] if g["type"] == "count"]
+check(len(frac_) == 1 and [f["id"] for f in frac_[0]["filters"]] == ["explicit.a0", "fractured.a0"] and [f["id"] for f in log[0]["query"]["stats"][0]["filters"]] == ["explicit.a1"], ("fractured Spirit counts like Spirit, Trap Skills stay as they are", log[0]["query"]["stats"]))
+one_ = next(f for f in out["finishes"] if f.get("any"))
+check({f.family for f in one_["add"]} == {f.family for f in af_ if nm_(f)[1].split(" ", 1)[-1] in ("to maximum Life", "to maximum Energy Shield") and "/" not in nm_(f)[1]} and one_["sell"] == 7.0,
+      ("any one of life and energy shield, at the price of the lower one", [f.family for f in one_["add"]], one_["sell"]))
+check(len(log) == 6 and "Any one of: maximum Life, maximum Energy Shield" in said and "Can't be lost: +49 to Spirit (fractured)." in said and "Craft it, then sell it" in said, (len(log), said))
+# hardly any on its base: every amulet. Hardly any at all: Spirit alone, and it says that nobody knows how much more yours brings
+out, said, log = amu(lambda q: 2 if "type" in q["query"] else 20)
+check(out["scope"] == {"any": True} and all("type" not in q["query"] and q["query"]["filters"]["type_filters"]["filters"]["category"] == {"option": "accessory.amulet"} for q in log[1:]) and "on any base" in said and not out["missing"], (out["scope"], said))
+out, said, log = amu(lambda q: 20 if not {"a0", "a1"} <= asked(q) else 1)
+check(out["scope"] == {"any": True, "only": 0} and out["missing"] == ["Level of all Trap Skills"] and "without your Level of all Trap Skills" in said, (out["scope"], out["missing"]))
+check(out["finishes"][0]["verdict"][0] == "gamble" and not any(f["verdict"][0] in ("worth", "no") for f in out["finishes"]), ("judged by other items: never sure", [f["verdict"] for f in out["finishes"]]))
+out, said, log = amu(lambda q: 1)
+check(not out["finishes"] and "Don't spend anything on it yet" in said and "Put it up at a high price" in said and "too few to learn" in said and len(log) == 6, (len(log), said))
+# after Chaos Orbs an item is usually full: the weak stats count as room, because crafting can swap them out
+def full_of(n):
+    """the amulet with n weak suffixes and prefixes"""
+    weak_ = [f for f in af_ if f not in (SP_, TR_) and "/" not in nm_(f)[1] and len(f.tiers) > 4][:40]
+    pre, suf = ([f for f in weak_ if f.side == k and f.family not in ("IncreasedLife", "IncreasedEnergyShield")] for k in ("prefix", "suffix"))
+    out_ = []
+    for f in (pre[0], pre[1], suf[0], suf[1])[:n]:
+        nm5, tx5 = a.extra.names[f.tiers[4][0]][:2]
+        out_ += [f"{{ {f.side.capitalize()} Modifier \"{nm5}\" (Tier: 5) }}", re_.sub(r"\((-?[\d.]+)-(-?[\d.]+)\)", r"\1", tx5)]
+    return amulet.replace("--------\nFractured Item", "\n".join(out_) + "\n--------\nFractured Item")
+
+
+import re as re_
+amulet6 = full_of(4); i6 = AX.analyze_item(amulet6, a.affixes, a.pool, a.extra)
+check(len(i6["mods"]) == 6 and sum(AP.rare_room(i6).values()) == 0 and AP.weak(i6, {(SP_.side, SP_.family), (TR_.side, TR_.family)}) == {"prefix": 2, "suffix": 2}, (len(i6["mods"]), AP.rare_room(i6)))
+check("swap out its 4 weaker stats" in AP.hint(i6)["text"], AP.hint(i6))
+save_ = amulet; amulet = amulet6; out, said, log = amu(lambda q: 20); amulet = save_
+check(not out["error"] and len(out["finishes"]) >= 5 and "Craft it, then sell it" in said, (out["error"], said))
+# the button after a hit: on an item it can appraise, never on a waystone or after a stop
+v_ = a.views["chaos"]; seen_ = lambda: v_["now_btn"].method_calls[-1][0]
+a._set_item(amulet, kind="chaos"); a._set_status("MATCH FOUND", m.ACCENT, "", kind="chaos"); check(seen_() == "grid", seen_())
+a._set_status("STOPPED", m.ACCENT, "", kind="chaos"); check(seen_() == "grid_remove", "a stop")
+a._set_item("Item Class: Waystones\nRarity: Rare\nX\nWaystone (Tier 15)\n", kind="chaos"); a._set_status("MATCH FOUND", m.ACCENT, "", kind="chaos"); check(seen_() == "grid_remove", "a waystone")
+# the trade site has room for one more price only: it stops there and says so
+out, said, log = amu(lambda q: 20, left=6)
+check(len(out["finishes"]) < 5 and "Not every way to finish it was checked" in said and "no room for more questions" in said, said)
+# to the planner: any one of them, not all
+i_ = next(i for i, f in enumerate(amu(lambda q: 20)[0]["finishes"]) if f.get("any")); a.vars["g_any_need"].set(3); a._ap_to_planner(a.ap_last, i_)
+rows = json.loads(a.vars["g_targets"].get()); check([r["group"] for r in rows] == ["Must have"] * 2 + ["Any of"] * 2 and int(a.vars["g_any_need"].get()) == 1, rows)
+a.__dict__.pop("_g_trade", None); m.GD.guide = real_guide
 (m.GD.best_routes, m.TR.TradeClient, m.TR.load_stats, m.threading.Thread, m.AX.fetch_leagues) = orig
+# a real route on it, with the real planner and its real steps (orb prices made up)
+info_ = AX.analyze_item(amulet, a.affixes, a.pool, a.extra); job_ = a._ap_plan(info_, amulet)[1]
+life_, es_ = (next(f for f in af_ if nm_(f)[1].endswith(") " + w)) for w in ("to maximum Life", "to maximum Energy Shield"))
+p_ = lambda n: {"Exalted Orb": .03, "Greater Exalted Orb": .05, "Perfect Exalted Orb": .4, "Chaos Orb": .08, "Greater Chaos Orb": .1, "Perfect Chaos Orb": .5, "Orb of Annulment": .3}.get(n, .15 if n.startswith("Omen") else None)
+two_ = [dict(add=ad, sell=7.0, sellers=6, unknown=[], **k) for ad, k in (([life_], {}), ([life_, es_], {"any": True}))]
+for f in two_: a._ap_craft(job_, f, p_, 2.0)
+check(2 < two_[1]["cost"] < two_[0]["cost"] and two_[1]["bad"] < two_[0]["bad"], ("any one of two is cheaper than one of them", [(f["cost"], f["bad"]) for f in two_]))
+steps_ = AP.plain_steps(m.GD.guide(two_[1]["route"], B_, 82)); check(steps_ and all(w and h and "step " not in w and "white" not in w for w, h, _o in steps_), steps_)
 print(ok, "checks passed")

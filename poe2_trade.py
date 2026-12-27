@@ -406,6 +406,26 @@ def finished_query(cls, base, ilvl, target_lines, need, index, local, most=None)
     return q, used, skipped
 
 
+def fractured_too(q, line, index, local):
+    """The same query, but this stat may also be a fractured one: the site keeps those apart (fractured.stat_1 beside explicit.stat_1)."""
+    plain, frac = index.find_all(line, "explicit", local), index.find_all(line, "fractured", local)
+    q = json.loads(json.dumps(q))
+    group = q["query"]["stats"][0]
+    mine = [f for f in group["filters"] if f["id"] in plain]
+    if len(mine) == 1 and frac and frac[0] not in plain:
+        group["filters"].remove(mine[0])
+        q["query"]["stats"].append({"type": "count", "value": {"min": 1}, "filters": mine + [dict(mine[0], id=i) for i in frac]})
+    return q
+
+
+def any_base(q, category):
+    """The same query for every base of an item type (the site's name for it: "accessory.amulet")."""
+    q = json.loads(json.dumps(q))
+    q["query"].pop("type", None)
+    q["query"]["filters"]["type_filters"]["filters"]["category"] = {"option": category}
+    return q
+
+
 # market checks count instant-buyout listings: almost everything for sale sits in an offline merchant tab, so
 # "online" finds next to nothing (live check 2026-12-18: 0 white Biostatic Rings online)
 MARKET_STATUS = "securable"

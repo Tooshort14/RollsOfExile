@@ -83,6 +83,9 @@ themselves; they are identical (same SHA-256). New downloads: take the RollsOfEx
   **What can still roll** lists every mod that can land in the open slots, each orb's chance to finish your
   planner stats, and the best next orb. On a waystone or tablet, **Waystone check** marks your no-go mods
   (from Search regex) and says run it or reroll it.
+- **Appraise**: got something good and don't know what to do with it? Copy it, and the app says it in one line: sell it as it is, or add this
+  stat first and then sell it. With what the crafting costs (average and bad luck), what a finished one sells for, every step, and when to stop
+  (all estimates). After a hit on Chaos spam, **What now?** does it with one click.
 - **Vaal**: what a Vaal Orb can do to an item, with every corruption enchantment it can add and the chance of each.
 - **Build**: paste your Path of Building 2 code. Copy an item, and it says how much damage and survivability you would
   gain or lose with it (worked out by Path of Building's own engine, which comes with the app). The little arrow shows

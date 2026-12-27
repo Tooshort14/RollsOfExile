@@ -1376,6 +1376,15 @@ turns facts into lines (no window, no keys), `App.ready_check` / `_ready_facts` 
 
 **Appraise counts fractured and desecrated stats** (27 Dec 2026, the owner's fractured Spirit + Trap Skills amulet; NOT released): `AP.plain` takes off what the game writes behind a line. Before, such a stat was left out of the hint, the searches and the plan. Still open: the price search asks for the normal stat, never the fractured one, and fewer than 5 listings ends in Unknown.
 
+**What to do with a good item** (27 Dec 2026, the owner: "if i land something really good then idk what to even do with it"; NOT released, never asked the real trade site): Appraise
+gives one answer on top ("Craft it, then sell it", "Sell it now, or gamble", "Sell it as it is", "Don't spend anything on it yet"), the ways to finish the item under it, a click shows the steps.
+- `_ap_deep` (the page) beside `_ap_work` (the scanner's best three, still 9 requests each). `AP.scopes`: fewer than 5 for sale -> any base -> T2 -> one of your stats alone (then `AP.rough`: never
+  "worth it" and never "not worth it", because yours has more). `AP.plans`: 3 stats alone, the 2 commonest together, a 4th. Worst case 6 searches to find some + 1 + 5; it stops when `brake.free` is under 2.
+- `AP.any_plan`, "any one of these": the first good stat that lands, sold at the lowest of their prices. Needs no extra search. Far cheaper than one certain stat (example prices: 1.6 instead of 4.5 div).
+- `GD.best_routes(worth=)`: the selling price. Hopeless routes stop early (181 s -> 9 s on one resistance), the good ones come out the same. Without it nothing changed.
+- `TR.fractured_too`: a fractured stat of yours is searched as fractured or normal. Weak stats count as room (`AP.weak`), because after Chaos Orbs an item is mostly full.
+- **What now?** on Chaos spam after a hit opens Appraise with that item. No orb prices yet: Appraise gets them itself.
+
 **Security check** (26 Dec 2026, the owner asked; fixes in 0.24.2, all in tests/smoke_security.py):
 - `BD.unpack` stops at 40 MB (388 KB of text took 770 MB before); a zip with build files and pobb.in's answer have the same limit.
 - `UP.download` installs nothing without a checksum of 64 digits. It protects against damage, not against somebody with the owner's GitHub account: he has two-step login on, a lock on main is still open.

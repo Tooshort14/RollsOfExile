@@ -1699,14 +1699,16 @@ def _different(ranked, most, result=lambda x: x):
 
 def best_routes(goal, pool, cls, price=None, base_price=0.0, essences=None, omens_ok=True, lock_ok=True,
                 start=None, screen_runs=40, final_runs=500, seed=7, progress=None, allowed=None,
-                start_repeat=False):
+                start_repeat=False, worth=None):
     """The cheapest, safest (lowest cost in a bad run: 9 in 10 cost less) and simplest (fewest kinds of currency)
     routes. Two rounds: orb tiers first, then the other choices on the two best tier pairs.
     allowed(name) -> False drops routes that would use that currency (an omen with no market price, say).
+    worth: what the finished item sells for. Routes far above that aren't played to the end, and when the first round finds nothing within 15 times of it, its
+    best one is the answer ("far": True): the later rounds made one at most 5 times cheaper (27 Dec 2026), so its cost is only "far too much".
     Returns {"cheapest", "safest", "simplest": Result or None, "all": [Result]}."""
     norm, perf = essence_options(goal, cls, essences, pool)
     seen = {}
-    best = [float("inf")]
+    best = [4 * worth if worth else float("inf")]
 
     def run(pol, n):
         k = pol.key()
@@ -1767,6 +1769,9 @@ def best_routes(goal, pool, cls, price=None, base_price=0.0, essences=None, omen
             return {"cheapest": None, "safest": None, "simplest": None, "all": [], "hard": hardest_stats(goal, pool)}
         r1 = sorted(deep, key=lambda x: x[0].mean_cost())
     r1.sort(key=lambda x: x[0].mean_cost())
+    if worth and r1[0][0].mean_cost() > 15 * worth:
+        top = r1[0][0]
+        return {"cheapest": top, "safest": top, "simplest": top, "all": [top], "far": True}
     tops = [o for _r, o in _different(r1, 3, lambda x: x[0])]
     for o in tops:
         for fx in fixes:
