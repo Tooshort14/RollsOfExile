@@ -114,6 +114,15 @@ for SCALE[0] in SCALES:
         todo += w.winfo_children()
         if w.winfo_class() in ("TSpinbox", "TEntry", "TButton", "TCombobox", "TCheckbutton") and w.winfo_ismapped():
             ck(w.winfo_rootx() + w.winfo_width() <= right, ("pushed out of sight on Settings", SCALE[0], w.winfo_class(), w))
+    # the arrows of a number box are big enough to hit (the owner, 27 Dec 2026), at every text size
+    sp = m.ttk.Spinbox(app, from_=1, to=100, width=6)
+    sp.place(x=0, y=0)
+    wait(app)
+    for arrow in ("uparrow", "downarrow"):
+        at = [(x, y) for x in range(sp.winfo_width()) for y in range(sp.winfo_height()) if sp.identify(x, y) == arrow]
+        wide, high = (max(q[i] for q in at) - min(q[i] for q in at) + 1 for i in (0, 1))
+        ck(wide >= 20 * SCALE[0] and high >= 20 * SCALE[0], ("small arrow", SCALE[0], arrow, wide, high))
+    sp.destroy()
     # every page's name in the menu, whole, also in a low window: none under the line above the last ones
     low, heads = {1.0: (620, 940), 1.25: (668, 775, 940), 1.5: (760, 930, 1080)}[SCALE[0]], lambda: [g["head"].winfo_ismapped() for g in app.tabs.groups.values() if "head" in g]
     for high in low:                                      # 668: a laptop with 1366 x 768

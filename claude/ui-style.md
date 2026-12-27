@@ -55,6 +55,7 @@ Start / Pause / Stop sit in one row, equal width, Start on the left. Button text
 
 - Entries / spinboxes / comboboxes: FIELD background, TEXT, BORDER outline that turns gold on focus.
 - Mouse wheel does NOT change spinboxes or comboboxes (it scrolls the page instead).
+- A number box has its arrows side by side (down, up), each 22 pixels wide times `ui_scale` and as high as the box. Never one above the other: too small to hit.
 - A number with a few places (Fast mode's speed): `Slider`, gold up to the knob, a dot for each place, arrow keys work, the wheel scrolls the page. What the
   place means stands above it on the right, what it leads to in a MUTED line under it.
 - A choice of two to four that stay visible (Upgrades: Damage / Both / Survivability): small labels side by side, 1 px BORDER, the chosen one `#3a2f1b` with gold text.

@@ -2145,8 +2145,12 @@ class App(tk.Tk):
         s.map("Hero.TButton", background=[("active", "#e0bd78"), ("disabled", CARD)],
               foreground=[("disabled", MUTED)])
         s.configure("Wide.TCombobox", postoffset=(0, 0, 160, 0))
-        s.configure("TSpinbox", fieldbackground=FIELD, foreground=TEXT, insertcolor=TEXT,
-                    arrowcolor=MUTED, padding=4)
+        # the arrows side by side, each as high as the box: one above the other they were 9 pixels, too small to hit
+        s.layout("TSpinbox", [("Spinbox.field", {"side": "top", "sticky": "we", "children": [
+            ("Spinbox.uparrow", {"side": "right", "sticky": "ns"}), ("Spinbox.downarrow", {"side": "right", "sticky": "ns"}),
+            ("Spinbox.padding", {"sticky": "nswe", "children": [("Spinbox.textarea", {"sticky": "nswe"})]})]})])
+        s.configure("TSpinbox", fieldbackground=FIELD, background=FIELD, foreground=TEXT, insertcolor=TEXT,
+                    arrowcolor=TEXT, arrowsize=round(22 * ui_scale(self)), padding=4)
         for w in ("TCheckbutton", "TRadiobutton"):
             s.configure(w, background=CARD, foreground=TEXT, indicatorbackground=FIELD,
                         indicatorforeground=ACCENT, upperbordercolor=BORDER,

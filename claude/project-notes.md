@@ -1372,6 +1372,8 @@ turns facts into lines (no window, no keys), `App.ready_check` / `_ready_facts` 
 
 **The base list closes on a click elsewhere** (27 Dec 2026, the owner; NOT released): `BaseMenu._left` after FocusOut. Drop-downs should all do that; windows that hold work (wizard, Ready check, luck card) stay open.
 
+**Bigger arrows on number boxes** (27 Dec 2026, the owner; NOT released): the `TSpinbox` layout in `_build_style`. They were 10 pixels at every text size. Each box is about 34 pixels wider; no page lost anything at 100% and 150%, both editions. `smoke_window` checks the size.
+
 **Security check** (26 Dec 2026, the owner asked; fixes in 0.24.2, all in tests/smoke_security.py):
 - `BD.unpack` stops at 40 MB (388 KB of text took 770 MB before); a zip with build files and pobb.in's answer have the same limit.
 - `UP.download` installs nothing without a checksum of 64 digits. It protects against damage, not against somebody with the owner's GitHub account: he has two-step login on, a lock on main is still open.
