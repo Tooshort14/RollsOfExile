@@ -1374,6 +1374,8 @@ turns facts into lines (no window, no keys), `App.ready_check` / `_ready_facts` 
 
 **Bigger arrows on number boxes** (27 Dec 2026, the owner; NOT released): the `TSpinbox` layout in `_build_style`. They were 10 pixels at every text size. Each box is about 34 pixels wider; no page lost anything at 100% and 150%, both editions. `smoke_window` checks the size.
 
+**Appraise counts fractured and desecrated stats** (27 Dec 2026, the owner's fractured Spirit + Trap Skills amulet; NOT released): `AP.plain` takes off what the game writes behind a line. Before, such a stat was left out of the hint, the searches and the plan. Still open: the price search asks for the normal stat, never the fractured one, and fewer than 5 listings ends in Unknown.
+
 **Security check** (26 Dec 2026, the owner asked; fixes in 0.24.2, all in tests/smoke_security.py):
 - `BD.unpack` stops at 40 MB (388 KB of text took 770 MB before); a zip with build files and pobb.in's answer have the same limit.
 - `UP.download` installs nothing without a checksum of 64 digits. It protects against damage, not against somebody with the owner's GitHub account: he has two-step login on, a lock on main is still open.

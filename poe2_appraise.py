@@ -76,6 +76,7 @@ def plain(text):
     """Mod text with every number and range as '#': '+(140-159) to maximum Life' -> '+# to maximum Life'."""
     t = re.sub(r"-?\d+(?:\.\d+)?\(-?[\d.]+--?[\d.]+\)", "#", text or "")       # advanced copy: 168(160-179)
     t = re.sub(r"\(-?[\d.]+--?[\d.]+\)", "#", t)
+    t = re.sub(r"( \((fractured|desecrated|crafted)\)| — Unscalable Value)+(?= / |$)", "", t)     # what the game writes behind a line
     return re.sub(r"(?<![\w#])-?\d+(?:\.\d+)?", "#", t).strip()
 
 

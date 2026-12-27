@@ -46,6 +46,10 @@ check(AP.wanted_label("Helmets", "15% increased Energy Shield Recharge Rate") is
 check(AP.wanted_label("Helmets", "(39-42)% increased Armour and Evasion / +(42-49) to maximum Life") == "% defences",
       "hybrid defence + life counts")
 
+# what the game writes behind a line isn't part of the stat (the owner's amulet, 27 Dec 2026: its fractured Spirit wasn't counted)
+check(AP.plain("+49(47-50) to Spirit (fractured)") == "+# to Spirit", AP.plain("+49(47-50) to Spirit (fractured)"))
+check(AP.wanted_label("Amulets", "+49(47-50) to Spirit (fractured)") == "spirit", "a fractured stat counts")
+check(AP.wanted_label("Amulets", "+150(140-159) to maximum Life (desecrated)") == "life", "a desecrated one, too")
 # ---- the instant hint (real copied-item text through analyze_item)
 _f = {f.family: f for f in PC.families(a.pool.data["Helmets"]["Gladiatorial Helm"], a.extra.names)}
 N_LIFE = a.extra.names[_f["IncreasedLife"].tiers[0][0]][0]
