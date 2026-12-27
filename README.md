@@ -114,6 +114,8 @@ themselves; they are identical (same SHA-256). New downloads: take the RollsOfEx
 The game can be in any of its ten languages: the app reads your items with the game's own words. A run stops when an
 item has a line it doesn't know. Search texts for the stash come in the language of your game, too.
 
+The app itself is in English. The menu, Home, Item check, Search regex, Settings and the setup helper are in Korean, too (한국어: 설정 > 창 > 프로그램 언어).
+
 Hotkeys: F9 start, F10 pause, F8 stop, F6 item check, F7 price check. Moving the mouse into a screen corner stops a run.
 Try **Dry run** on the Settings tab first: the mouse moves but nothing is clicked. If the game misses clicks on your PC,
 every wait of a run can be changed there too.

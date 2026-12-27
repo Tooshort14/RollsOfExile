@@ -1341,12 +1341,12 @@ His own copy went from 0.23.0 to 0.24.0 with the steps of 0.23.0's own updater: 
 **Korean pages, step 1** (26 Dec 2026, the owner's yes to claude/korean-update.md: a Korean speaker reads every page before it goes out, updates don't wait for Korean, only Korean for now):
 - `poe2_screen.Shown` turns stats, item names and types into the game's own words, only where they are shown: Item check, its popup, What can still roll, the stats window, the picked stats, Search regex.
   Nobody translated anything. Behind the pages all stays English: picks, search texts, saved settings, "Copy summary".
-- `app_lang` (Settings > WINDOW > App language). A bar asks once when the game is Korean. It never switches by itself.
+- `app_lang` (Settings > WINDOW > App language). A bar asks once when the game is Korean: at the start when that was known before (0.25.0), else when it's seen. It never switches by itself.
 - A line it can't place a number in stays English: 2 waystone and 2 tablet mods. `Shown.line` never shows a number the item doesn't have (a tablet with 1 use left came out with 10, found before any release).
 - Not tried in a real Korean game. The five real items in tests/real_korean.txt come out word for word.
 - The player says he uses every page and would try crafting once it's Korean.
 
-**Korean pages, step 2** (26 Dec 2026, built, not released): menu, Home, Item check and its popup, Search regex, Settings, the setup helper, the update bar.
+**Korean pages, step 2** (26 Dec 2026, released in 0.25.0): menu, Home, Item check and its popup, Search regex, Settings, the setup helper, the update bar.
 - `data/App_text_ko.json`: {English: Korean}, 535 texts. **Read by a Korean player on 26 Dec 2026**: 178 of 521 improved, all taken over; about 15 adapted because the
   table didn't show him where a text stands (the waystone verdicts) or because it was too long there. Take his words for later pages: 제작 플래너, 검색 정규식, 시세 평가, 경로석 리롤, 보관함 일괄 검색,
   거래소, 인챈트, 테스트 실행, 목표 달성, 내 정규식, 시세 불러오기, 선택/설정/표시 rather than 고르다/정하다/보여 주다. `{0}` takes anything, `{#0}` only a number: use that in short texts, or "{0} suffix" swallows sentences of other pages.

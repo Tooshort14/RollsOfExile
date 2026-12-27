@@ -1,6 +1,6 @@
 # The app's screens in Korean
 
-The owner's yes to all three decisions: 26 Dec 2026. Steps 1 and 2 are built, not released (claude/project-notes.md, "Korean pages"). A Korean game itself works since 0.24.0 (items, runs, search texts, Kakao's log).
+The owner's yes to all three decisions: 26 Dec 2026. Steps 1 and 2 are out in 0.25.0 (claude/project-notes.md, "Korean pages"). A Korean game itself works since 0.24.0 (items, runs, search texts, Kakao's log).
 Fast mode with picked stats and finished trades in the log still need English.
 
 ## What the player would see

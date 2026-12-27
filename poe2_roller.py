@@ -99,7 +99,7 @@ except Exception as _e:          # pragma: no cover - depends on the PC
 APP_NAME = "Rolls of Exile Safe" if SAFE else "Rolls of Exile"
 TAGLINE = "Your crafting buddy for PoE2."
 FORMERLY = "Formerly PoE2 Roller"           # shown for a few releases after the rename (2026-12-20)
-APP_VERSION = "0.24.2"
+APP_VERSION = "0.25.0"
 IS_MAC = sys.platform == "darwin"
 IS_WIN = sys.platform.startswith("win")
 COPY_KEYS = ("command", "alt", "c") if IS_MAC else ("ctrl", "alt", "c")   # PoE2's advanced item copy
@@ -2053,6 +2053,7 @@ class App(tk.Tk):
         self._use_texts()
         TU.watch()                                   # before anything asks a website
         self._build_ui()
+        self._lang_offer()                                # the game was found to be Korean before the app had Korean
         self.attributes("-topmost", self.vars["on_top"].get())
         self.protocol("WM_DELETE_WINDOW", self._close)
         self._log(f"{APP_NAME} {APP_VERSION} started.", MUTED, kind="all")

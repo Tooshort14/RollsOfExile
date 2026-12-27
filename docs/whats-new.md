@@ -1,3 +1,12 @@
+### New in 0.25.0
+
+**한국어 (Korean)**
+- 메뉴, 홈, 아이템 확인, 검색 정규식, 설정, 설정 도우미를 한국어로 볼 수 있습니다. 게임이 한국어이면 프로그램을 시작할 때 물어봅니다. 설정 > 창 > 프로그램 언어에서도 바꿀 수 있으며, 다른 페이지는 아직 대부분 영어입니다.
+- **The app in Korean, in both editions:** the menu, Home, Item check, Search regex, Settings and the setup helper. Stats, items and orbs are in the game's own words. With a Korean game the app asks you at the start, or pick it under Settings > WINDOW > App language. The other pages are still mostly in English.
+
+**In every language**
+- **Search regex:** with large text and a small window the names of the stats were squeezed out of sight. Now they keep their room, and hovering a stat shows its numbers.
+
 ### New in 0.24.2
 
 **You have 0.23.0 or older, and the app is in a folder with signs like ( ) & % or letters like ü or 한 in its path?** Then download this version by hand this one time: the old updater closes the app there and can't open it again.
@@ -18,27 +27,6 @@
 - **Fill all positions (Full):** finds the Orb of Alchemy, Annulment, Chance and Fracturing, too, and leaves the omens you picked where they are.
 - **What's new:** this window is easier to read from the next update on.
 
-### New in 0.24.0
-
-**New**
-- **Budget plan (Upgrades page):** type what you have to spend, in Divine, Chaos or Exalted Orbs. The app tries what's for sale on your build, all places together, and tells you what to buy first.
-- **Your league:** pick it under Prices > RATES. Now in Safe, too.
-- **Other languages:** every mod is read in all ten languages of the game, and the search texts for your stash come in your game's language. Kakao's version of the game is found by itself.
-
-**Fixed in both editions**
-- **My build:** a stat's tier could be wrong when two mods add up in one line. Now it's worked out, and the app says so when it can't be sure.
-- **Check market and price check:** "any 2 of these 3 stats", small numbers like +3 to skill levels and magic items are searched right. Check market leaves corrupted items out: they're cheaper.
-- **Another league from the list:** prices, crafts and your shop all change over together.
-- **Map tracker:** finds the game's log on every drive and says so when it's missing. Times count finished maps only.
-- **Small screens:** the menu shows every page again.
-
-**Fixed in Full**
-- A run stops when another window comes to the front. Nothing is clicked or typed there.
-- No orb is used on an item whose level is too low for your stat.
-- A roll that shows up late is waited for, so a hit isn't rolled over.
-- The Waystone roller skips corrupted waystones. It stopped at the first one.
-
-**Changed in Safe**
-- The loot filter: you choose where it's saved. The app puts nothing into the game's folder by itself.
+What 0.24.0 and older versions brought: see the Releases page on GitHub.
 
 All odds and prices are estimates.

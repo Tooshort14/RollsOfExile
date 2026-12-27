@@ -105,4 +105,14 @@ again = {t[2] for t in texts(b, []) if korean(t[2])}
 check(b.vars["app_lang"].get() == KO and not errors, ("starts in Korean", errors))
 check(shown <= again, ("missing after a restart", sorted(shown - again)[:8]))
 check(not [w for w in widgets(b) if w.winfo_class() in ("Label", "TLabel", "TButton") and korean(w.cget("text")) and "한국어" not in w.cget("text")], "the code reads English")
-b.destroy(); print(ok, "checks passed")
+b.destroy()
+
+# ---- a player whose game was found to be Korean before the app had Korean: the update asks him, once
+def start(game, app, asked):
+    x = json.load(open(m.CONFIG_FILE, encoding="utf-8")); x.update(game_lang=game, app_lang=app, app_lang_asked=asked); json.dump(x, open(m.CONFIG_FILE, "w", encoding="utf-8"))
+    b = m.App(); b.vars["check_updates"].set(False); b._save_config = lambda *x, **k: None; b.clog.enabled = False; b.update()
+    return b
+for game, app, asked, seen in ((KO, "English", False, True), (KO, "English", True, False), (KO, KO, True, False), ("English", "English", False, False)):
+    b = start(game, app, asked); check(b.vars["game_lang"].get() == game and bool(b.lang_bar.winfo_ismapped()) == seen, ("the offer at the start", game, app, asked, "wanted:", seen))
+    b.destroy()
+print(ok, "checks passed")
