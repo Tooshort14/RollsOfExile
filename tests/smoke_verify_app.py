@@ -81,6 +81,12 @@ code, said, files = tried("good", ['v.page("Settings")', 'was = bool(v.app.vars[
                                    'v.check(bool(v.app.vars["dry_run"].get()) != was, "the box changed")', 'v.click("Save settings")', 'v.shot("Is it? yes")', 'v.not_tested("a real run")'])
 check(code == 0 and said.startswith("WORKED") and "a real run" in said and "01_Is_it_yes.png" in files and "report.txt" in files, (code, said, files))
 check((os.path.getmtime(mine) if os.path.exists(mine) else None) == before, "the player's settings weren't written")
+code, said, files = tried("folders", ['import os', 'home = v.guard.folder', 'v.check(v.app.PROFILE_DIR.startswith(home), "his saved profiles are out of reach")',
+                                      'v.check(all(d.startswith(home) for mod in (v.m.DK, v.m.UG) for d in mod.documents()), "and his Documents folder")',
+                                      'v.m.DATA_DIR.startswith(home) or v.check(False, "data")', 'v.shot("x")'])
+check(code == 0, (code, said))
+code, said, files = tried("game", ['v.page("Settings")', 'v.game_open = lambda: [77]', 'v.click("Save settings")'])
+check(code == 3 and "NOT TESTED" in said and "Path of Exile 2 was started" in said and not files, ("the game was started meanwhile: the window goes away", code, said, files))
 code, said, files = tried("bad", ['v.page("Settings")', 'v.click("No such button")'], "safe")
 check(code == 1 and said.startswith("FAILED") and "No such button" in said and any("FAILED" in f for f in files), (code, said, files))
 shutil.rmtree(D, ignore_errors=True)

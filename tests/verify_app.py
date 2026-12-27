@@ -7,7 +7,7 @@ STEPS.py has one function, steps(v): what a player would do, in order. v is the 
 Where the window opens: on a PC on the left of the second monitor (or at POE2ROLLER_SHOTS_AT="x,y"), never while the game runs. On GitHub's Windows machines
 (WINDOW_TESTS) and under xvfb-run on Linux the whole screen is ours.
 Exit code: 0 everything worked, 1 something didn't, 3 it can't be tried here (the reason is said)."""
-import importlib.util, os, re, site, socket, subprocess, sys, tempfile, time, types
+import importlib.util, os, re, shutil, site, socket, subprocess, sys, tempfile, time, types
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WIN = sys.platform == "win32"
 
@@ -79,7 +79,8 @@ class Guard:
         if m.INPUT_ERROR or m.pyautogui not in (None, sys.modules["pyautogui"]) or m.pyperclip is not sys.modules["pyperclip"]:
             raise RuntimeError(f"the app has the real mouse, keyboard or clipboard: nothing is opened ({m.INPUT_ERROR})")
         m.DATA_DIR, m.CONFIG_FILE, m.ERROR_LOG = self.folder, os.path.join(self.folder, "c.json"), os.path.join(self.folder, "errors.log")
-        m.DK.documents = lambda: [os.path.join(self.folder, "Documents")]
+        m.App.PROFILE_DIR = os.path.join(self.folder, "profiles")      # made from DATA_DIR when the app is imported: his own profiles
+        m.DK.documents = m.UG.documents = lambda: [os.path.join(self.folder, "Documents")]
         m.DK.game_folders = m.DK.game_logs = m.DK.game_settings = lambda *a, **k: []
         m.LG.FOLDERS = ()                                              # the game's log: his real one stays unread
         m.game_windows, m.game_rect, m.game_at = lambda: [], lambda: None, lambda x, y: False
@@ -99,10 +100,15 @@ class Failed(Exception):
     pass
 
 
+class GameStarted(Exception):
+    pass
+
+
 class Verify:
     """What a steps file can do. Texts are the ones on the screen; a widget itself (v.app.something) works as well."""
 
-    def __init__(self, app, m, guard, folder, at):
+    def __init__(self, app, m, guard, folder, at, game_open=lambda: []):
+        self.game_open = game_open
         self.app, self.m, self.guard, self.folder, self.at, self.shots, self.did, self.untested = app, m, guard, folder, at, [], [], []
 
     def wait(self, done=lambda: False, seconds=20, what="what the step waits for"):
@@ -116,6 +122,8 @@ class Verify:
         raise Failed(f"{what}: didn't happen in {seconds} s")
 
     def rest(self, seconds=0.4):
+        if self.game_open():
+            raise GameStarted
         end = time.time() + seconds
         while time.time() < end:
             self.app.update()
@@ -282,6 +290,7 @@ def main():
     at, why = place(m.game_windows() if WIN else [])
     if at is None:
         print("NOT TESTED:", why); return 3
+    look = m.game_windows if WIN and not os.environ.get("WINDOW_TESTS") else lambda: []       # the real one, before the app gets a stand-in
     guard.inside(m)
     with open(m.CONFIG_FILE, "w", encoding="utf-8") as f:
         f.write('{"check_updates": false}')
@@ -294,13 +303,16 @@ def main():
     app = m.App()
     app.geometry(f"{min(1300, app.winfo_screenwidth())}x{min(940, app.winfo_screenheight())}+{at[0]}+{at[1]}")
     app.deiconify()
-    v, wrong = Verify(app, m, guard, folder, at), ""
+    v, wrong = Verify(app, m, guard, folder, at, look), ""
     try:
         v.rest(1.5)
         spec = importlib.util.spec_from_file_location("verify_steps_now", steps)
         plan = importlib.util.module_from_spec(spec); spec.loader.exec_module(plan)
         plan.steps(v)
         v.rest(0.5)
+    except GameStarted:
+        app.withdraw()
+        print("NOT TESTED to the end: Path of Exile 2 was started, so the window went away."); return 3
     except Exception as e:
         wrong = str(e) if isinstance(e, Failed) else f"{type(e).__name__}: {e} (in the steps or the app)"
         try:
@@ -323,5 +335,6 @@ def main():
 
 if __name__ == "__main__":
     code = main()
+    shutil.rmtree(os.environ["HOME"], ignore_errors=True) if os.path.basename(os.environ.get("HOME", "")).startswith("roe_verify_") else None
     sys.stdout.flush()
     os._exit(code)                                                      # the app's threads don't keep it open
