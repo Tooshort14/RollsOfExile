@@ -18792,6 +18792,8 @@ class RegexGoal(SearchBox):
         return self.app.vars[f"{self.kind}_rx_cls"].get() or (self.rec.cls if self.rec else "")
 
     def _pick_base(self):
+        if self.__dict__.get("base_menu") and self.base_menu.winfo_exists():
+            return self.base_menu.destroy()
         cls = self._cls()
         if cls not in self.app.pool.data:
             self._say("Choose an item type first.", RED)
@@ -18801,7 +18803,7 @@ class RegexGoal(SearchBox):
             self.app.vars[f"{self.kind}_rx_cls"].set(cls)
             self.app.vars[f"{self.kind}_rx_base"].set(base)
             self.base_changed()
-        BaseMenu(self.app, self.base_btn, self.app.pool, cls, self.base_used, picked)
+        self.base_menu = BaseMenu(self.app, self.base_btn, self.app.pool, cls, self.base_used, picked)
 
     def known_for(self, cls, base, item=None):
         """poe2_regex.Known for a base (base "": every base of the type), with the mods a rune in the item adds."""
@@ -19239,8 +19241,20 @@ class BaseMenu(tk.Toplevel):
         self.sf.pack(fill="both", expand=True, pady=(4, 6))
         self.closed = set()
         self.bind("<Escape>", lambda ev: self.destroy())
+        self.bind("<FocusOut>", lambda ev: self.after(80, self._left))       # after the click itself: a click on the field closes it, too, instead of opening it again
         e.bind("<Return>", lambda ev: self._pick_first())
         self._fill()
+
+    def _left(self):
+        """Closes when the player clicks anywhere else, in this app or in another one."""
+        if not self.winfo_exists():
+            return
+        try:
+            now = self.focus_displayof()
+        except KeyError:                                   # one of Tk's own windows
+            now = None
+        if now is None or now.winfo_toplevel() is not self:
+            self.destroy()
 
     def _groups(self, words):
         out = {}

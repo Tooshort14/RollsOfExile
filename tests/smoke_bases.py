@@ -28,3 +28,14 @@ for mode in ("chaos", "ta"):
     print("  picked:", p.variant_var.get(), "->", p.base_lbl.config.call_args_list[-1][1]["text"])
 a.set_targets("Wands", [], "Volatile Wand"); a.targets = [m.AX.Target(a.affixes.family("Wands", "Prefix", [f.family for f in a.affixes.families("Wands") if f.affix == "Prefix"][0]), ("T1",))]
 a._refresh_targets(); print("main tab:", a.class_lbl.config.call_args_list[-1][1]["text"])
+# a click anywhere else closes the list (the owner, 27 Dec 2026: he had to press the X)
+menu = m.BaseMenu(p, p.base_field, P, "Body Armours", p.variant_var.get(), p._set_base)
+assert any(c[0][0] == "<FocusOut>" for c in menu.bind.call_args_list), "it notices that the player clicked elsewhere"
+gone = []; menu.destroy = lambda: gone.append(1)
+inside, other = m.tk.Frame(), m.tk.Frame(); inside.winfo_toplevel = lambda: menu; other.winfo_toplevel = lambda: p
+menu.focus_displayof = lambda: inside; menu._left(); assert not gone, "typing or folding keeps it open"
+menu.focus_displayof = lambda: other; menu._left(); assert len(gone) == 1, "the window behind"
+menu.focus_displayof = lambda: None; menu._left(); assert len(gone) == 2, "another program"
+menu.winfo_exists = lambda: False; menu._left(); assert len(gone) == 2, "already closed"
+g = a.rxg["chaos"]; g.base_menu = menu; menu.winfo_exists = lambda: True; g._pick_base(); assert len(gone) == 3, "My regex: a second click on Base closes it"
+print("the base list closes on a click elsewhere: ok")
