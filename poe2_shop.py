@@ -240,7 +240,7 @@ class ShopState:
         if self.path and os.path.exists(self.path):
             try:
                 d = json.load(open(self.path, encoding="utf-8"))
-                self.seen, self.markets, self.pinged = d.get("seen", {}), d.get("markets", {}), d.get("pinged", {})
+                self.seen, self.markets, self.pinged = d.get("seen", {}), {**d.get("markets", {}), **d.get("markets_own", {})}, d.get("pinged", {})
                 # numbers saved before 0.17 counted listings, not sellers (no "fixed" key): check those again
                 self.markets = {k: v for k, v in self.markets.items()
                                 if not isinstance(v, dict) or v.get("mk") is None or "fixed" in v["mk"]}
@@ -251,10 +251,12 @@ class ShopState:
     def save(self):
         if not self.path:
             return
+        # compared in the listing's own currency (market's conv None): apart, because an older version of the app would read the numbers as Chaos
+        own = {k: v for k, v in self.markets.items() if isinstance(v, dict) and v.get("own")}
         try:
             with open(self.path, "w", encoding="utf-8") as f:
-                json.dump({"account": self.account, "league": self.league, "seen": self.seen, "markets": self.markets,
-                           "pinged": self.pinged}, f)
+                json.dump({"account": self.account, "league": self.league, "seen": self.seen, "markets": {k: v for k, v in self.markets.items() if k not in own},
+                           "markets_own": own, "pinged": self.pinged}, f)
         except OSError:
             pass
 

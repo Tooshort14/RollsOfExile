@@ -6795,6 +6795,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 for nm, text in names.items():
                     if not wanted():
                         break
+                    if conv is None and nm in norate:                    # asked before, and there is still no rate
+                        done += 1
+                        continue
                     res = MK.unique_value(text, index, client, lg, conv, like=False)
                     fl, listed = res.get("floor"), res.get("floor_listed") or []
                     norate.discard(nm)
@@ -7554,10 +7557,14 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             hours = SH.hours_listed(r["indexed"])
             status, reason, new, new_cur = SH.suggest(r, my, mk, hours, stale, drop, under, units=units if conv else None, own=not conv)
             if not conv and not entry and status == "slow":
-                reason, new = f"{int(hours)} h, not compared yet", None
-            elif not conv and odd and status in ("ok", "slow"):            # the others may be cheaper: nobody knows without a rate
+                reason, new = f"{int(hours)} h, not compared yet" if SH.compare_queries(r) else reason, None
+            elif not conv and odd and status in ("ok", "slow", "undercut"):            # the others may be cheaper: nobody knows without a rate
                 why = f"{odd} ask{'s' if odd == 1 else ''} another currency"                  # short: the column is narrow
-                status, reason, new = ("slow", f"{int(hours)} h, {why}", None) if status == "slow" else ("unknown", f"{why}; {reason}" if reason else why, None)
+                if status == "ok":
+                    status, reason = "unknown", f"{why}; {reason}" if reason else why
+                else:
+                    reason = f"{int(hours)} h, {why}" if status == "slow" else f"{reason}; {why}"
+                new = None
             if not mk and status == "ok" and not reason:                 # a check compares only a few: the trade site allows no more
                 if not SH.compare_queries(r):
                     status = "unknown"
@@ -7573,7 +7580,12 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
 
     def _shop_look(self):
         """Rates came or went while the page shows what was worked out before: a price suggested without them is no longer right."""
-        if self.shop_rows and self.__dict__.get("_shop_known") != bool(self._conv_known()):
+        known = bool(self._conv_known())
+        if not known:                                # compared by an older version without a rate: at 11.9 Chaos for a Divine, which nobody can tell later
+            for entry in self.shop_state.markets.values():
+                if isinstance(entry, dict):
+                    entry.setdefault("own", "?")
+        if self.shop_rows and self.__dict__.get("_shop_known") != known:
             self._shop_rows_from(self.shop_raw)
             self.sh_note.config(text="Prices are loaded: your items are compared with them at the next checks." if self._shop_known else self._no_rate(), foreground=MUTED)
 

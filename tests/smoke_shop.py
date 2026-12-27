@@ -183,6 +183,8 @@ got = see({"ts": 1, "mk": {"label": "x", "total": 5, "min": 3.0, "low": 3.0, "n"
 check(got["status"] == "unknown" and "4 ask another currency" in got["reason"], ("cheapest in Divine, but four ask in something else: not OK", got))
 row_ = a.sh_tree.insert.call_args_list[-1][1]["values"]; check(row_[2] == "3 Divine · 1 seller", row_)
 got = see({"ts": 1, "mk": {"label": "x", "total": 5, "min": 5.0, "low": 6.6, "n": 3, "fixed": False, "own": "divine"}, "odd": 1, "own": "divine"}, amount=10, currency="divine")
+check(got["status"] == "undercut" and got["new"] is None and got["reason"].endswith("; 1 asks another currency"), ("three are cheaper, but the comparison isn't complete: no new price", got))
+got = see({"ts": 1, "mk": {"label": "x", "total": 5, "min": 5.0, "low": 6.6, "n": 3, "fixed": False, "own": "divine"}, "odd": 0, "own": "divine"}, amount=10, currency="divine")
 check((got["status"], got["new"], got["new_cur"]) == ("undercut", 6, "divine"), got)
 old_ = dict(indexed="2026-12-01T00:00:00Z")
 got = see({"ts": 1, "mk": None, "odd": 4, "own": "divine"}, amount=10, currency="divine", **old_); check(got["status"] == "slow" and got["new"] is None and got["reason"].endswith(" h, 4 ask another currency"), ("listed for long: said, but no new price", got))
@@ -192,6 +194,16 @@ a.shop_state.markets.clear(); a._shop_rows_from([fresh(amount=5, currency="divin
 check([c[1]["iid"] for c in a.sh_tree.insert.call_args_list[-2:]] == ["m7", "m8"], "100 Exalted doesn't stand above 5 Divine as if it were more")
 a.vars["chaos_per_div"].set("25"); a.vars["price_times"].set(json.dumps({"chaos_per_div": 1})); a._shop_show([fresh(amount=2, currency="divine")], [], 1, "League", False)
 note_ = a.sh_note.config.call_args_list[-1][1]["text"]; check("1 Divine is unknown" not in note_ and "Not all rates are known" in note_, ("he typed 1 Divine himself", note_)); a.vars["chaos_per_div"].set(m.DEFAULTS["chaos_per_div"]); a.vars["price_times"].set("{}")
+cq_ = SH.compare_queries; SH.compare_queries = lambda r, pct=85: []; a.shop_state.markets.clear(); a._shop_rows_from([fresh(amount=10, currency="divine", **old_)]); SH.compare_queries = cq_
+check(a.shop_rows[0]["new"] is None and "not compared yet" not in a.shop_rows[0]["reason"], ("a stack of orbs is never compared: no promise", a.shop_rows[0]))
+# compared by an older version while there was no rate: at 11.9 Chaos for a Divine. It doesn't count once a rate loads
+a.shop_state.markets["m7"] = {"ts": 1, "mk": {"label": "x", "total": 5, "min": 23.8, "low": 23.8, "n": 3, "fixed": False}}; a._shop_look()
+a.vars["prices_when"].set(str(time.time())); a.vars["chaos_per_div"].set("25"); a._shop_rows_from([fresh(amount=2, currency="divine")])
+check(a.shop_rows[0]["status"] == "unknown", ("three others ask 2 Divine, too: nobody undercuts", a.shop_rows[0])); a.vars["prices_when"].set(""); a.vars["chaos_per_div"].set(m.DEFAULTS["chaos_per_div"])
+# an older version reads "markets" as Chaos: what was compared in another currency is saved apart
+d5 = tempfile.mkdtemp(); s5 = SH.ShopState(d5); s5.account = "me#1234"
+s5.markets = {"a": {"ts": 1, "mk": dict(own), "odd": 0, "own": "divine"}, "b": {"ts": 1, "mk": None, "odd": 0, "own": None}}; s5.save()
+file_ = json.load(open(os.path.join(d5, "shop.json"))); check(list(file_["markets"]) == ["b"] and SH.ShopState(d5).markets == s5.markets, file_)
 # rates load while the page shows suggestions made without them: they go at once, not at the next check
 got = see({"ts": 1, "mk": {"label": "x", "total": 5, "min": 5.0, "low": 6.6, "n": 3, "fixed": False, "own": "divine"}, "odd": 0, "own": "divine"}, amount=10, currency="divine"); check(got["new"] == 6, got)
 a.vars["prices_when"].set(str(time.time())); a._shop_look(); check(a.shop_rows[0]["new"] is None and "next checks" in a.shop_rows[0]["reason"] and "Prices are loaded" in a.sh_note.config.call_args_list[-1][1]["text"], a.shop_rows[0]); a.vars["prices_when"].set("")
