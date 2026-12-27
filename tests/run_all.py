@@ -13,6 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SLOW = ("smoke_guide.py", "smoke_transaug.py", "smoke_chaos.py", "smoke_lang.py", "smoke_search.py")      # 80% of the total time
+LONG = ("smoke_myregex.py", "smoke_engine.py", "smoke_fast.py", "smoke_tools.py")      # in the quick run, too: started first, so none is left over at the end
 
 
 def run(path):
@@ -36,7 +37,7 @@ def main():
     quick = "--quick" in sys.argv[1:]
     tests = sorted(glob.glob(os.path.join(HERE, "smoke_*.py")) + glob.glob(os.path.join(HERE, "test_*.py")))
     slow = [t for t in tests if os.path.basename(t) in SLOW]
-    tests = ([] if quick else slow) + [t for t in tests if t not in slow]       # slow ones start first
+    tests = ([] if quick else slow) + sorted((t for t in tests if t not in slow), key=lambda t: os.path.basename(t) not in LONG)       # slow ones start first
     if not tests:
         sys.exit("No tests found")
     start = time.time()
