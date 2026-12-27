@@ -271,7 +271,8 @@ APP.send_copy=lambda hold=0, plain=False: GAME.copy(mouse["at"]) if plain else N
 msgs=scan([(1,3),(0,0),(0,1),(0,2),(0,3)])
 check(len([x for x in msgs if x[0]=="sc_row"])==3 and any(x[0]=="log" and "Ctrl+C" in x[1] for x in msgs), "found out by trying the other keys")
 APP.send_copy=real; a._plain_copy=None
+APP.app_is_admin=lambda: False
 msgs=scan([(4,4),(4,5)]); done=[x for x in msgs if x[0]=="sc_done"][0]
 check(done[1]=="NO ITEMS" and all(w in done[3] for w in ("2 cell(s)","right tab","in front","top-left")), "nothing at all: it says what it can be")
-check(any(x[0]=="log" and "administrator" in x[1] for x in msgs), "and what else, in the log")
+check("administrator" in done[3], "and what else")
 print(f"{len(ok)} checks passed")

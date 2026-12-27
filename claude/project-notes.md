@@ -1359,6 +1359,11 @@ His own copy went from 0.23.0 to 0.24.0 with the steps of 0.23.0's own updater: 
 - Not tried in a real Korean game or on Windows.
 - Found on the way, in English too: at 150% in a window of 1400 the stat names of Search regex had 24 pixels. `_rx_columns` hides number columns, the last one first, until the name has room (hovering shows the numbers).
 
+**Nothing can be read** (26 Dec 2026, a player; NOT released): his Test read gave "Could not read the item" with the right positions and the game in front. His game ran as administrator: Windows
+keeps the keys of a normal program from it (the mouse still moves). Running this app as administrator, too, solved it. `cant_read` says so now on every page, unless the app is one itself (`app_is_admin`) or a key
+of his is known to be in the way. A run over many cells that read nothing ends with NO ITEMS (`_read_nothing`): a dry run said "Positions and reading work". Test read writes its error in the log, too. New
+positions from the wizard or Fill all positions clear an old error. The administrator game itself can't be tried here: only that the text shows up.
+
 **Security check** (26 Dec 2026, the owner asked; fixes in 0.24.2, all in tests/smoke_security.py):
 - `BD.unpack` stops at 40 MB (388 KB of text took 770 MB before); a zip with build files and pobb.in's answer have the same limit.
 - `UP.download` installs nothing without a checksum of 64 digits. It protects against damage, not against somebody with the owner's GitHub account: he has two-step login on, a lock on main is still open.

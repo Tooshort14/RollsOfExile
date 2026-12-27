@@ -231,7 +231,7 @@ try:
         busy.clear()
         game = Shifty(); game.gone = True
         run(game)
-        check(run.text == "Could not read the item. Check the Item position and that the game window is in front.", run.text)
+        check(run.text.startswith("Could not read the item. Check the Item position, and that the game is in front with your inventory or stash open."), run.text)
     finally:
         m.KY.in_the_way = real_keys
 finally:

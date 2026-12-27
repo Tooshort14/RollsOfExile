@@ -351,20 +351,30 @@ def went_wrong(e):
     return str(e) if isinstance(e, NotRead) else f"{type(e).__name__}: {e}"
 
 
-def cant_read(language="", what="Could not read the item. Check the Item position and that the game window is in front."):
+def app_is_admin():
+    """Does this app run as administrator? True where that makes no difference (not Windows) or can't be told."""
+    if not IS_WIN:
+        return True
+    try:
+        import ctypes
+        return bool(ctypes.windll.shell32.IsUserAnAdmin())
+    except Exception:
+        return True
+
+
+def cant_read(language="", what="Could not read the item. Check the Item position, and that the game is in front with your inventory or stash open."):
     """What to tell the player when his item can't be read: also his own key setting, when it's in the way of copying. language: his game's,
     when an item was copied but the word lists for that language aren't there. what: how it starts otherwise."""
     if language:
         return (f"Your game's language is {language}, and the app's file with its words is missing ({LN.FILE}): download the app again. In "
                 "English it works without: choose it at the top left of the game's login screen. Nothing was used.")
     busy = KY.in_the_way(False)
+    if not busy and not app_is_admin():                       # a player's Test read, 26 Dec 2026: everything was right, but Windows kept the keys from his game
+        return what + (" If that's all right, your game probably runs as administrator, and Windows keeps this app's keys from it: close this app, right-click it "
+                       "and choose Run as administrator.")
     return what + (
         f" In the game, {KY.words(busy)}: the app copies items with Ctrl+Alt+C, and that sets it off and closes your stash. Give it "
         "another key there (Options > Input)." if busy else "")
-
-
-STILL_NOTHING = ("If it still finds nothing: a game that was started as administrator gets no keys from an app that wasn't. Start this app as "
-                 "administrator then, too.")
 
 
 def ctrl_click(hold=COPY_HOLD):
@@ -3050,7 +3060,6 @@ class App(tk.Tk):
             if n and not items:
                 result = ("NO ITEMS", ACCENT, cant_read(lang, f"Nothing came back from {n} cell(s). Is it the right tab, open in the game, and the game "
                                                               "in front? Check the top-left and the bottom-right cell."))
-                q.put(("log", STILL_NOTHING, MUTED))
         except _Stopped:
             result = ("STOPPED", ACCENT, f"Stopped by you after {n} cell(s).")
         except Exception as e:
@@ -6836,6 +6845,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             msg += " Not known yet (Pick these): " + ", ".join(u.title() for u in sorted(set(unknown))) + "."
         self.cal_note.config(text=msg, foreground=GREEN if not unknown else "#e0a050")
         self._log("Positions filled from the screen size.", MUTED)
+        if not self._running() and not self._countdown_job:
+            for kind in [k for k, v in self.views.items() if v.get("red")]:        # an error from before says nothing about these positions
+                self._set_status("IDLE", MUTED, "Positions filled from the screen size.", kind=kind)
 
     def show_positions(self):
         """Dots over the screen where the positions are, for 5 seconds."""
@@ -9783,6 +9795,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         self.worker = threading.Thread(target=self._wr_run, args=(cfg,), daemon=True)
         self.worker.start()
 
+    NO_BASE = "Could not read the base. Check the Base position, and that the game is in front with your inventory or stash open."
+
     def _wr_update_stats(self):
         v = self._view("wr")
         st = self.wr_stats
@@ -9897,7 +9911,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 if not text:
                     q.put(("wcell", r, c, "empty"))
                     if single:
-                        result = ("ERROR", RED, self._cant_read() if self._item_lang else "No item under the Item position.")
+                        result = ("ERROR", RED, self._cant_read())
                         return
                     continue
                 why = refused_for(info, rd)
@@ -9994,7 +10008,10 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 if single and not cfg["dry_run"]:
                     result = ("GAVE UP", ACCENT, f"No match after {here} Chaos Orbs." + (" " + gone) * bool(gone))
                     return
-            if cfg["dry_run"]:
+            nothing = self._read_nothing(cfg)
+            if nothing:
+                result = nothing
+            elif cfg["dry_run"]:
                 result = ("DRY RUN DONE", ACCENT, "Positions and reading work. Nothing was clicked.")
             else:
                 result = ("DONE", ACCENT, f"{st['good']} of {st['items']} item(s) have your mods "
@@ -10068,7 +10085,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 try:
                     text = self._copy_at(x, y, cfg)
                     if not text:
-                        self.q.put(("status", "ERROR", RED, "Could not read an item there. Check the positions."))
+                        self._test_unread()
                         return
                     if goal:
                         self._rx_tested(goal, text)
@@ -10428,8 +10445,6 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             result = result[:2] + (result[2] + f" {hidden} {'isn' if hidden == 1 else 'aren'}'t identified yet: Doryani does that "
                                    "for free.",)
         self._bn_finished(*result, alert=False)
-        if not things:
-            self._log(STILL_NOTHING, MUTED, kind="bn")
 
     def _bn_finished(self, label, color, detail, alert=True):
         if self.bn_stale:
@@ -15521,7 +15536,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 if not text:
                     q.put(("cell", r, c, "empty"))
                     if single:
-                        result = ("ERROR", RED, self._cant_read() if self._item_lang else "No item under the Base position.")
+                        result = ("ERROR", RED, self._cant_read(self.NO_BASE))
                         return
                     continue
                 rarity = (info["rarity"] or "").lower()
@@ -15616,7 +15631,10 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                     return
             too = "their item level is too low for" if why_low and why_low[0] == "LEVEL TOO LOW" else "they can't have"
             left_out = f" {low} more {'was' if low == 1 else 'were'} skipped: {too} {'your regex' if goal else 'your stats'} (the log says why)." if low else ""
-            if low and not st["bases"]:
+            nothing = self._read_nothing(cfg)
+            if nothing:
+                result = nothing
+            elif low and not st["bases"]:
                 result = why_low[:2] + (f"None of your {low} base{'s' if low != 1 else ''} can have {'your regex' if goal else 'your stats'}. " + why_low[2],)
             elif cfg["dry_run"]:
                 result = ("DRY RUN DONE", ACCENT, "Positions and reading work. Nothing was clicked." + left_out)
@@ -15690,7 +15708,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 try:
                     text = self._copy_at(x, y, cfg)
                     if not text:
-                        self.q.put(("status", "ERROR", RED, "Could not read a base there. Check the positions."))
+                        self._test_unread(self.NO_BASE)
                         return
                     if goal:
                         self._rx_tested(goal, text)
@@ -16491,8 +16509,21 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 return
             self._sleep(max(0, k.asked + self.LATEST - self._clock()))         # the game may still be hanging
 
-    def _cant_read(self):
-        return cant_read(self.__dict__.get("_item_lang", ""))
+    def _cant_read(self, *what):
+        return cant_read(self.__dict__.get("_item_lang", ""), *what)
+
+    def _read_nothing(self, cfg):
+        """A run over many cells that didn't get a single item: (label, color, detail). None when it read one. Otherwise a dry run would say that reading works."""
+        looks = cfg.get("looks")
+        if looks is None or looks.read and not self.__dict__.get("_item_lang"):
+            return None
+        return "NO ITEMS", RED, self._cant_read("Not one item could be read. Check the cells with Test positions, and that the game is in front with the right tab open.")
+
+    def _test_unread(self, *what):
+        """A Test read button got nothing: on the page, and in the log for Copy log."""
+        text = self._cant_read(*what)
+        self.q.put(("status", "ERROR", RED, text))
+        self.q.put(("log", "Test read: " + text, RED))
 
     def _check(self, targets, text):
         """(info, hits) of a copied item: the picked stats it has or, for My regex, the lines that match when every part
@@ -17550,6 +17581,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 q.put(("log", f"{where}: route done, no hit.", MUTED))
             q.put(("pl_stats", {"total": cnt["total"], "item": n + 1, "items": len(cells), "hits": cnt["hits"],
                                 "used": dict(used)}))
+        nothing = self._read_nothing(cfg)
+        if nothing:
+            return nothing
         if cfg["dry_run"]:
             return ("DRY RUN DONE", ACCENT, f"Looked at {done} cell(s) without clicking.")
         return ("DONE", ACCENT, f"{cnt['hits']} hit(s) in {done} cell(s): see the green cells."
@@ -17669,7 +17703,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 try:
                     text = self._copy_item(cfg)
                     if not text:
-                        self.q.put(("status", "ERROR", RED, self._cant_read()))
+                        self._test_unread()
                         return
                     if goal:
                         self._rx_tested(goal, text)
@@ -18117,6 +18151,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         v = self._view(kind)
         v["status_lbl"].config(text=label, fg=color)
         v["detail_lbl"].config(text=detail)
+        v["red"] = color == RED
 
     def _set_item(self, text, hits=(), kind=None):
         box = self._view(kind)["item_box"]
@@ -19280,6 +19315,8 @@ class SetupWizard(tk.Toplevel):
         self.app.vars[xk].set(int(x))
         self.app.vars[yk].set(int(y))
         self.app._log(f"{label} position: {x}, {y}", GREEN)
+        if not self.app._running():                       # what the page says is from before
+            self.app._set_status("IDLE", MUTED, f"{label} position set to {x}, {y}.", kind=self.tool.get())
         self.count.config(text=f"✓ {x}, {y}", fg=GREEN)
         self.job = self.after(900, self._next)
 
