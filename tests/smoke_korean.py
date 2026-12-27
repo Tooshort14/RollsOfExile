@@ -1,13 +1,13 @@
 # The app's own texts in Korean (poe2_screen.Texts, data/App_text_ko.json): no number is lost, the code never sees the Korean, an English app stays as it was.
 # The second half uses real windows: where there is no screen it says so and stops there. Run: python tests/smoke_korean.py
-import json, os, re, sys, tempfile
+import json, os, re, sys, tempfile, urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, ROOT); os.chdir(ROOT)
 import poe2_screen as SC
 ok = 0
 def check(c, msg):
     global ok
     if not c:
-        print("FAIL", msg); raise SystemExit(1)
+        print("FAIL", msg); raise SystemExit(f"FAIL {msg}")              # the second one is for GitHub, which shows only the errors
     ok += 1
 KO, FILE = "한국어", os.path.join("data", SC.FILES["한국어"])
 pairs = json.load(open(FILE, encoding="utf-8")); HOLE = re.compile(r"\{#?\d\}"); korean = lambda t: bool(re.search("[가-힣]", t))
@@ -46,6 +46,9 @@ except Exception as e:
 os.environ["HOME"] = os.environ["USERPROFILE"] = os.environ["LOCALAPPDATA"] = tempfile.mkdtemp()
 import poe2_roller as m
 m.CONFIG_FILE = os.path.join(os.environ["HOME"], "config.json")            # never the settings of the app in this folder
+json.dump({"check_updates": False}, open(m.CONFIG_FILE, "w", encoding="utf-8"))          # else "You have the newest version" shows up after some seconds, on a slow PC in one window only
+def no_net(*x, **k): raise OSError("no network in the tests")
+urllib.request.urlopen = no_net
 before = (tk.Misc._options, tk.Misc.cget, ttk.Combobox.get)
 a = m.App(); a.vars["check_updates"].set(False); a._save_config = lambda *x, **k: None; a.clog.enabled = False
 check(a.vars["app_lang"].get() == "English" and (tk.Misc._options, tk.Misc.cget, ttk.Combobox.get) == before, "English: tkinter is untouched")
@@ -110,7 +113,7 @@ b.destroy()
 # ---- a player whose game was found to be Korean before the app had Korean: the update asks him, once
 def start(game, app, asked):
     x = json.load(open(m.CONFIG_FILE, encoding="utf-8")); x.update(game_lang=game, app_lang=app, app_lang_asked=asked); json.dump(x, open(m.CONFIG_FILE, "w", encoding="utf-8"))
-    b = m.App(); b.vars["check_updates"].set(False); b._save_config = lambda *x, **k: None; b.clog.enabled = False; b.update()
+    b = m.App(); b.vars["check_updates"].set(False); b._save_config = lambda *x, **k: None; b.clog.enabled = False; b.after(2500, b.quit); b.mainloop()      # it asks 1.5 seconds after the start
     return b
 for game, app, asked, seen in ((KO, "English", False, True), (KO, "English", True, False), (KO, KO, True, False), ("English", "English", False, False)):
     b = start(game, app, asked); check(b.vars["game_lang"].get() == game and bool(b.lang_bar.winfo_ismapped()) == seen, ("the offer at the start", game, app, asked, "wanted:", seen))

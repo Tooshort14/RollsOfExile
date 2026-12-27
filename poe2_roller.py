@@ -2053,7 +2053,6 @@ class App(tk.Tk):
         self._use_texts()
         TU.watch()                                   # before anything asks a website
         self._build_ui()
-        self._lang_offer()                                # the game was found to be Korean before the app had Korean
         self.attributes("-topmost", self.vars["on_top"].get())
         self.protocol("WM_DELETE_WINDOW", self._close)
         self._log(f"{APP_NAME} {APP_VERSION} started.", MUTED, kind="all")

@@ -1341,7 +1341,7 @@ His own copy went from 0.23.0 to 0.24.0 with the steps of 0.23.0's own updater: 
 **Korean pages, step 1** (26 Dec 2026, the owner's yes to claude/korean-update.md: a Korean speaker reads every page before it goes out, updates don't wait for Korean, only Korean for now):
 - `poe2_screen.Shown` turns stats, item names and types into the game's own words, only where they are shown: Item check, its popup, What can still roll, the stats window, the picked stats, Search regex.
   Nobody translated anything. Behind the pages all stays English: picks, search texts, saved settings, "Copy summary".
-- `app_lang` (Settings > WINDOW > App language). A bar asks once when the game is Korean: at the start when that was known before (0.25.0), else when it's seen. It never switches by itself.
+- `app_lang` (Settings > WINDOW > App language). A bar asks once when the game is Korean: 1.5 seconds after the start, or when an item or the log shows it. It never switches by itself.
 - A line it can't place a number in stays English: 2 waystone and 2 tablet mods. `Shown.line` never shows a number the item doesn't have (a tablet with 1 use left came out with 10, found before any release).
 - Not tried in a real Korean game. The five real items in tests/real_korean.txt come out word for word.
 - The player says he uses every page and would try crafting once it's Korean.
