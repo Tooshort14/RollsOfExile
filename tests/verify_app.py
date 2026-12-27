@@ -115,19 +115,16 @@ class Verify:
         """Lets the app work until done() is true."""
         end = time.time() + seconds
         while time.time() < end:
-            self.app.update()
+            self.rest(0.05)
             if done():
                 return
-            time.sleep(0.02)
         raise Failed(f"{what}: didn't happen in {seconds} s")
 
     def rest(self, seconds=0.4):
         if self.game_open():
             raise GameStarted
-        end = time.time() + seconds
-        while time.time() < end:
-            self.app.update()
-            time.sleep(0.02)
+        self.app.after(round(seconds * 1000), self.app.quit)            # the real main loop: a thread of the app that asks the window something needs it
+        self.app.mainloop()
 
     def page(self, name):
         """Opens a page by its name in the menu."""

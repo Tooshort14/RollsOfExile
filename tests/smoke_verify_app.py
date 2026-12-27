@@ -85,6 +85,9 @@ code, said, files = tried("folders", ['import os', 'home = v.guard.folder', 'v.c
                                       'v.check(all(d.startswith(home) for mod in (v.m.DK, v.m.UG) for d in mod.documents()), "and his Documents folder")',
                                       'v.m.DATA_DIR.startswith(home) or v.check(False, "data")', 'v.shot("x")'])
 check(code == 0, (code, said))
+code, said, files = tried("thread", ['import threading', 'got = []', 'threading.Thread(target=lambda: got.append(v.app.vars["league"].get())).start()',
+                                     'v.wait(lambda: got, 5, "a thread of the app gets its answer")', 'v.shot("x")'])
+check(code == 0, (code, said))
 code, said, files = tried("game", ['v.page("Settings")', 'v.game_open = lambda: [77]', 'v.click("Save settings")'])
 check(code == 3 and "NOT TESTED" in said and "Path of Exile 2 was started" in said and not files, ("the game was started meanwhile: the window goes away", code, said, files))
 code, said, files = tried("bad", ['v.page("Settings")', 'v.click("No such button")'], "safe")
