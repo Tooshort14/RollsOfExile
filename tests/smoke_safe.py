@@ -50,9 +50,12 @@ a.shop_rows = [{"id": "x1", "new": 7, "title": "Doom Song", "status": "undercut"
 calls = []
 for kind in (None, "chaos", "ta", "wr", "pl", "sc", "bn"):
     calls.append(("start", lambda k=kind: a.start(from_hotkey=True, kind=k)))
-for name in ("test_positions", "ta_test_positions", "wr_test_positions", "pl_test_positions", "test_read",
+for name in ("test_positions", "ta_test_positions", "wr_test_positions", "pl_test_positions", "restart_as_admin", "test_read",
              "_shop_reprice", "open_wizard", "bn_read", "bn_test_positions"):
     calls.append((name, getattr(a, name)))
+for kind in ("chaos", "ta", "wr", "bn"):                  # the Ready check copies an item: not here either
+    calls.append((f"ready check {kind}", lambda k=kind: a.ready_check(k)))
+    calls.append((f"ready read {kind}", lambda k=kind: a._ready_read(k, [(5, 5)])))
 calls.append(("pick_position", lambda: a.pick_position("Chaos Orb", "orb_x", "orb_y")))
 for act, _l, _w in a.HK_ACTIONS + (("kick", "", ""),):
     calls.append((f"chat {act}", lambda act=act: a._chat_action(act, from_game=True)))

@@ -53,6 +53,7 @@ import poe2_bench as BN
 import poe2_voice as VO
 import poe2_trust as TU
 import poe2_keys as KY
+import poe2_ready as RD
 import poe2_desktop as DK
 import poe2_ears as EA
 import poe2_engine as EN
@@ -360,6 +361,18 @@ def app_is_admin():
         return bool(ctypes.windll.shell32.IsUserAnAdmin())
     except Exception:
         return True
+
+
+def run_as_admin(file, args, folder):
+    """Start a program as administrator. Windows asks the player first. False: he said no, or it didn't start."""
+    import ctypes
+    shell = ctypes.WinDLL("shell32").ShellExecuteW
+    shell.argtypes, shell.restype = [ctypes.c_void_p] + [ctypes.c_wchar_p] * 4 + [ctypes.c_int], ctypes.c_void_p
+    kept = {k: os.environ.pop(k) for k in list(os.environ) if k not in UP.fresh_env()}          # they belong to the copy that is running
+    try:
+        return (shell(None, "runas", file, args or None, folder, 1) or 0) > 32
+    finally:
+        os.environ.update(kept)
 
 
 def cant_read(language="", what="Could not read the item. Check the Item position, and that the game is in front with your inventory or stash open."):
@@ -2490,6 +2503,7 @@ class App(tk.Tk):
             Tooltip(b, tip)
         diag.columnconfigure(0, weight=1)
         diag.columnconfigure(1, weight=1)
+        self._ready_button(diag, "chaos", 2)
 
         # right column
         right = tk.Frame(root, bg=BG)
@@ -2529,11 +2543,11 @@ class App(tk.Tk):
                                "at once.")
         self._refresh_targets()
 
-        self.views["chaos"] = self._status_card(right, 1, ("Chaos used", "Chaos / min", "Elapsed"))
+        self.views["chaos"] = self._status_card(right, 1, ("Chaos used", "Chaos / min", "Elapsed"), "chaos")
         self.views["chaos"].update(self._log_card(right, 2))
         self.views["chaos"].update(start_btn=self.start_btn, pause_btn=self.pause_btn, stop_btn=self.stop_btn)
 
-    def _status_card(self, parent, row, stat_names):
+    def _status_card(self, parent, row, stat_names, ready=""):
         c, f = self._card(parent, "LIVE STATUS")
         c.grid(row=row, column=0, sticky="ew", pady=(0, 12))
         for i in range(len(stat_names)):
@@ -2541,6 +2555,10 @@ class App(tk.Tk):
         v = {}
         v["status_lbl"] = tk.Label(f, text="IDLE", bg=CARD, fg=MUTED, font=("Segoe UI Semibold", 20), anchor="w")
         v["status_lbl"].grid(row=1, column=0, columnspan=len(stat_names), sticky="w")
+        if ready:                                          # shown after an error only: _set_status
+            v["why_btn"] = ttk.Button(f, text="Find out why", command=lambda: self.ready_check(ready))
+            v["why_btn"].grid(row=1, column=len(stat_names) - 1, sticky="e")
+            v["why_btn"].grid_remove()
         v["detail_lbl"] = self._fit_wrap(ttk.Label(f, text="Ready.", style="Muted.TLabel", wraplength=grown(300), justify="left"), 14)
         v["detail_lbl"].grid(row=2, column=0, columnspan=len(stat_names), sticky="w", pady=(0, 8))
         v["stats"] = [self._stat(f, 3, i, n) for i, n in enumerate(stat_names)]
@@ -9630,6 +9648,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             Tooltip(b, tip)
         diag.columnconfigure(0, weight=1)
         diag.columnconfigure(1, weight=1)
+        self._ready_button(diag, "wr", 2)
 
         right = tk.Frame(root, bg=BG)
         right.grid(row=1, column=1, sticky="nsew")
@@ -9653,7 +9672,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         self.wr_grid_card.grid(row=1, column=0, sticky="ew", pady=(0, 12))
         self.wr_grid = CellGrid(self, gf, self.wr_cells, lambda: self.vars["wr_mode"].get())
 
-        v.update(self._status_card(right, 2, ("Items", "Done", "Chaos", "Alchemy")))
+        v.update(self._status_card(right, 2, ("Items", "Done", "Chaos", "Alchemy"), "wr"))
         v.update(self._log_card(right, 3))
         self.views["wr"] = v
         self.wr_stats = {"items": 0, "good": 0, "had": 0, "chaos": 0, "alch": 0, "exalt": 0}
@@ -10186,6 +10205,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             b.grid(row=0, column=i, sticky="ew", padx=(0, 6) if i < 2 else 0)
             Tooltip(b, tip)
             diag.columnconfigure(i, weight=1)
+        self._ready_button(diag, "bn", 1)
 
         right = tk.Frame(root, bg=BG)
         right.grid(row=1, column=1, sticky="nsew")
@@ -10226,7 +10246,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         self.bn_left_lbl.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(8, 0))
         self._fit_wrap(self.bn_left_lbl)
 
-        v.update(self._status_card(right, 2, ("Swaps", "Items used", "New items", "Kept")))
+        v.update(self._status_card(right, 2, ("Swaps", "Items used", "New items", "Kept"), "bn"))
         v.update(self._log_card(right, 3, "LAST NEW ITEM  /  LOG"))
         self.views["bn"] = v
         self.bn_grid.draw()
@@ -15077,6 +15097,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             Tooltip(b, tip)
         diag.columnconfigure(0, weight=1)
         diag.columnconfigure(1, weight=1)
+        self._ready_button(diag, "ta", 2)
 
         right = tk.Frame(root, bg=BG)
         right.grid(row=1, column=1, sticky="nsew")
@@ -15139,7 +15160,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         for ev in ("<B1-Motion>", "<B3-Motion>"):
             self.ta_canvas.bind(ev, self._ta_drag)
 
-        v.update(self._status_card(right, 2, ("Bases", "Hits", "Transmutes", "Augments")))
+        v.update(self._status_card(right, 2, ("Bases", "Hits", "Transmutes", "Augments"), "ta"))
         v.update(self._log_card(right, 3))
         self.views["ta"] = v
         self.ta_stats = {"bases": 0, "hits": 0, "trans": 0, "augs": 0}
@@ -15882,6 +15903,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             self._countdown_job = None
             self._set_status("IDLE", MUTED, "Cancelled.")
             self.run_kind = None
+            w = self.__dict__.get("ready")
+            if w is not None and w.winfo_exists() and w.busy:
+                w.got(RD.STOPPED, "")
 
     def _launch(self):
         cfg = dict(self._waits(), **{k: self._num(k) for k in ("orb_x", "orb_y", "item_x", "item_y", "max_chaos", "stall_limit")})
@@ -17722,6 +17746,107 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             threading.Thread(target=work, daemon=True).start()
         self._countdown(self._num("start_delay", 0, 10), lambda: (self._game_first(), go()), "Reading the item in {}... (nothing is used)")
 
+    # ---------- the Ready check (poe2_ready) ----------
+    def _ready_button(self, box, kind, row):
+        b = ttk.Button(box, text="Ready check", command=lambda: self.ready_check(kind))
+        b.grid(row=row, column=0, columnspan=3, sticky="ew", pady=(6, 0) if kind == "bn" else 0)
+        Tooltip(b, "Looks at everything a run needs and reads one item. Tells you what to do about what's wrong. Nothing is clicked or used.")
+
+    def ready_check(self, kind):
+        """The window, and at once a look."""
+        if self._no_input():
+            return
+        old = self.__dict__.get("ready")
+        if old is not None and old.winfo_exists() and not old.busy:
+            old.destroy()
+        elif old is not None and old.winfo_exists():
+            return old.lift()
+        self.ready = ReadyCheck(self, kind)
+        self.ready.check()
+
+    def _ready_spots(self, kind):
+        """(names of positions that aren't set, the spots of up to three items to try)"""
+        if kind == "chaos":
+            spots, cells = [("Chaos Orb", self._num("orb_x"), self._num("orb_y")), ("Item", self._num("item_x"), self._num("item_y"))], [(self._num("item_x"), self._num("item_y"))]
+        elif kind == "bn":
+            cfg = self._bn_cfg()
+            spots = [(label, self._num(f"bn_{key}_x"), self._num(f"bn_{key}_y")) for key, label, _t in self.BN_SPOTS] + self._grid_spots("inventory")
+            spots += [("Scroll of Wisdom", *cfg["scroll"])] if cfg["again"] else []
+            cells = [cfg["cells"][rc] for rc in cfg["marked"]]
+        else:
+            if kind == "ta":
+                orbs = [(name, 0, 0) for k, name in (("trans", "Transmutation"), ("aug", "Augmentation")) if not self._ta_stacks(k) and (k == "trans" or self.vars["ta_use_aug"].get())]
+            else:
+                orbs = [(dict(self.WR_ORBS)[k], 0, 0) for k in self._wr_used_orbs() if not self._wr_stacks(k)]
+            spots = orbs + self._item_spots(kind)
+            cells = [c[2:4] for c in (self._ta_cells_xy() if kind == "ta" else self._wr_cells_xy())]
+        return [name for name, x, y in spots if not is_set(x, y)], cells[:3]
+
+    def _ready_facts(self, kind):
+        """Everything but the item: (facts for poe2_ready.look, the spots to try)."""
+        missing, cells = self._ready_spots(kind)
+        busy = KY.in_the_way(False)
+        return dict(input_error=INPUT_ERROR or "", game=VO.game_there() if IS_WIN else None, missing=missing, cells=len(cells), taken=KY.copy_taken(), busy=KY.words(busy) if busy else "",
+                    keys_known=bool(KY.settings_file()), read=None, language="", admin=app_is_admin(), dry=bool(self.vars["dry_run"].get())), cells
+
+    def _ready_read(self, kind, cells):
+        """Reads the first item it finds in these spots, like Test read: no click, nothing is used."""
+        if self._no_input():
+            return
+        cfg = self._waits()
+
+        def work():
+            self.stop_event.clear()
+            read, language = "", ""
+            try:
+                for x, y in cells:
+                    text = self._copy_at(x, y, cfg)
+                    language = self.__dict__.get("_item_lang", "")
+                    if text:
+                        info = AX.parse_item(text)
+                        read = f"{info['item_class'] or 'item'} ({info['rarity'] or '?'})"
+                    if text or language:
+                        break
+            except _Elsewhere:
+                read = RD.ELSEWHERE
+            except _Stopped:
+                read = RD.STOPPED
+            except Exception as e:
+                read = RD.FAILED + str(e)
+            self.q.put(("ready", kind, read, language))
+
+        def go():
+            self._game_first()
+            self._set_status("IDLE", MUTED, "Reading an item for the Ready check. Nothing is clicked.", kind=kind)
+            self.worker = threading.Thread(target=work, daemon=True)
+            self.worker.start()
+        self._countdown(self._num("start_delay", 0, 10), go, "Ready check: reading an item in {}... (nothing is clicked)")
+
+    def _ready_got(self, kind, read, language):
+        w = self.__dict__.get("ready")
+        if w is not None and w.winfo_exists() and w.kind == kind:
+            w.got(read, language)
+        self._set_status("IDLE", MUTED, "Ready check done.", kind=kind)
+
+    def restart_as_admin(self):
+        """Closes the app and starts it as administrator. "" or why not. Windows asks the player; when he says no, this one stays open."""
+        if self._no_input():
+            return "Not in the Safe edition."
+        if self._running() or self._countdown_job:
+            return "Stop the run first."
+        self._save_config(quiet=True)
+        frozen, exe = getattr(sys, "frozen", False), sys.executable
+        if not frozen and exe.lower().endswith("python.exe") and os.path.exists(exe[:-10] + "pythonw.exe"):
+            exe = exe[:-10] + "pythonw.exe"
+        try:
+            started = run_as_admin(DK.own_file() if frozen else exe, "" if frozen else f'"{os.path.join(APP_DIR, "poe2_roller.py")}"', os.path.dirname(DK.own_file()) if frozen else APP_DIR)
+        except Exception as e:
+            return f"That didn't work ({e}). Close the app, right-click it and choose Run as administrator."
+        if not started:
+            return "Windows didn't start it. Nothing has changed."
+        self._close()
+        return ""
+
     def _rx_tested(self, goal, text):
         """Test on item for My regex (on the reading thread): which parts match, and whether a run could start."""
         info, missing = AX.parse_item(text), goal.missing(self._raw(text))
@@ -17926,6 +18051,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 elif kind == "alert_note":
                     self._log(msg[1], msg[2])
                     self._alert_note(msg[1], msg[2])
+                elif kind == "ready":
+                    self._ready_got(*msg[1:])
                 elif kind == "status":
                     self._set_status(msg[1], msg[2], msg[3])
                 elif kind == "done":
@@ -18152,6 +18279,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         v["status_lbl"].config(text=label, fg=color)
         v["detail_lbl"].config(text=detail)
         v["red"] = color == RED
+        if v.get("why_btn"):
+            v["why_btn"].grid() if color == RED and label in ("ERROR", "NO ITEMS", "NO POSITIONS") else v["why_btn"].grid_remove()
 
     def _set_item(self, text, hits=(), kind=None):
         box = self._view(kind)["item_box"]
@@ -19383,6 +19512,100 @@ class LuckSession:
         if self.unknown:
             sub += "  ·  no price for " + ", ".join(sorted(self.unknown))
         return LK.card(title, f"Crafted in {self.uses} use{'s' if self.uses != 1 else ''}", sub, share)
+
+
+class ReadyCheck(tk.Toplevel):
+    """What stands in the way of a run, line by line, with a button that helps (poe2_ready). Nothing is clicked."""
+    COLORS = {"ok": GREEN, "warn": ORANGE, "bad": RED, "wait": MUTED}
+    PAGES = {"chaos": "Chaos spam", "ta": "Transmute & Augment", "wr": "Waystone roller", "bn": "Forgemaster's Bench"}
+
+    def __init__(self, app, kind):
+        super().__init__(app)
+        self.app, self.kind, self.busy, self.rows, self.facts = app, kind, False, [], {}
+        self.title(f"Ready check - {self.PAGES[kind]}")
+        self.configure(bg=BG)
+        fit_window(self, 560, 620, 460, 420)
+        page = tk.Frame(self, bg=BG)
+        page.pack(fill="both", expand=True, padx=18, pady=16)
+        tk.Label(page, text="Ready check", bg=BG, fg=TEXT, font=("Segoe UI Semibold", 14), anchor="w").pack(anchor="w")
+        self.head = tk.Label(page, text="", bg=BG, fg=MUTED, font=("Segoe UI Semibold", 10), anchor="w")
+        self.head.pack(anchor="w", pady=(2, 8))
+        bar = tk.Frame(page, bg=BG)
+        bar.pack(side="bottom", fill="x", pady=(10, 0))
+        ttk.Button(bar, text="Check again", style="Accent.TButton", command=self.check).pack(side="left")
+        b = ttk.Button(bar, text="Copy for Discord", command=self.copy)
+        b.pack(side="left", padx=(8, 0))
+        Tooltip(b, "Copies this list as text, to ask for help with.")
+        ttk.Button(bar, text="Close", command=self.destroy).pack(side="right")
+        self.note = tk.Label(page, text="", bg=BG, fg=MUTED, font=("Segoe UI", 9), anchor="w", justify="left", wraplength=grown(500))
+        self.note.pack(side="bottom", anchor="w", pady=(8, 0))
+        self.list = tk.Frame(page, bg=BG)
+        self.list.pack(fill="both", expand=True)
+
+    def check(self):
+        app = self.app
+        if self.busy or app._running() or app._countdown_job:
+            self.note.config(text="Stop the run first." if not self.busy else "")
+            return
+        self.note.config(text="")
+        self.facts, cells = app._ready_facts(self.kind)
+        self.busy = RD.can_read(self.facts)
+        if self.busy:
+            self.facts["read"] = RD.READING
+        self.show()
+        if self.busy:
+            app._ready_read(self.kind, cells)
+
+    def got(self, read, language):
+        self.busy = False
+        self.facts.update(read=read, language=language)
+        self.show()
+        try:                                               # the game is in front now: over it, but the keys stay with the game
+            self.lift()
+            self.attributes("-topmost", True)
+            self.after(300, lambda: self.winfo_exists() and self.attributes("-topmost", False))
+        except Exception:
+            pass
+
+    def show(self):
+        self.rows = RD.look(self.facts)
+        words, state = RD.headline(self.rows)
+        self.head.config(text=words, fg=self.COLORS[state])
+        for w in self.list.winfo_children():
+            w.destroy()
+        for r in self.rows:
+            tk.Frame(self.list, bg=BORDER, height=1).pack(fill="x")
+            line = tk.Frame(self.list, bg=BG)
+            line.pack(fill="x", pady=7)
+            tk.Label(line, text=RD.MARKS[r.state], bg=BG, fg=self.COLORS[r.state], font=("Segoe UI Semibold", 11), width=2, anchor="n").pack(side="left", anchor="n")
+            side = tk.Frame(line, bg=BG)
+            side.pack(side="left", fill="x", expand=True)
+            tk.Label(side, text=r.title, bg=BG, fg=TEXT, font=("Segoe UI Semibold" if r.state in ("bad", "warn") else "Segoe UI", 10), anchor="w", justify="left",
+                     wraplength=grown(470)).pack(anchor="w")
+            if r.detail:
+                tk.Label(side, text=r.detail, bg=BG, fg=MUTED, font=("Segoe UI", 9), anchor="w", justify="left", wraplength=grown(470)).pack(anchor="w")
+            if r.action:
+                ttk.Button(side, text={"wizard": "Open the setup wizard", "admin": "Restart as administrator", "dry": "Turn off"}[r.action],
+                           command=lambda what=r.action: self.act(what)).pack(anchor="w", pady=(6, 0))
+
+    def act(self, what):
+        if self.busy:
+            return
+        if what == "wizard":
+            SetupWizard(self.app, self.kind)
+        elif what == "dry":
+            self.app.vars["dry_run"].set(False)
+            self.app._save_config(quiet=True)
+            self.facts["dry"] = False
+            self.show()
+        elif what == "admin":
+            why = self.app.restart_as_admin()
+            if why:
+                self.note.config(text=why)
+
+    def copy(self):
+        self.app._clip_put(RD.as_text(self.rows, f"{APP_NAME} {APP_VERSION}", self.PAGES[self.kind], self.facts.get("admin")))
+        self.note.config(text="Copied: paste it on Discord.")
 
 
 class LuckCard(tk.Toplevel):

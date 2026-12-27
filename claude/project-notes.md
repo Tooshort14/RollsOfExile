@@ -1364,6 +1364,12 @@ keeps the keys of a normal program from it (the mouse still moves). Running this
 of his is known to be in the way. A run over many cells that read nothing ends with NO ITEMS (`_read_nothing`): a dry run said "Positions and reading work". Test read writes its error in the log, too. New
 positions from the wizard or Fill all positions clear an old error. The administrator game itself can't be tried here: only that the text shows up.
 
+**Ready check** (27 Dec 2026, the owner's idea after that player; NOT released): a button on the four rolling pages, and "Find out why" beside an ERROR, NO ITEMS or NO POSITIONS there. `poe2_ready.py`
+turns facts into lines (no window, no keys), `App.ready_check` / `_ready_facts` gather them, `ReadyCheck` is the window. It reads up to three of the page's items like Test read; it never clicks.
+- The app can't see whether the game runs as administrator, and doesn't open the game's process to find out. It names it only when nothing else explains it, with "probably".
+- "Restart as administrator" saves, and Windows asks the player. When he says no, the app stays open. It isn't kept: the next normal start is a normal one.
+- Not in Safe (no positions, no keys there). Not tried on Windows yet: `run_as_admin` and the window over the game.
+
 **Security check** (26 Dec 2026, the owner asked; fixes in 0.24.2, all in tests/smoke_security.py):
 - `BD.unpack` stops at 40 MB (388 KB of text took 770 MB before); a zip with build files and pobb.in's answer have the same limit.
 - `UP.download` installs nothing without a checksum of 64 digits. It protects against damage, not against somebody with the owner's GitHub account: he has two-step login on, a lock on main is still open.
