@@ -245,7 +245,7 @@ class ShopState:
                 self.markets = {k: v for k, v in self.markets.items()
                                 if not isinstance(v, dict) or v.get("mk") is None or "fixed" in v["mk"]}
                 self.account, self.league = d.get("account", ""), d.get("league", "")
-            except (OSError, ValueError):
+            except (OSError, ValueError, TypeError, AttributeError):
                 pass
 
     def save(self):
@@ -253,10 +253,11 @@ class ShopState:
             return
         # compared in the listing's own currency (market's conv None): apart, because an older version of the app would read the numbers as Chaos
         own = {k: v for k, v in self.markets.items() if isinstance(v, dict) and v.get("own")}
+        text = json.dumps({"account": self.account, "league": self.league, "seen": self.seen, "markets": {k: v for k, v in self.markets.items() if k not in own},
+                           "markets_own": own, "pinged": self.pinged})                # first all of it, then the file
         try:
             with open(self.path, "w", encoding="utf-8") as f:
-                json.dump({"account": self.account, "league": self.league, "seen": self.seen, "markets": {k: v for k, v in self.markets.items() if k not in own},
-                           "markets_own": own, "pinged": self.pinged}, f)
+                f.write(text)
         except OSError:
             pass
 

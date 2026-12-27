@@ -204,6 +204,13 @@ check(a.shop_rows[0]["status"] == "unknown", ("three others ask 2 Divine, too: n
 d5 = tempfile.mkdtemp(); s5 = SH.ShopState(d5); s5.account = "me#1234"
 s5.markets = {"a": {"ts": 1, "mk": dict(own), "odd": 0, "own": "divine"}, "b": {"ts": 1, "mk": None, "odd": 0, "own": None}}; s5.save()
 file_ = json.load(open(os.path.join(d5, "shop.json"))); check(list(file_["markets"]) == ["b"] and SH.ShopState(d5).markets == s5.markets, file_)
+for bad in (None, [1]):
+    json.dump(dict(file_, markets_own=bad), open(os.path.join(d5, "shop.json"), "w")); SH.ShopState(d5)                         # a damaged file doesn't stop the app
+s5.save(); s5.seen = {"x": object()}
+try: s5.save()
+except TypeError: pass
+check("b" in json.load(open(os.path.join(d5, "shop.json")))["markets"], "a save that fails halfway leaves the file as it was")
+e_ = {"ts": 1, "mk": None}; a.shop_state.markets["m5"] = e_; a._shop_look(); check(a.shop_state.markets["m5"]["own"] == "?" and "own" not in e_, "a check may be saving that entry right now: it isn't changed under its hands")
 # rates load while the page shows suggestions made without them: they go at once, not at the next check
 got = see({"ts": 1, "mk": {"label": "x", "total": 5, "min": 5.0, "low": 6.6, "n": 3, "fixed": False, "own": "divine"}, "odd": 0, "own": "divine"}, amount=10, currency="divine"); check(got["new"] == 6, got)
 a.vars["prices_when"].set(str(time.time())); a._shop_look(); check(a.shop_rows[0]["new"] is None and "next checks" in a.shop_rows[0]["reason"] and "Prices are loaded" in a.sh_note.config.call_args_list[-1][1]["text"], a.shop_rows[0]); a.vars["prices_when"].set("")

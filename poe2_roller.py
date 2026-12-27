@@ -7582,9 +7582,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         """Rates came or went while the page shows what was worked out before: a price suggested without them is no longer right."""
         known = bool(self._conv_known())
         if not known:                                # compared by an older version without a rate: at 11.9 Chaos for a Divine, which nobody can tell later
-            for entry in self.shop_state.markets.values():
-                if isinstance(entry, dict):
-                    entry.setdefault("own", "?")
+            for k, entry in list(self.shop_state.markets.items()):
+                if isinstance(entry, dict) and "own" not in entry:
+                    self.shop_state.markets[k] = dict(entry, own="?")               # a new one: a check may be saving this one
         if self.shop_rows and self.__dict__.get("_shop_known") != known:
             self._shop_rows_from(self.shop_raw)
             self.sh_note.config(text="Prices are loaded: your items are compared with them at the next checks." if self._shop_known else self._no_rate(), foreground=MUTED)
