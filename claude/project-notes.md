@@ -1347,14 +1347,14 @@ His own copy went from 0.23.0 to 0.24.0 with the steps of 0.23.0's own updater: 
 - The player says he uses every page and would try crafting once it's Korean.
 
 **Korean pages, step 2** (26 Dec 2026, built, not released): menu, Home, Item check and its popup, Search regex, Settings, the setup helper, the update bar.
-- `data/App_text_ko.json`: {English: Korean}, 535 texts. **Read by a Korean player on 26 Dec 2026**: 176 of 521 improved, all taken over; about 15 adapted because the
+- `data/App_text_ko.json`: {English: Korean}, 535 texts. **Read by a Korean player on 26 Dec 2026**: 178 of 521 improved, all taken over; about 15 adapted because the
   table didn't show him where a text stands (the waystone verdicts) or because it was too long there. Take his words for later pages: 제작 플래너, 검색 정규식, 시세 평가, 경로석 리롤, 보관함 일괄 검색,
   거래소, 인챈트, 테스트 실행, 목표 달성, 내 정규식, 시세 불러오기, 선택/설정/표시 rather than 고르다/정하다/보여 주다. `{0}` takes anything, `{#0}` only a number: use that in short texts, or "{0} suffix" swallows sentences of other pages.
 - `poe2_screen.hook` turns the text on its way into tkinter (Misc._options, table headings, window titles, drop-downs). The code never sees Korean: `cget("text")`, `box.get()` and every setting stay English.
   An English app doesn't get the hook at all. Rows of a table don't pass it: `SC.say(text)` there.
 - A drop-down has a variable of its own for what it shows (`_seen`); two words that would look the same in Korean stay English in it.
 - **To add a page:** put its texts in the file, run tests/smoke_korean.py (no number, key or name lost), look at 100, 125 and 150%. Names of orbs, bases and item types come from the game's words by themselves.
-- Terms: the game's own first (접두어, 등급, 경로석, 서판, 훼손된); the Forgemaster's Bench is 제련 장인의 작업대 since 1.0 (poe2db.tw/kr, 26 Dec 2026); 쿼드 보관함, 정규식, 옵션, 시세 as Korean sites and players write.
+- Terms: the game's own first (접두어, 경로석, 서판, 훼손된; a mod's tier is 티어, the player's choice, and only a waystone's own tier 등급, as in the game); the Forgemaster's Bench is 제련 장인의 작업대 since 1.0 (poe2db.tw/kr, 26 Dec 2026); 쿼드 보관함, 정규식, 옵션, 시세 as Korean sites and players write.
 - Still English: the other pages (steps 3 to 5), the voice in Safe, "What's new", the problem report, names like My regex and Load prices on pages that aren't done.
 - Not tried in a real Korean game or on Windows.
 - Found on the way, in English too: at 150% in a window of 1400 the stat names of Search regex had 24 pixels. `_rx_columns` hides number columns, the last one first, until the name has room (hovering shows the numbers).
