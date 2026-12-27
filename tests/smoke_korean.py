@@ -15,7 +15,7 @@ pairs = json.load(open(FILE, encoding="utf-8")); HOLE = re.compile(r"\{#?\d\}");
 # ---- the file: every number, name and key of the English text stands in the Korean one
 for en, ko in pairs.items():
     check(sorted(set(HOLE.findall(en))) == sorted(set(HOLE.findall(ko))), ("a hole got lost", en, ko))
-    numbers = lambda t: sorted(re.findall(r"\d+(?:\.\d+)?", HOLE.sub("", t)))
+    numbers = lambda t: sorted(re.findall(r"\d+(?:\.\d+)?", re.sub(r"\bthe three\b", "3", HOLE.sub("", t))))
     extra = [n for n in numbers(ko) if n not in numbers(en)]
     check(not [n for n in numbers(en) if n not in numbers(ko)] and set(extra) <= ({"3"} if en.startswith("Press Capture") else {"1"}), ("a number got lost or changed", en, numbers(en), numbers(ko)))
     for word in re.findall(r"\b(?:Ctrl\+(?:Alt\+)?C|F\d+|Discord|GitHub|poe\.ninja|craft_\w+\.csv|problem_report\.txt|T1|T2|Grinding Gear Games)\b", en):
@@ -79,6 +79,9 @@ def widgets(w):
     for c in w.winfo_children(): yield from widgets(c)
 wrong = [(str(w), w.cget("text")) for w in widgets(a) if w.winfo_class() in ("Label", "TLabel", "TButton", "Button", "TCheckbutton") and korean(w.cget("text"))]
 check(len([x for x in wrong if "한국어" not in x[1]]) == 0, ("the code reads English", wrong[:5]))
+
+for v, _c in m.App.WC_VERDICT.values():
+    check(korean(m.SC.say(v)), ("a verdict of the Waystone check", v))
 
 # ---- drop-downs: Korean to look at, English in the settings and for the code
 v = tk.StringVar(a, "Hits only"); b = ttk.Combobox(a, textvariable=v, values=("Hits only", "Hits and stops", "Nobody knows"), state="readonly"); shows = lambda: b.tk.call(b._w, "get")
