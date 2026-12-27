@@ -3575,10 +3575,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         c.create_text(126 * s, cy + 40 * s, text=f"v{APP_VERSION}  ·  {FORMERLY}", anchor="w", fill=MUTED,
                       font=("Segoe UI", 9))
         # right: price chips
-        cpd, epc = self._rates()
-        chips = []
-        if cpd:
-            chips.append(("1 Divine", f"{cpd * epc:,.0f} Ex" if epc else f"{cpd:,.0f} Chaos"))
+        cpd, epc = self._rates_shown()
+        self._hero_seen = cpd, epc, self.book.league     # _home_tick draws it again when one changes
+        chips = [("1 Divine", "unknown" if not cpd else f"{cpd * epc:,.0f} Ex" if epc else f"{cpd:,.0f} Chaos")]
         if self.book.league:
             chips.append(("League", self.book.league))
         x = w - 24 * s
@@ -3639,6 +3638,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             self.home_stats["maps"].config(text=str(st["maps"]))
             last = getattr(self, "mk_last", None)
             self.home_stats["last"].config(text=self._mk_lines(last)[1] if last else "—")
+            if self.__dict__.get("_hero_seen", ()) not in ((), (*self._rates_shown(), self.book.league)):
+                self._home_hero()
         except Exception:
             pass
         self.after(5000, self._home_tick)
@@ -6008,6 +6009,16 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 return None
         return (num("chaos_per_div") or self.book.cpd), (num("ex_per_chaos") or self.book.epc)
 
+    def _rates_shown(self):
+        """The same for a page that shows them as a rate: None for one that is only the number the app came with (nothing loaded yet, nothing typed)."""
+        real = self._prices_when() > 0 or bool(self._g_prices())
+        typed = self._price_times()
+        return tuple(v if real or k in typed or str(self.vars[k].get()) != DEFAULTS[k] else None for k, v in zip(RATES, self._rates()))
+
+    def _rates_book(self):
+        """For the rows of the price list: the player's rates, else the ones that came with the list. Never the number the app came with."""
+        return tuple(mine or its for mine, its in zip(self._rates_shown(), (self.book.cpd, self.book.epc)))
+
     def _prices_when(self):
         try:
             return float(self.vars["prices_when"].get() or 0)
@@ -6488,9 +6499,10 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         if tv is None:
             return
         self._sync_prices()                              # or the rates of before stand beside "updated just now"
-        cpd, epc = self._rates()
-        self.mk_rates.config(text=(f"1 Divine = {cpd:,.1f} Chaos  ·  1 Chaos = {epc:,.1f} Exalted"
-                                   if cpd and epc else "No rates yet"))
+        cpd, epc = self._rates_shown()
+        self.mk_rates.config(text=(f"1 Divine = {cpd:,.1f} Chaos" if cpd else "1 Divine = unknown until prices load")
+                             + (f"  ·  1 Chaos = {epc:,.1f} Exalted" if epc else ""))
+        cpd, epc = self._rates_book()
         self.mk_age.config(text=f"poe.ninja, {self.book.league or 'no league'}, updated {self.book.age_text()}", foreground=MUTED)
         if not self.__dict__.get("mk_pay_when") == (self.book.when, len(self.book.prices or {})):
             self.mk_pay_when = (self.book.when, len(self.book.prices or {}))
@@ -6519,7 +6531,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         self.mk_pay_note.config(text=f"{len(good)} of the {len(known)} known recipes with a price pay off. Estimates from exchange prices: they move, selling many pushes them "
                                      "down, and the gold isn't counted. A random result counts as the average of those with a price, as if each were equally likely."
                                      + ("" if self.book.volumes else " How much of it is traded isn't known."))
-        cpd, epc = self._rates()
+        cpd, epc = self._rates_book()
         for r in good[:40]:
             note = []
             if r.loses:

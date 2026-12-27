@@ -25,10 +25,51 @@ cost = {"mean": 270.0, "median": 187, "p90": 620, "floor": None, "hits": 600, "c
 
 # a new player never loaded prices: the numbers the app came with are used, and called old
 check(a._price_note() == "old prices" and "(old prices)" in a.chaos_money(270), a.chaos_money(270))
+# but Home and Prices never show those numbers as a rate (the owner, 27 Dec 2026): 1 Divine is unknown until prices load or he types one
+from unittest.mock import MagicMock
+a.home_hero, a.mk_rates = MagicMock(), MagicMock()
+a.home_hero.winfo_width.return_value, a.home_hero.cget.return_value = 1000, "130"
+
+
+def shown():
+    a.home_hero.create_text.reset_mock(); a._home_tick(); a._mk_fill()                # the tick: Home is open while the prices load
+    if not a.home_hero.create_text.called:
+        a._home_hero()
+    texts = [c[1].get("text") for c in a.home_hero.create_text.call_args_list]
+    return texts[texts.index("1 Divine") + 1], last(a.mk_rates)
+
+
+check(shown() == ("unknown", "1 Divine = unknown until prices load"), shown())
+V["chaos_per_div"].set("25"); a._rate_typed("chaos_per_div")
+check(shown() == ("25 Chaos", "1 Divine = 25.0 Chaos"), ("only what he typed", shown()))
+V["ex_per_chaos"].set("10"); a._rate_typed("ex_per_chaos"); check(shown() == ("250 Ex", "1 Divine = 25.0 Chaos  ·  1 Chaos = 10.0 Exalted"), shown())
+V["chaos_per_div"].set("11.9"); a._rate_typed("chaos_per_div"); check(shown()[0] == "119 Ex", ("typed, and by chance the number the app came with", shown()))
+V["price_times"].set("{}"); V["ex_per_chaos"].set("33.4"); V["orb_prices"].set('{"chaos orb": 0.08}'); check(shown()[0] == "397 Ex", ("saved by an older version, with prices", shown()))
+V["orb_prices"].set("{}"); V["chaos_per_div"].set("27"); check(shown()[0] == "27 Chaos", ("his own from an older version", shown()))
+for k in m.RATES:
+    V[k].set(m.DEFAULTS[k])
+check(shown()[0] == "unknown", shown())
+# a kept price list of another league than the one he picked by hand: its rows go by its own rate (25 x 10), never by the numbers the app came with
+a.mk_tree, a.mk_pay, a.mk_find, kept = MagicMock(), MagicMock(), MagicMock(), (a.book.prices, a.book.cpd, a.book.epc, a.book.when, a.book.league)
+a.mk_find.get.return_value = ""
+V["league"].set("Mine"); V["league_manual"].set(True)
+a.book.prices, a.book.cpd, a.book.epc, a.book.when, a.book.league = {"divine orb": 1.0, "chaos orb": 0.04, "exalted orb": 0.004}, 25.0, 10.0, NOW, "Other"
+said = shown(); rows = {c[1]["values"][0]: c[1]["values"][2] for c in a.mk_tree.insert.call_args_list}
+check(said[0] == "unknown" and rows == {"Divine Orb": "250.0", "Chaos Orb": "10.0", "Exalted Orb": "1.0"}, (said, rows))
+real, m.BN.pays = m.BN.pays, lambda *x: [type("R", (), dict(goes_in="a", comes_out="b", cost=0.04, worth=0.08, gain=0.04, loses=0, of=1, thin=False, traded=None))]
+a._mk_pays(); m.BN.pays = real; row = a.mk_pay.insert.call_args[1]["values"]
+check(row[2:5] == ("10 Ex", "20 Ex", "+10 Ex"), ("3-to-1", row))
+a.book.cpd = a.book.epc = None; a.mk_tree.insert.reset_mock(); a._mk_fill()
+check({c[1]["values"][2] for c in a.mk_tree.insert.call_args_list} == {""}, "no rate at all: the column stays empty")
+a.book.prices, a.book.cpd, a.book.epc, a.book.when, a.book.league = kept
+V["league"].set(m.DEFAULTS["league"]); V["league_manual"].set(False)
 # Load prices, Get live prices and the Custom route's button all end up here
 a._prices_in("L1", {"chaos orb": 0.04, "divine orb": 1.0, "exalted orb": 0.004, "perfect chaos orb": 0.3})
 check((V["chaos_per_div"].get(), V["ex_per_chaos"].get(), V["league"].get()) == ("25.00", "10.00", "L1"),
       (V["chaos_per_div"].get(), V["ex_per_chaos"].get(), V["league"].get()))
+check(shown() == ("250 Ex", "1 Divine = 25.0 Chaos  ·  1 Chaos = 10.0 Exalted"), ("loaded", shown()))
+a.home_hero.create_text.reset_mock(); a._home_tick(); check(not a.home_hero.create_text.called, "nothing new: Home isn't drawn again")
+V["ex_per_chaos"].set("20"); a._home_tick(); check(a.home_hero.create_text.called, "another rate: Home shows it by itself"); V["ex_per_chaos"].set("10.00")
 check(a._price_note() == "" and a.chaos_money(270) == "10.8 Divine  ·  2,700 Exalted", (a._price_note(), a.chaos_money(270)))
 check(a._rates() == (25.0, 10.0), a._rates())
 # and the costs on the pages follow at once

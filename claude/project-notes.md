@@ -1387,3 +1387,8 @@ His own copy went from 0.23.0 to 0.24.0 with the steps of 0.23.0's own updater: 
 - `.claude/hooks/check.py` sends a failure back 3 times (it was once), then Claude has to stop and say what's wrong. Too slow (540 s) counts as failed; before, the hook was cut off at 300 s and that passed silently.
 - `run_all.py` lists tests that need tkinter as "NOT TESTED HERE" where a computer has none (the cloud), never as passed.
 - Tests: smoke_hook, smoke_verify_app.
+
+**1 Divine is "unknown" until prices load** (27 Dec 2026, the owner chose it over "marked as old"):
+- `_rates_shown` leaves out a rate that is only the number the app came with (11.9 and 33.4). Home and the rate line on Prices use it; the two tables there use `_rates_book`. Home draws its boxes again by itself when a rate changes.
+- Costs elsewhere still go by the numbers the app came with and say "old prices". A price check on Prices and Home does, too, without saying so: open.
+- Tests: smoke_rates. Not tried with real prices from poe.ninja.
