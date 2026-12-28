@@ -1,3 +1,20 @@
+### New in 0.26.0
+
+**Good item, no idea what to do with it?**
+- **Appraise** gives one answer now: sell it as it is, or finish it first, with the steps, the cost and what bad luck costs. After a hit on Chaos spam, "What now?" opens it (Full).
+
+**Prices compare like with like**
+- A fractured stat only counts against fractured ones, with as many fractures as yours.
+- An item with room left is compared with ones that have as much room, because there's nothing to take off first.
+- Jewellery of any base, armour by its defences. Quality that pushes a stat up is left out.
+- Without a loaded price for Divine Orbs you see "unknown" or the prices as listed, never a wrong number.
+
+**Easier to use**
+- **Ready check (Full):** says what stands in the way of a run, with a button that helps.
+- **"Nothing can be read":** every page now names the usual cause, the game running as administrator.
+- Bigger arrows on number boxes, and the base list closes when you click beside it.
+- **My shop:** no new price from an incomplete comparison, and a damaged save doesn't stop the app.
+
 ### New in 0.25.0
 
 **한국어 (Korean)**
@@ -17,16 +34,4 @@
 - **Damage check:** Path of Building's code can only calculate now. It can't reach files or programs on your PC.
 - **Windows' own PowerShell** is used for notifications, never a file of that name beside the app.
 
-### New in 0.24.1
-
-**If your game isn't in English**
-- **My regex (Full):** the app knows your game's words now and shows the stats, tiers, odds and cost of your text. English words find nothing in your game and used up every orb. Now it asks before the first one.
-- **Search texts:** two flask stats found every tier, and some Vaal texts lit up other mods, too.
-
-**In every language**
-- **Fill all positions (Full):** finds the Orb of Alchemy, Annulment, Chance and Fracturing, too, and leaves the omens you picked where they are.
-- **What's new:** this window is easier to read from the next update on.
-
-What 0.24.0 and older versions brought: see the Releases page on GitHub.
-
-All odds and prices are estimates.
+What 0.24.1 and older versions brought: see the Releases page on GitHub.

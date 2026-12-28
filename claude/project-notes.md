@@ -1359,24 +1359,24 @@ His own copy went from 0.23.0 to 0.24.0 with the steps of 0.23.0's own updater: 
 - Not tried in a real Korean game or on Windows.
 - Found on the way, in English too: at 150% in a window of 1400 the stat names of Search regex had 24 pixels. `_rx_columns` hides number columns, the last one first, until the name has room (hovering shows the numbers).
 
-**Nothing can be read** (26 Dec 2026, a player; NOT released): his Test read gave "Could not read the item" with the right positions and the game in front. His game ran as administrator: Windows
+**Nothing can be read** (26 Dec 2026, a player; 0.26.0): his Test read gave "Could not read the item" with the right positions and the game in front. His game ran as administrator: Windows
 keeps the keys of a normal program from it (the mouse still moves). Running this app as administrator, too, solved it. `cant_read` says so now on every page, unless the app is one itself (`app_is_admin`) or a key
 of his is known to be in the way. A run over many cells that read nothing ends with NO ITEMS (`_read_nothing`): a dry run said "Positions and reading work". Test read writes its error in the log, too. New
 positions from the wizard or Fill all positions clear an old error. The administrator game itself can't be tried here: only that the text shows up.
 
-**Ready check** (27 Dec 2026, the owner's idea after that player; NOT released): a button on the four rolling pages, and "Find out why" beside an ERROR, NO ITEMS or NO POSITIONS there. `poe2_ready.py`
+**Ready check** (27 Dec 2026, the owner's idea after that player; 0.26.0): a button on the four rolling pages, and "Find out why" beside an ERROR, NO ITEMS or NO POSITIONS there. `poe2_ready.py`
 turns facts into lines (no window, no keys), `App.ready_check` / `_ready_facts` gather them, `ReadyCheck` is the window. It reads up to three of the page's items like Test read; it never clicks.
 - The app can't see whether the game runs as administrator, and doesn't open the game's process to find out. It names it only when nothing else explains it, with "probably".
 - "Restart as administrator" saves, and Windows asks the player. When he says no, the app stays open. It isn't kept: the next normal start is a normal one.
 - Not in Safe (no positions, no keys there). Not tried on Windows yet: `run_as_admin` and the window over the game.
 
-**The base list closes on a click elsewhere** (27 Dec 2026, the owner; NOT released): `BaseMenu._left` after FocusOut. Drop-downs should all do that; windows that hold work (wizard, Ready check, luck card) stay open.
+**The base list closes on a click elsewhere** (27 Dec 2026, the owner; 0.26.0): `BaseMenu._left` after FocusOut. Drop-downs should all do that; windows that hold work (wizard, Ready check, luck card) stay open.
 
-**Bigger arrows on number boxes** (27 Dec 2026, the owner; NOT released): the `TSpinbox` layout in `_build_style`. They were 10 pixels at every text size. Each box is about 34 pixels wider; no page lost anything at 100% and 150%, both editions. `smoke_window` checks the size.
+**Bigger arrows on number boxes** (27 Dec 2026, the owner; 0.26.0): the `TSpinbox` layout in `_build_style`. They were 10 pixels at every text size. Each box is about 34 pixels wider; no page lost anything at 100% and 150%, both editions. `smoke_window` checks the size.
 
-**Appraise counts fractured and desecrated stats** (27 Dec 2026, the owner's fractured Spirit + Trap Skills amulet; NOT released): `AP.plain` takes off what the game writes behind a line. Before, such a stat was left out of the hint, the searches and the plan. Still open: the price search asks for the normal stat, never the fractured one, and fewer than 5 listings ends in Unknown.
+**Appraise counts fractured and desecrated stats** (27 Dec 2026, the owner's fractured Spirit + Trap Skills amulet; 0.26.0): `AP.plain` takes off what the game writes behind a line. Before, such a stat was left out of the hint, the searches and the plan. Still open: the price search asks for the normal stat, never the fractured one, and fewer than 5 listings ends in Unknown.
 
-**What to do with a good item** (27 Dec 2026, the owner: "if i land something really good then idk what to even do with it"; NOT released, never asked the real trade site): Appraise
+**What to do with a good item** (27 Dec 2026, the owner: "if i land something really good then idk what to even do with it"; 0.26.0, never asked the real trade site): Appraise
 gives one answer on top ("Craft it, then sell it", "Sell it now, or gamble", "Sell it as it is", "Don't spend anything on it yet"), the ways to finish the item under it, a click shows the steps.
 - `_ap_deep` (the page) beside `_ap_work` (the scanner's best three, still 9 requests each). `AP.scopes`: fewer than 5 for sale -> T2 -> the fractured stat alone -> not fractured -> another one alone (then `AP.rough`: never
   "worth it" and never "not worth it", because yours has more). `AP.plans`: 3 stats alone, the 2 commonest together, a 4th. Worst case 6 searches to find some + 1 + 5; it stops when `brake.free` is under 2.
@@ -1385,7 +1385,7 @@ gives one answer on top ("Craft it, then sell it", "Sell it now, or gamble", "Se
 - Weak stats count as room (`AP.weak`), because after Chaos Orbs an item is mostly full.
 - **What now?** on Chaos spam after a hit opens Appraise with that item. No orb prices yet: Appraise gets them itself.
 
-**Like for like on the trade site** (27 Dec 2026, the owner's rules, each tried on the site in his Chrome; NOT released). In every price search: price check, Appraise, scanner, My shop, Check market, Build crafter.
+**Like for like on the trade site** (27 Dec 2026, the owner's rules, each tried on the site in his Chrome; 0.26.0). In every price search: price check, Appraise, scanner, My shop, Check market, Build crafter.
 - **Fractured** stats only against fractured ones, in their own tier, and exactly as many fractures ("# Fractured Modifiers", `TR.fractures`). Spirit + Trap Skills: from 10 Exalted Orbs plain, from 15 Divine with the Spirit fractured; the app had said 342 ex.
   "At most 0" of a "# ... Modifiers" line finds NOTHING: for none use the switch "Fractured: No" (`fractured_item`). A loosened search never drops the fractured stat (`MK.relaxed`), also when the site lists it twice (Spirit has two ids).
 - **Any base of its kind** (`TR.by_kind`): amulets, rings, belts, quivers by category; armour by category plus its defences (has: at least 1, hasn't: at most 0). Weapons, bases without defences and unknown bases keep their name. A base to BUY keeps its name (`own_base`).
