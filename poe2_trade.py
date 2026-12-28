@@ -318,11 +318,16 @@ def own_quality(text):
 
 def quality_at_most(query, cls, own):
     """The same search without items that have more quality than this one. On amulets, rings and belts quality raises the numbers of the mods: a T2 roll with 20% looks like a T1 and is
-    worth a lot less (the owner, 27 Dec 2026). Armour and weapons: the site counts their defences and damage at full quality anyway."""
+    worth a lot less (the owner, 27 Dec 2026). Armour and weapons: the site counts their defences and damage at full quality anyway.
+    One with quality is held against all of them: the site's "at most 20" finds only those that have some (tried on the site, 27 Dec 2026: 36 amulets, 1,206 more without quality)."""
     if cls not in JEWELLERY:
         return query
     q = json.loads(json.dumps(query))
-    q["query"].setdefault("filters", {}).setdefault("type_filters", {"filters": {}})["filters"]["quality"] = {"max": int(own)}
+    kind = q["query"].setdefault("filters", {}).setdefault("type_filters", {"filters": {}})["filters"]
+    if int(own) > 0:
+        kind.pop("quality", None)
+    else:
+        kind["quality"] = {"max": 0}
     return q
 
 

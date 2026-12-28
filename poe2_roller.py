@@ -9145,7 +9145,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 if value is not None and fin["sell"] is not None and fin["sellers"] >= AP.MIN_SELLERS and fin["sell"] <= value:
                     fin["verdict"] = AP.rough(("no", "it sells for no more than yours does now"), out["missing"] or fin.get("missing") or [])
                     continue
-                say(f"Working out what the crafting costs ({i + 1} of {len(fins)}). This can take a minute...")
+                say(f"Working out what the crafting costs ({i + 1} of {len(fins)}). This can take a few minutes...")
                 self._ap_craft(job, fin, price, value)
                 fin["verdict"] = ("unknown", "the trade site can't be asked for this one") if fin.get("unasked") and fin["sell"] is None else AP.rough(AP.verdict(fin["cost"], fin["bad"], fin["sell"], fin["sellers"], fin["unknown"], own=value is not None, listed=fin["listed"]) if not fin.get("far")
                                           else ("no", "the crafting costs far more than it sells for"), out["missing"] or fin.get("missing") or [])

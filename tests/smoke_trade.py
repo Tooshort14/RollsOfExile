@@ -451,7 +451,7 @@ number = lambda q, sid: next((f["value"] for f in q["stats"][0]["filters"] if f[
 q = like("Amulets", "Bloodstone Amulet", FR_ + RES_)
 check("type" not in q and part(q, "type_filters") == {"category": {"option": "accessory.amulet"}, "quality": {"max": 0}} and "equipment_filters" not in q["filters"], ("an amulet: any base, no more quality than it has", q))
 check(number(q, TR.FRACTURES) == {"min": 1, "max": 1} and number(q, "fractured.stat_3299347043") == {"min": 120} and number(q, TR.EMPTY_ANY) == {"min": 4}, ("one fracture and no more, in its own tier, and as clean as this one", q))
-check(part(like("Amulets", "Bloodstone Amulet", FR_ + RES_, "Quality (Defence Modifiers): +20% (augmented)\n--------\n"), "type_filters")["quality"] == {"max": 20}, "it has quality itself")
+check(part(like("Amulets", "Bloodstone Amulet", FR_ + RES_, "Quality (Defence Modifiers): +20% (augmented)\n--------\n"), "type_filters").get("quality") is None, "it has quality itself: the site's \"at most 20\" leaves out everything without quality")
 q = like("Rings", "Ruby Ring", RES_ + MANA_ * 2 + RES_)
 check(part(q, "misc_filters")["fractured_item"] == {"option": "false"} and number(q, TR.FRACTURES) is None and number(q, TR.EMPTY_ANY) is None, ("without a fracture: the site's own switch ('at most 0' finds nothing), and four mods are no base any more", q))
 for cls, base, want in (("Body Armours", "Vile Robe", {"es": {"min": 1}, "ar": {"max": 0}, "ev": {"max": 0}}), ("Tower Shields", None, None), ("Body Armours", "Garment", "type"), ("Bows", "Fanatic Bow", "type"), ("Body Armours", "Unheard-of Robe", "type")):

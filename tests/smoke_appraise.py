@@ -462,7 +462,7 @@ i_ = next(i for i, f in enumerate(amu(lambda q: 20)[0]["finishes"]) if f.get("an
 rows = json.loads(a.vars["g_targets"].get()); check([r["group"] for r in rows] == ["Must have"] * 2 + ["Any of"] * 2 and int(a.vars["g_any_need"].get()) == 1, rows)
 # --- found by the check before 0.26.0 ---
 misc_ = lambda q: q["query"]["filters"]["misc_filters"]["filters"]
-qual_ = lambda q: q["query"]["filters"]["type_filters"]["filters"]["quality"]
+qual_ = lambda q: q["query"]["filters"]["type_filters"]["filters"].get("quality")
 # the first Appraise after the install loads the prices itself: it goes by the rates that came with them, not by the ones from before
 real_load, before_ = a._g_load_prices, {k: a.vars[k].get() for k in ("orb_prices", "chaos_per_div", "ex_per_chaos")}
 a.vars["orb_prices"].set("{}"); a.vars["chaos_per_div"].set("11.9"); a.vars["ex_per_chaos"].set("33.4")
@@ -484,9 +484,9 @@ sf_ = next(f for f in af_ if f.side == "suffix" and nm_(f)[1].endswith("to Stren
 amulet = save_.replace("--------\nFractured Item", f"{{ Fractured Suffix Modifier \"{nm5}\" (Tier: {len(sf_.tiers)}) }}\n" + re_.sub(r"\((-?[\d.]+)-(-?[\d.]+)\)", r"\1", tx5) + "\n--------\nFractured Item")
 out, said, log = amu(lambda q: 20)
 check(out["dead"] == 1 and all(num_(q, FRONE) == {"min": 2, "max": 2} for q in log if "fractured.a0" in stat_ids(q)) and "nobody looks for" in said, (out.get("dead"), [num_(q, FRONE) for q in log], said))
-# its own quality on jewellery, not none
+# with quality on it: held against those with and without, never only against those with (36 instead of 1,206 on the site, 27 Dec 2026)
 amulet = save_.replace("--------\n", "--------\nQuality (Defence Modifiers): +20% (augmented)\n--------\n", 1); out, said, log = amu(lambda q: 20)
-check(log and all(qual_(q) == {"max": 20} for q in log), [qual_(q) for q in log]); amulet = save_
+check(log and all(qual_(q) is None for q in log), [qual_(q) for q in log]); amulet = save_
 
 
 # a search the site refuses says nothing about the market

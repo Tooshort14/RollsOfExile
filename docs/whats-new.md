@@ -6,7 +6,7 @@
 **Prices compare like with like**
 - A fractured stat only counts against fractured ones, with as many fractures as yours.
 - An item with room left is compared with ones that have as much room, because there's nothing to take off first.
-- Jewellery on any base, armour by its defences, and nothing with more quality than yours.
+- Jewellery on any base, armour by its defences, and an item without quality isn't compared with ones that have it.
 - No orb prices loaded yet? The price check, Net worth and My shop say "unknown" or show prices as listed, instead of using an old Divine rate.
 
 **Easier to use**
