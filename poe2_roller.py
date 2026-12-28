@@ -9118,7 +9118,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             fl = best["fill"]
             text(card, f"Put up to {fl['slots']} {fl['orb']}{'s' if fl['slots'] != 1 else ''} on it, one at a time. Stop as soon as a good stat lands, then sell it.", font=("Segoe UI Semibold", 11))
             text(card, f"About 1 in {max(1, round(1 / max(fl['p'], .001)))} items gets one and then sells for {money(fl['sell'])}. All the orbs together cost {money(fl['most'])}. "
-                       f"No luck? Then it's full and sells for less than a clean one. It pays as long as it still brings {money(max(0.0, AP.fill_floor(fl, value)))}.")
+                       "No luck? Then it's full and sells for less than a clean one. " + (f"It pays as long as it still brings {money(AP.fill_floor(fl, value))}." if AP.fill_floor(fl, value) > 0 else "On average you're still ahead."))
         elif kind in ("craft", "gamble"):
             spend = max(0.0, best["cost"] - (best.get("value") or 0.0))
             most = f"up to {money(max(0.0, best['bad'] - (best.get('value') or 0.0)))} with bad luck (9 in 10 cost less)" if best.get("bad") is not None else "far more with bad luck"
