@@ -133,12 +133,12 @@ check(loads({"sc_cls": "Rings", "sc_types_mode": "not", "sc_types": "[\"Bows\"]"
 if "Shields" in AX.CLASS_RENAMES: check(loads({"sc_cls": "Shields"})[1] == set(AX.CLASS_RENAMES["Shields"]), "a type the game has split: all of its parts")
 m.CONFIG_FILE = keep_
 
-# ---------------------------------------------------------------- the list to tick, in the real window
+# ---------------------------------------------------------------- the list to tick, and Appraise's texts, in the real window
 sys.path.insert(0, HERE)
 import own_screen
 screen = own_screen.before("1300x1000")
 if screen is not None:
-    for edition in ("safe", "full"):
-        r = subprocess.run(screen + [sys.executable, os.path.join(HERE, "window_types.py"), tempfile.mkdtemp()], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300, env=dict(os.environ, POE2ROLLER_EDITION=edition))
-        check(not r.returncode and "checks passed" in r.stdout, (edition, (r.stdout + r.stderr)[-1500:]))
+    for file, edition, text in (("window_types.py", "safe", "1"), ("window_types.py", "full", "1"), ("window_dps.py", "safe", "1"), ("window_dps.py", "safe", "1.5")):
+        r = subprocess.run(screen + [sys.executable, os.path.join(HERE, file), tempfile.mkdtemp()], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300, env=dict(os.environ, POE2ROLLER_EDITION=edition, TEXT_SIZE=text))
+        check(not r.returncode and "checks passed" in r.stdout, (file, edition, text, (r.stdout + r.stderr)[-1500:]))
 print("OK smoke_dps", ok)

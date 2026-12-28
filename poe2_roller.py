@@ -1302,11 +1302,12 @@ def triangle(app, bg, down, color=ACCENT):
     return made[(w, bg, down, color)]
 
 
-def wraps_in(lbl, less=4, least=200):
+def wraps_in(lbl, less=4, least=200, most=9999):
     """The label's text wraps at the room the label gets. width=1: so it never asks for more room itself. A text that needs one pixel more than its column has would ask for it, get it
-    from the column beside it, fit, ask for less and lose it again, and the whole page would jump up and down without end (seen on Windows with text at 125%, 25 Dec 2026)."""
+    from the column beside it, fit, ask for less and lose it again, and the whole page would jump up and down without end (seen on Windows with text at 125%, 25 Dec 2026).
+    most: the longest line that is still easy to read."""
     lbl.config(width=1)
-    lbl.bind("<Configure>", lambda e: lbl.config(wraplength=max(least, e.width - less)))
+    lbl.bind("<Configure>", lambda e: lbl.config(wraplength=min(most, max(least, e.width - less))))
 
 
 class ItemCell(tk.Frame):
@@ -8766,7 +8767,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                       "updated each league.").pack(side="left", padx=(6, 0))
         self.ap_status = tk.Label(bar, text="", bg=BG, fg=MUTED, font=("Segoe UI", 9), anchor="w", justify="left",
                                   wraplength=grown(760))
-        self.ap_status.pack(side="left", padx=(14, 0))
+        self.ap_status.pack(side="left", padx=(14, 0), fill="x", expand=True)
+        wraps_in(self.ap_status, most=grown(760))
         c1, f1 = self._card(root, "THE ITEM")
         c1.grid(row=2, column=0, sticky="ew", pady=(0, 12))
         f1.columnconfigure(1, weight=1)
@@ -8777,6 +8779,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         self.ap_hint = tk.Label(right, text="Copy an item and click Appraise.", bg=CARD, fg=MUTED,
                                 font=("Segoe UI", 10), anchor="w", justify="left", wraplength=grown(640))
         self.ap_hint.pack(fill="x")
+        wraps_in(self.ap_hint, most=grown(640))
         self.ap_extras = tk.Frame(right, bg=CARD)
         self.ap_extras.pack(fill="x", pady=(10, 0))
         self.ap_verdict = tk.Frame(root, bg=BG)
@@ -9406,9 +9409,10 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             tk.Label(self.ap_extras, text="WHAT IT CAN BECOME", bg=CARD, fg=ACCENT,
                      font=("Segoe UI Semibold", 9)).pack(anchor="w")
             what = "with about as much DPS or more" if job.get("wpn") else "with " + ("some of " if out.get("missing") else "") + "your stats"
-            tk.Label(self.ap_extras, text=f"The {out['n']} dearest rare {AP.noun(job['cls'])} like yours {what} on the trade "
-                                          f"site. Most also had:", bg=CARD, fg=MUTED, font=("Segoe UI", 9)).pack(
-                anchor="w", pady=(2, 4))
+            t = tk.Label(self.ap_extras, text=f"The {out['n']} dearest rare {AP.noun(job['cls'])} like yours {what} on the trade site. Most also had:", bg=CARD, fg=MUTED, font=("Segoe UI", 9),
+                         anchor="w", justify="left")
+            t.pack(fill="x", pady=(2, 4))
+            wraps_in(t)
             for f, n in out["counts"][:5]:
                 row = tk.Frame(self.ap_extras, bg=CARD)
                 row.pack(fill="x")
@@ -9461,6 +9465,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         def text(parent, t, fg=TEXT, font=("Segoe UI", 10), pady=(4, 0)):
             lbl = tk.Label(parent, text=t, bg=parent.cget("bg"), fg=fg, font=font, anchor="w", justify="left", wraplength=grown(900))
             lbl.pack(fill="x", pady=pady)
+            wraps_in(lbl, most=grown(900))
             return lbl
         card = tk.Frame(box, bg=CARD, highlightthickness=1, highlightbackground=col if kind != "ask" else BORDER, padx=16, pady=12)
         card.grid(row=0, column=0, sticky="ew")
@@ -9585,6 +9590,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         def text(t, fg=TEXT, font=("Segoe UI", 10), pady=(4, 0), left=0):
             lbl = tk.Label(card, text=t, bg=CARD, fg=fg, font=font, anchor="w", justify="left", wraplength=grown(900 - left))
             lbl.pack(fill="x", pady=pady, padx=(left, 0))
+            wraps_in(lbl, most=grown(900 - left))
         tk.Label(card, text="HOW TO DO IT", bg=CARD, fg=ACCENT, font=("Segoe UI Semibold", 9)).pack(anchor="w")
         name = self._ap_add_text(fin)
         text(f"Add {name}" if not fin.get("fill") and not fin.get("plus4") else name[:1].upper() + name[1:], font=("Segoe UI Semibold", 12))
