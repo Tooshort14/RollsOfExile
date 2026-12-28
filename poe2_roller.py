@@ -53,7 +53,7 @@ import poe2_bench as BN
 import poe2_voice as VO
 import poe2_trust as TU
 import poe2_keys as KY
-import poe2_plus4 as P4
+import poe2_plus_four as P4
 import poe2_ready as RD
 import poe2_desktop as DK
 import poe2_ears as EA
@@ -9473,7 +9473,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             ttk.Button(bf, text="See finished ones on the trade site", command=lambda u=fin["url"]: self._open_url(u)).pack(side="left", padx=(8, 0))
 
     def _ap_plus4_steps(self, fin, card, text):
-        """The steps of poe2_plus4: a prefix to throw away, the essence, the catalysts."""
+        """The steps of poe2_plus_four: a prefix to throw away, the essence, the catalysts."""
         way, money, bold, small, i = fin["plus4"], self._g_money, ("Segoe UI Semibold", 10), ("Segoe UI", 9), 0
         cat = P4.CATALYST[way["kind"]]
         for i, st in enumerate(way["steps"], 1):

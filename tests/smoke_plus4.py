@@ -1,7 +1,7 @@
-"""+3 skill levels made +4 with quality (poe2_plus4): what to do, what it costs, when it can't be done. And the same on the Craft planner."""
+"""+3 skill levels made +4 with quality (poe2_plus_four): what to do, what it costs, when it can't be done. And the same on the Craft planner."""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-import poe2_plus4 as P4
+import poe2_plus_four as P4
 ok = 0
 
 

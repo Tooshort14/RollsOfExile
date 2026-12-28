@@ -113,7 +113,7 @@ Done means all seven steps are finished or the report says which one wasn't and 
 
 `poe2_roller.py` is the whole interface (about 11,800 lines): search for the page's `_build_*_tab` and read that
 part, not the whole file. Logic without a GUI lives in the other `poe2_*.py` files, each described at its top.
-New features get their own module and sidebar page.
+New features get their own module and sidebar page. Module names: letters and `_` only (installed updaters skip `poe2_x4.py`).
 
 Read these when the task needs them:
 

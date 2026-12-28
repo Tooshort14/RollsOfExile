@@ -1398,7 +1398,7 @@ gives one answer on top ("Craft it, then sell it", "Sell it now, or gamble", "Se
 - **Check of all changed numbers before 0.26.0** (27 Dec 2026), fixed with tests: Appraise took the rates from before the prices it had just loaded (11.9 Chaos on a new install); mirrored and sanctified items got crafting
   advice; a fracture on a dead stat wasn't counted (`dead`); a refused search said "nobody sells one"; green profit beside "Unknown"; "1 in 2" for 40% (`AP.odds`); its own quality on jewellery (`TR.own_quality`).
   My shop counts mods, not lines (`mod_count`), and compares rares and magic items corrupted with corrupted, like the other pages.
-- **Make it +4** (`poe2_plus4.py`, owner approved the sketch 27 Dec 2026; 0.26.1): a way of its own in Appraise (`plus4()` in `_ap_deep`, it stays when the market has nothing else to say) and the
+- **Make it +4** (`poe2_plus_four.py`, owner approved the sketch 27 Dec 2026; 0.26.1): a way of its own in Appraise (`plus4()` in `_ap_deep`, it stays when the market has nothing else to say) and the
   step after "Done" in the Craft planner (`GD.plus4_kind`). The sale price is asked for what surely stays on it: +4, the quality prefix, no good prefix the essence could take. Facts and sources: docs/crafting_mechanics.md,
   "Catalysts". Open: one catalyst = 1% on a rare isn't confirmed in the game (34 is the most it takes). Not tried in the game.
 - Under the headline of Appraise stands "A suggestion, not a promise" (the owner, 27 Dec 2026, after 0.26.0: nobody has crafted and sold an item by its advice yet). In the README too.

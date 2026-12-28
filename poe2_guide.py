@@ -17,7 +17,7 @@ import os
 import random
 import re
 
-import poe2_plus4 as P4
+import poe2_plus_four as P4
 from poe2_affixes import eligible, CHAOS_TIERS, ORB_TIERS
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -2548,7 +2548,7 @@ CRAFTED = ("essence", "pess_prefix", "pess_suffix", "abyss_prefix", "abyss_suffi
 
 
 def plus4_kind(pol):
-    """"Melee", "Spell" or "Minion" when the goal has a level mod that can come as +3 here and that quality makes +4 (poe2_plus4), else ""."""
+    """"Melee", "Spell" or "Minion" when the goal has a level mod that can come as +3 here and that quality makes +4 (poe2_plus_four), else ""."""
     if pol.cls != "Amulets":
         return ""
     for w in pol.goal.wants:

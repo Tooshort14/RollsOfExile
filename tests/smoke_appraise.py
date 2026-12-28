@@ -519,7 +519,7 @@ amulet = plus4.replace("+4 to Level", "+3 to Level").replace("+35%", "+20%"); ou
 check(all(num_(q, "explicit.a1") == {"min": 3} and "fractured.q20" in stat_ids(q) for q in log), "not boosted that far yet: +3, but it can become +4")
 amulet = save_; out, said, log = amu(lambda q: 20); check(all("fractured.q20" not in stat_ids(q) and num_(q, "explicit.a1") == {"min": 3} for q in log) and "maximum quality, too" not in said, "an ordinary one is asked for as before")
 m.TR.load_stats = load_before
-# --- "Make it +4" (poe2_plus4): on a +3 Spell amulet it comes with its cost, its price and its steps ---
+# --- "Make it +4" (poe2_plus_four): on a +3 Spell amulet it comes with its cost, its price and its steps ---
 P4 = m.P4; m.TR.load_stats = lambda *x, **k: (lambda d: {"entries": d["entries"] + [{"id": f"{k_}.q20", "text": "#% to Maximum Quality", "type": k_} for k_ in ("explicit", "fractured")]
                                               + [{"id": f"{k_}.sp", "text": "# to Level of all Spell Skills", "type": k_} for k_ in ("explicit", "fractured")]})(load_before(*x, **k))
 before4 = a.vars["orb_prices"].get(); a.vars["orb_prices"].set(json.dumps(dict(json.loads(before4 or "{}"), **{"sibilant catalyst": .1, "essence of the breach": .14, "omen of sinistral crystallisation": .17,
