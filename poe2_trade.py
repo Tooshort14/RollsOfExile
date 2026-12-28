@@ -306,6 +306,14 @@ def fractures(query, n, sure=True):
     return q
 
 
+def with_fracture(query, held):
+    """The search for the finished item, for one that also has a certain mod fractured (held: the search for that one alone)."""
+    q = json.loads(json.dumps(query))
+    q["query"]["stats"] = json.loads(json.dumps(held["query"]["stats"])) + [g for g in q["query"]["stats"] if g["filters"]]
+    q["query"]["filters"]["misc_filters"]["filters"].pop("fractured_item", None)
+    return q
+
+
 EMPTY_ANY = "pseudo.pseudo_number_of_empty_affix_mods"
 _QUALITY = re.compile(r"^Quality(?: \([^)]*\))?:\s*\+?(\d+)%", re.M)
 

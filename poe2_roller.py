@@ -14619,8 +14619,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             rows = fam.tiers.get(f"T{start['frac'][2]}") or fam.tiers.get("T1") or [] if fam else []
             line = TR.tier_line(rows[0]["Mod"])[0] if rows else ""
             frac_line = line + " (fractured)" if line else ""
-            same_ = lambda l: AX.template(l) == AX.template(line)
-            groups = [[l + " (fractured)" if same_(l) else l for l in g] for g in groups]
+            others = [g for t, g in zip(self.targets, groups) if (t.family.affix, t.family.family) != tuple(start["frac"][:2])] if len(groups) == len(self.targets) else groups
+            if line:                                               # it's on the item from the start: only the others still have to land
+                groups, need = others, need - (len(groups) - len(others))
         league = (self.vars["league"].get() or "").strip()
         manual = bool(self.vars["league_manual"].get())
 
@@ -14650,7 +14651,10 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                         pass
                 lg = lg or "Standard"
                 index = TR.StatIndex(TR.load_stats(cache))
-                fq, used, skipped = TR.finished_query(cls, base, ilvl, groups, need, index, local)
+                fq, used, skipped = TR.finished_query(cls, base, ilvl, groups, need, index, local) if need > 0 else (None, [], [])
+                if frac_line:
+                    held, _used, lost = TR.finished_query(cls, base, ilvl, [[frac_line]], 1, index, local)
+                    fq, skipped = (held if need <= 0 else TR.with_fracture(fq, held) if fq and held else None), skipped + lost
                 client = TR.TradeClient(APP_VERSION)
                 bq = TR.finished_query(cls, base, ilvl, [[frac_line]], 1, index, local, own_base=True)[0] if frac_line else TR.base_query(base, ilvl)
                 base_total, base_p = client.prices(bq, lg) if bq is not None else (None, [])

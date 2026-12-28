@@ -125,6 +125,27 @@ for base_ in (jewel, next(b for b in a.pool.data["Jewels"] if not b.startswith("
     rolls = [tuple(map(int, re.search(r"\((\d+)-(\d+)\)", a.extra.names[t[0]][1]).groups())) for t in a._g_fam("Jewels", base_, f_.affix, f_.family).tiers]
     check(any(lo <= least <= hi for lo, hi in rolls), ("a number this jewel can have", base_, least, rolls))
 a.vars["item_class"].set("Body Armours"); a.vars["est_variant"].set("Vile Robe")
+# a route on an item with a fractured mod: base and finished item are both priced as fractured ones, also when only some of the stats are needed, and when the fractured one isn't a target
+m.TR.load_stats = lambda path, fetch=True: {"entries": [{"id": f"{kind}.{i}", "text": t, "type": kind} for i, t in enumerate(known) for kind in ("explicit", "fractured")]}
+LIFE_, start_ = "IncreasedLife", a._pl_start
+FR_LINE = {"id": TR.FRACTURES, "disabled": False, "value": {"min": 1, "max": 1}}
+
+
+class Shop2(Shop):
+    def prices(self, q, league, n=10): self.asked.append(q); return 40, [{"amount": 50, "currency": "chaos"}] * 9
+
+
+m.TR.TradeClient = Shop2
+groups_ = lambda q: q["query"]["stats"]
+has_ = lambda q, sid: any(f["id"] == sid for g in groups_(q) if g["type"] == "and" for f in g["filters"])
+for need_, fams_ in ((2, (PURE, LIFE_)), (2, (PURE, LIFE_, FLAT_)), (1, (LIFE_,)), (1, (LIFE_, FLAT_)), (1, (PURE, LIFE_, FLAT_))):
+    a._pl_start = lambda: {"frac": ("Prefix", PURE, 1), "rarity": "rare", "extra": 5}
+    asked, txt, sell = market(need_, *fams_); base_q, fin_q = asked
+    for what, q in (("base", base_q), ("finished", fin_q)):
+        check(any(g["type"] == "and" and FR_LINE in g["filters"] for g in groups_(q)) and "fractured_item" not in q["query"]["filters"]["misc_filters"]["filters"] and has_(q, "fractured.0"),
+              (what, need_, fams_, "exactly one fracture, and it's that stat", groups_(q), q["query"]["filters"]["misc_filters"]))
+    check(base_q["query"].get("type") == "Vile Robe", base_q)
+a._pl_start = start_
 m.threading.Thread, m.TR.TradeClient, m.TR.load_stats, a.after, a.pl_simulate, a.targets, TR.MOST = before
 # 3 sellers, every stat matching: rough because of few sellers, not "several stats differ"
 t, h, c, l = a._mk_lines({"kind": "rare", "need": 3, "of": 3, "total": 3, "confidence": "rough",
