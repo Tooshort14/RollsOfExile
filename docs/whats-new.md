@@ -2,7 +2,7 @@
 
 **Craft planner**
 - **Buy it instead:** next to the routes, for every plan now. One click asks the trade site what a finished one costs. It turns green when buying is cheaper.
-- **Void Flux:** the chaos resistance it gives was too low for 5 of 8 tiers. Now it goes by the game's own list.
+- **Void Flux:** the chaos resistance it gives was too low for 5 of 8 tiers. Now it goes by poe2db's list.
 - **Astrid's Creativity:** an item with this rune takes two essence stats, and the planner and the live helper know it.
 - **Last step:** says when to add quality, sockets and runes to weapons and armour.
 
@@ -36,6 +36,5 @@
 - Custom route on a fractured base: the finished price is of items with that fracture.
 - An item with room left is compared with ones that have as much room, because there's nothing to take off first.
 - Jewellery on any base, armour by its defences, and an item without quality isn't compared with ones that have it.
-- **Ready check (Full):** says what stands in the way of a run.
 
 What 0.25.0 and older versions brought: see the Releases page on GitHub.
