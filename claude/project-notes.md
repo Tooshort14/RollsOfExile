@@ -1398,7 +1398,7 @@ gives one answer on top ("Craft it, then sell it", "Sell it now, or gamble", "Se
 - **Check of all changed numbers before 0.26.0** (27 Dec 2026), fixed with tests: Appraise took the rates from before the prices it had just loaded (11.9 Chaos on a new install); mirrored and sanctified items got crafting
   advice; a fracture on a dead stat wasn't counted (`dead`); a refused search said "nobody sells one"; green profit beside "Unknown"; "1 in 2" for 40% (`AP.odds`); its own quality on jewellery (`TR.own_quality`).
   My shop counts mods, not lines (`mod_count`), and compares rares and magic items corrupted with corrupted, like the other pages.
-- **Short craft steps (28 Dec 2026, a player found them wordy and uneven, the owner's yes; not released yet):** a step says want / use / miss, one stat per line with the lowest roll that
+- **Short craft steps (28 Dec 2026, a player found them wordy and uneven, the owner's yes; 0.27.1):** a step says want / use / miss, one stat per line with the lowest roll that
   counts, on every step where a stat can land (`listed`, `asks`, prefixes first). Titles are the currency only (`short_act`; `_act_text` stays for sentences). Line kinds "how" and "basics"
   (`BASICS`: click instructions, general background, the "Read this first" card) show only with "Explain the basics" (`g_basics`, off, not touched by Start over). Warnings are never one of those
   kinds. A "Then" line never uses the same words for two steps; reforge = all lines full, one swap = only the needed side full. Odds, costs and routes are as before.
