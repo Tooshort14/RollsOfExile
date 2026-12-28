@@ -1,3 +1,11 @@
+### New in 0.27.0
+
+**Craft planner**
+- **Buy it instead:** next to the routes, for every plan now. One click asks the trade site what a finished one costs. It turns green when buying is cheaper.
+- **Void Flux:** the chaos resistance it gives was too low for 5 of 8 tiers. Now it goes by the game's own list.
+- **Astrid's Creativity:** an item with this rune takes two essence stats, and the planner and the live helper know it.
+- **Last step:** says when to add quality, sockets and runes to weapons and armour.
+
 ### New in 0.26.2
 
 **Craft planner**
@@ -28,15 +36,6 @@
 - Custom route on a fractured base: the finished price is of items with that fracture.
 - An item with room left is compared with ones that have as much room, because there's nothing to take off first.
 - Jewellery on any base, armour by its defences, and an item without quality isn't compared with ones that have it.
-- No orb prices loaded yet? The price check, Net worth and My shop say "unknown" or show prices as listed, instead of using an old Divine rate.
+- **Ready check (Full):** says what stands in the way of a run.
 
-**Easier to use**
-- **Ready check (Full):** says what stands in the way of a run, with a button that helps.
-- **"Nothing can be read":** every page now names the usual cause, the game running as administrator.
-- Bigger arrows on number boxes, and the base list closes when you click beside it.
-- **My shop:** no new price from an incomplete comparison, and a damaged save doesn't stop the app.
-
-### New in 0.25.0
-- **한국어 (Korean):** 메뉴, 홈, 아이템 확인, 검색 정규식, 설정을 한국어로 볼 수 있습니다. / The menu, Home, Item check, Search regex and Settings in Korean: Settings > WINDOW > App language.
-
-What 0.24.2 and older versions brought: see the Releases page on GitHub.
+What 0.25.0 and older versions brought: see the Releases page on GitHub.

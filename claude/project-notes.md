@@ -1398,7 +1398,7 @@ gives one answer on top ("Craft it, then sell it", "Sell it now, or gamble", "Se
 - **Check of all changed numbers before 0.26.0** (27 Dec 2026), fixed with tests: Appraise took the rates from before the prices it had just loaded (11.9 Chaos on a new install); mirrored and sanctified items got crafting
   advice; a fracture on a dead stat wasn't counted (`dead`); a refused search said "nobody sells one"; green profit beside "Unknown"; "1 in 2" for 40% (`AP.odds`); its own quality on jewellery (`TR.own_quality`).
   My shop counts mods, not lines (`mod_count`), and compares rares and magic items corrupted with corrupted, like the other pages.
-- **From a crafting video (28 Dec 2026, the owner's yes to all four; not released yet):** Void Flux's tiers from poe2db's table (`flux_result`; it was too low for 5 of 8); two essences on an item with
+- **From a crafting video (28 Dec 2026, the owner's yes to all four; 0.27.0):** Void Flux's tiers from poe2db's table (`flux_result`; it was too low for 5 of 8); two essences on an item with
   Astrid's Creativity ("crafts" on the item, `crafted_on`); "Buy it instead" for every plan (`_g_buy_check`, `TR.plan_query`: one search on a click, kept until the plan changes or the app closes; items with a
   fractured stat are left out, the owner's rule of 27 Dec); quality, sockets and runes in the last step (`quality_orb`). `tests/smoke_plan_extras.py`. Tried on the site in the owner's Chrome: 38 staves with
   three of a player's stats, none with all six. Korean words still to do.
