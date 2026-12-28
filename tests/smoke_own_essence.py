@@ -57,6 +57,47 @@ for o in ({"rtier": "Perfect", "omens": True, "fix": "annul"}, {"rtier": "Perfec
 check(staff["mods"][-1][2] == 72 and set(staff["mods"][-1][4]), ("with its level (Whittling goes by it) and its group", staff["mods"][-1]))
 done = read(JUNK[:2] + [normal(crit, "T2"), block(skill, "T1")])
 check(G.advise(G._pol(goal, pool, cls, ESS, rtier="Perfect", omens=True, fix="annul"), done)["step"] == "done", "both on it: done")
+# the real staff, copied from the game (28 Dec 2026): the game calls such a stat "of the Essence"
+REAL = """Item Class: Quarterstaves
+Rarity: Rare
+Victory Bane
+Bolting Quarterstaff
+--------
+Physical Damage: 61-246 (augmented)
+Elemental Damage: 48-65 (fire), 1-100 (lightning)
+Critical Hit Chance: 10.00%
+Attacks per Second: 1.35
+--------
+Requires: Level 78, 122 (augmented) Dex, 48 (augmented) Int
+--------
+Sockets: S S S 
+--------
+Item Level: 82
+--------
+Gain 5% of Damage as Extra Damage of all Elements (rune)
+Gain 20% of Damage as Extra Damage of a random Element (rune)
+-20% to all Elemental Resistances (rune)
+50% increased Attack Damage against Rare or Unique Enemies (rune)
+--------
+{ Prefix Modifier "Amazon's" (Tier: 1) — Attack }
++519(451-550) to Accuracy Rating
+{ Prefix Modifier "Tyrannical" (Tier: 2) — Damage, Physical, Attack }
+164(155-169)% increased Physical Damage
+{ Prefix Modifier "Scorching" (Tier: 5) — Damage, Elemental, Fire, Attack }
+Adds 48(36-49) to 65(54-74) Fire Damage
+{ Suffix Modifier "of the Remora" (Tier: 3) — Life, Physical, Attack }
+Leeches 7.49(7-7.9)% of Physical Damage as Life
+{ Suffix Modifier "of the Panther" (Tier: 4) — Attribute }
++24(21-24) to Dexterity
+{ Crafted Suffix Modifier "of the Essence" (Tier: 1) — Attack }
++3 to Level of all Attack Skills
+--------
+"""
+info = AX.analyze_item(REAL, D, Pm, EX); real = G.item_from_analysis(info, pool)
+check([(r["kind"], r["tier"]) for r in info["mods"][:5]] == [("Prefix", 1), ("Prefix", 2), ("Prefix", 5), ("Suffix", 3), ("Suffix", 4)] and info["ilvl"] == 82, [(r["kind"], r["tier"]) for r in info["mods"]])
+check(len(real["mods"]) == 6 and real["mods"][5][1] in gem.ids and real["crafted"] == {real["mods"][5][1]} and not any("unknown" in m_[1] for m_ in real["mods"]), real)
+for o in ({"rtier": "Perfect", "omens": True, "fix": "annul"}, {"rtier": "Perfect", "omens": True, "fix": "whittle"}):
+    adv = G.advise(G._pol(goal, pool, cls, ESS, **o), real); check(adv["step"] not in ("restart", "stuck") and adv["progress"] == [(1, 2)], adv)
 # another essence's stat is still another one: only one fits
 other = next(f for f in D.families(cls, essence=True) if f.essence and f.affix == "Suffix" and f.family != skill.family)
 adv = G.advise(G._pol(goal, pool, cls, ESS, rtier="Perfect", omens=True, fix="annul"), read(JUNK + [block(other, other.tier_names()[0])]))

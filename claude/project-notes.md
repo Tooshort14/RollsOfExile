@@ -1400,8 +1400,8 @@ gives one answer on top ("Craft it, then sell it", "Sell it now, or gamble", "Se
   My shop counts mods, not lines (`mod_count`), and compares rares and magic items corrupted with corrupted, like the other pages.
 - **Essence-only and Bloodforged stats on a copied item (28 Dec 2026, 0.26.2):** `AX.special_mod` finds them by their words (their names aren't in the pools) and puts them in the row's `special`;
   `GD.item_from_analysis` uses it. Before, all 256 were unknown: the helper sent a player to a new base right after his Perfect Essence. The essence step names the stats it can take, and the
-  helper's "Chance" line for Chaos and Perfect Essence says "removes a mod you don't want" (that is what `GD.advise` works out). `tests/smoke_own_essence.py`. Not seen on a real copy yet: the affix name the game gives
-  such a stat, so ask for one.
+  helper's "Chance" line for Chaos and Perfect Essence says "removes a mod you don't want" (that is what `GD.advise` works out). `tests/smoke_own_essence.py`. Seen on a real copy: the game
+  calls such a stat "of the Essence" (header "Crafted Suffix Modifier").
 - **Start over and "My item" (28 Dec 2026, after a player got stuck; 0.26.2):** "Start over" (`_g_reset`) sets back `G_PLAN` only: not the build, orb prices, "omens
   without a price" or the live helper. It asks when there is something to lose. "My item" without a fitting item: `_g_need_say` shows what is wrong with two buttons
   (read it / white bases) that go on with Find routes. A search is stopped by raising in `prog` when `_g_seq` moved on. Routes carry what they were asked for (`_g_asked`): when the plan
