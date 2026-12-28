@@ -1378,12 +1378,22 @@ turns facts into lines (no window, no keys), `App.ready_check` / `_ready_facts` 
 
 **What to do with a good item** (27 Dec 2026, the owner: "if i land something really good then idk what to even do with it"; NOT released, never asked the real trade site): Appraise
 gives one answer on top ("Craft it, then sell it", "Sell it now, or gamble", "Sell it as it is", "Don't spend anything on it yet"), the ways to finish the item under it, a click shows the steps.
-- `_ap_deep` (the page) beside `_ap_work` (the scanner's best three, still 9 requests each). `AP.scopes`: fewer than 5 for sale -> any base -> T2 -> one of your stats alone (then `AP.rough`: never
+- `_ap_deep` (the page) beside `_ap_work` (the scanner's best three, still 9 requests each). `AP.scopes`: fewer than 5 for sale -> T2 -> the fractured stat alone -> not fractured -> another one alone (then `AP.rough`: never
   "worth it" and never "not worth it", because yours has more). `AP.plans`: 3 stats alone, the 2 commonest together, a 4th. Worst case 6 searches to find some + 1 + 5; it stops when `brake.free` is under 2.
 - `AP.any_plan`, "any one of these": the first good stat that lands, sold at the lowest of their prices. Needs no extra search. Far cheaper than one certain stat (example prices: 1.6 instead of 4.5 div).
 - `GD.best_routes(worth=)`: the selling price. Hopeless routes stop early (181 s -> 9 s on one resistance), the good ones come out the same. Without it nothing changed.
-- `TR.fractured_too`: a fractured stat of yours is searched as fractured or normal. Weak stats count as room (`AP.weak`), because after Chaos Orbs an item is mostly full.
+- Weak stats count as room (`AP.weak`), because after Chaos Orbs an item is mostly full.
 - **What now?** on Chaos spam after a hit opens Appraise with that item. No orb prices yet: Appraise gets them itself.
+
+**Like for like on the trade site** (27 Dec 2026, the owner's rules, each tried on the site in his Chrome; NOT released). In every price search: price check, Appraise, scanner, My shop, Check market, Build crafter.
+- **Fractured** stats only against fractured ones, in their own tier, and exactly as many fractures ("# Fractured Modifiers", `TR.fractures`). Spirit + Trap Skills: from 10 Exalted Orbs plain, from 15 Divine with the Spirit fractured; the app had said 342 ex.
+  "At most 0" of a "# ... Modifiers" line finds NOTHING: for none use the switch "Fractured: No" (`fractured_item`). A loosened search never drops the fractured stat (`MK.relaxed`), also when the site lists it twice (Spirit has two ids).
+- **Any base of its kind** (`TR.by_kind`): amulets, rings, belts, quivers by category; armour by category plus its defences (has: at least 1, hasn't: at most 0). Weapons, bases without defences and unknown bases keep their name. A base to BUY keeps its name (`own_base`).
+- **Clean bases**: a rare with three mods or fewer is held against ones with as many open slots ("# Empty ... Modifiers"): nothing to annul. Appraise does it on both sides (`with_room`), shows full ones apart, and says when weak stats or missing listings make the price rough. (Full ones asked MORE that day, 20 against 15 Divine: asking prices.)
+- **Quality** on jewellery at most the item's own (`quality_at_most`): it raises the numbers. "Quality at most 0" works. Armour and weapons: the site counts them at full quality.
+- Corrupted against corrupted; never mirrored or sanctified ones for a craft (`TR.CLEAN`).
+- Appraise prices = the three cheapest sellers (`AP.quick_price`). `GD.fill_up`: the cheap try, Exalted Orbs into the open slots, nothing repaired, sold either way.
+- The site's own lists: api/trade2/data/stats (36 pseudo lines) and data/filters. Not used yet: weapon damage (`pdps`, `edps`) instead of a weapon's base.
 
 **Security check** (26 Dec 2026, the owner asked; fixes in 0.24.2, all in tests/smoke_security.py):
 - `BD.unpack` stops at 40 MB (388 KB of text took 770 MB before); a zip with build files and pobb.in's answer have the same limit.
