@@ -1398,12 +1398,12 @@ gives one answer on top ("Craft it, then sell it", "Sell it now, or gamble", "Se
 - **Check of all changed numbers before 0.26.0** (27 Dec 2026), fixed with tests: Appraise took the rates from before the prices it had just loaded (11.9 Chaos on a new install); mirrored and sanctified items got crafting
   advice; a fracture on a dead stat wasn't counted (`dead`); a refused search said "nobody sells one"; green profit beside "Unknown"; "1 in 2" for 40% (`AP.odds`); its own quality on jewellery (`TR.own_quality`).
   My shop counts mods, not lines (`mod_count`), and compares rares and magic items corrupted with corrupted, like the other pages.
-- **A guide's stages on Upgrades (28 Dec 2026, a player couldn't find how, the owner's yes; not released yet):** the card has the stage list, "Add as another stage" and "Load build file" itself;
+- **A guide's stages on Upgrades (28 Dec 2026, a player couldn't find how, the owner's yes; 0.27.2):** the card has the stage list, "Add as another stage" and "Load build file" itself;
   same code as My build (`_pb_add("up")`, `_pb_place` says which page's line and name form answer, `_pb_name_form`). What a click did stands in its own line (`up_gsay`): the watcher of his own
   file redraws `up_gnote` every 3 s and wiped errors. Fixed with it: a wrong paste forgot the added stages (`_pb_load` cleared `pb_extra` before it could read the code); a build file's name was
   taken for a class ("is it the right one?"); the heading showed the first stage's level (`Stage.level`, `.cls` from `add`). A build file still has gear only, no numbers.
   Tests: smoke_stages (window_stages.py). Tried on the owner's PC (28 Dec, a test copy in poestuff\claude_test, Safe) with the two real .build files of a Mobalytics guide, a stage from a code beside them, a wrong paste and a restart. Korean texts are missing.
-- **Found on that PC run and fixed (28 Dec 2026; not released yet):** "Buy it instead" for a build's item works for about a minute (it does the craft again): now the button says so (`_g_buy_word`, `_pb_now`).
+- **Found on that PC run and fixed (28 Dec 2026; 0.27.2):** "Buy it instead" for a build's item works for about a minute (it does the craft again): now the button says so (`_g_buy_word`, `_pb_now`).
   Drawing the routes again made the page jump 400 pixels: `_hold_page`. Finding routes again put a new "Checked" time on an old buy price: `t_buy`. A base's own line showed "[Resistances|Cold Resistance]":
   `load_base_stats` cleans it. "Buy bases on the trade site" opened the right search in his Chrome: white, item level 65+, cheapest first, 5,085 matches.
 - **Short craft steps (28 Dec 2026, a player found them wordy and uneven, the owner's yes; 0.27.1):** a step says want / use / miss, one stat per line with the lowest roll that

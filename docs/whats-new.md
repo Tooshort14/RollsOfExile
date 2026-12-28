@@ -1,3 +1,16 @@
+### New in 0.27.2
+
+**Upgrades: guides with several stages**
+- **Stage list:** always there once a guide is loaded. You see which stage you're on and can switch.
+- **Add as another stage:** right on the page. Copy the next stage's Path of Building code, click it, give it a name.
+- **Load build file:** on this page now too, for every stage of a Mobalytics file at once. Those files only have the gear, so your progress numbers need the code.
+- **Fixed:** pasting something wrong made the app forget your added stages after a restart, and error messages could vanish after 3 seconds.
+
+**Craft planner**
+- **Buy it instead:** the button says when it's checking. For an item from your build that takes about a minute.
+- **Fixed:** an old price could show a new "Checked" time after you searched routes again.
+- **Fixed:** the page jumped away when prices came in.
+
 ### New in 0.27.1
 
 **Craft planner**
@@ -15,12 +28,3 @@
 - **Void Flux:** the chaos resistance it gives was too low for 5 of 8 tiers. Now it goes by poe2db's list.
 - **Astrid's Creativity:** an item with this rune takes two essence stats, and the planner and the live helper know it.
 - **Last step:** says when to add quality, sockets and runes to weapons and armour.
-
-### New in 0.26.2
-
-**Craft planner**
-- **Start over:** a button that clears the stats, your item and the routes. It asks first; your build, orb prices and settings stay.
-- **"My item" picked, but nothing read yet?** It says what's missing now, with a button for each way on.
-- **Fixed: "start a new base" right after an essence.** The app didn't know a stat that only an essence gives (like +3 to Level of all Attack Skills) on your item. If it told you so, read the item again before you give up on it.
-- The essence step and the live helper warn you when a step can take off a stat you want, and the helper names the right odds for it.
-- **Fixed:** stats changed while Find routes was still searching got the routes and costs of the old ones. Now it asks you to click Find routes again.
