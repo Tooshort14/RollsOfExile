@@ -1528,6 +1528,22 @@ def english_names(text, pool, extra):
     return "\n".join(out), strange
 
 
+def special_mod(data, cls, b):
+    """The mod of a copied line that no orb and no Well of Souls gives: an essence's or a Bloodmark's, as a pool tuple (family, id, level, weight, groups),
+    or None. Its own field on the row: tier and family there are about the normal pool."""
+    said = words(b["lines"])
+    fam = next((f for f in data.families(cls, essence=True) if (f.essence or f.bloodforged) and f.affix == b["affix"] and said in f.template_sets(f.tier_names())), None)
+    if fam is None:
+        return None
+    rows = [r for t in fam.tier_names() for r in fam.tiers.get(t, [])]         # best first; outside every range: the weakest
+    r = next((r for over in (False, True) for r in rows if _fits(r["Mod"], b["lines"], over)), rows[-1])
+    try:
+        level = int(r.get("Item level") or 0)
+    except ValueError:
+        level = 0
+    return fam.family, r["Mod ID"], level, 0, tuple(fam.groups)
+
+
 def analyze_item(text, data, pool, extra):
     """Read copied item text. Returns a dict with item class, base, rarity, item level and for each mod:
     kind, name, lines, tier (1 = best), tiers in its family, flags (fractured, desecrated...), and the open slots
@@ -1578,6 +1594,8 @@ def analyze_item(text, data, pool, extra):
         if cands:
             fam, mid, mids = cands[0]
             row.update(tier=mids.index(mid) + 1, tiers=len(mids), family=fam, mid=mid)
+        if not cands or "crafted" in row["flags"].lower() and words((names.get(row["mid"]) or ["", ""])[1]) != words(b["lines"]):
+            row["special"] = special_mod(data, cls, b)
         out["mods"].append(row)
     # the item's own lines say how many mods it can hold; in another language only its base can
     out["slots"] = mod_slots(cls, text) if _SLOT_LINE.search(text or "") else pool.slots(cls, base)

@@ -2450,6 +2450,13 @@ def guide(res, base_name, ilvl, start_label=None):
                     lines.append(("keep", f"Guaranteed: {pe[4]} puts {what} (your {w.label}) on the item in place of "
                                           f"a random mod. Use it while no mod you want is on the item, or be ready to "
                                           f"add one again."))
+            keep = [w.label for w in pol.goal.wants if w not in pol.eo_pess and (w.side == sd or not pol.o["omens"])]
+            if keep:
+                rm = res.rm.get(s)
+                odds = f" Here it takes junk about {round(100 * rm[0] / rm[1])}% of the time on the items the planner crafted." if rm and rm[1] else ""
+                lines.append(("miss", f"Careful: what goes is picked at random, so it can take a stat you want too ({', '.join(keep)}). The more junk {sd}es "
+                                      f"are on, the safer.{odds}" if pol.o["omens"] else
+                              f"Careful: what goes is picked at random, so it can take a stat you want too ({', '.join(keep)}).{odds}"))
             lines.append(("note", "No orb can roll this stat: only this essence gives it. Then go on with the next "
                                   "step."))
         elif s.startswith("room"):
@@ -2895,6 +2902,8 @@ def item_from_analysis(info, pool):
         flags = (row.get("flags") or "").lower()
         if "unrevealed" in flags:
             t = ("Unrevealed", UNREVEALED, 0, 0, (), side)
+        elif row.get("special"):         # an essence's or a Bloodmark's stat
+            t = tuple(row["special"]) + (side,)
         elif mid and mid in pool.by_id:
             m = pool.by_id[mid][1]
             t = tuple(m) + (side,)
