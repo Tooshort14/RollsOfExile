@@ -8907,7 +8907,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                     lg = AX.pick_league(lg, AX.fetch_leagues())
                 except Exception:
                     pass
-            out["league"] = lg = lg or "Standard"
+            out["league"], out["weak"] = lg or "Standard", sum(AP.weak(job["info"], {(f.side, f.family) for f, _t in keep}).values())
+            lg = out["league"]
             job["index"] = TR.StatIndex(TR.load_stats(os.path.join(DATA_DIR, "trade_stats.json")))
             weak = AP.weak(job["info"], {(f.side, f.family) for f, _t in keep})
             space = {side: n + weak[side] for side, n in job["room"].items()}           # what's open and what crafting can swap out
@@ -9135,6 +9136,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             text(card, f"That's {self._ap_kind(job)}{' with as many open slots as yours' if out.get('open') else ''}. On a {job['base']}: {money(ob['low'])} · {ob['sellers']} seller{'s' if ob['sellers'] != 1 else ''}.", MUTED, ("Segoe UI", 9))
         if out.get("missing"):
             text(card, f"Too few like yours are for sale. These prices are of items without your {' and '.join(out['missing'])}, so yours should bring more.", ORANGE, ("Segoe UI", 9))
+        elif value is not None and out.get("weak") and job["rarity"] == "rare":
+            n = out["weak"]
+            text(card, f"Yours has {n} weak stat{'s' if n != 1 else ''} that a crafter has to take off first, so it can bring less than clean ones.", ORANGE, ("Segoe UI", 9))
         elif value is not None and not out.get("open") and job["rarity"] == "rare" and sum(job["room"].values()) >= 2:
             text(card, "Too few with as many open slots as yours are for sale, so this is the price of fuller ones. With less to take off, yours should bring more.", ORANGE, ("Segoe UI", 9))
         elif (out.get("scope") or {}).get("loose"):
