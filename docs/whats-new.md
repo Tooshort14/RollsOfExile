@@ -1,3 +1,10 @@
+### New in 0.26.2
+
+**Craft planner**
+- **Start over:** a button that clears the stats, your item and the routes. It asks first; your build, orb prices and settings stay.
+- **"My item" picked, but nothing read yet?** It says what's missing now, with a button for each way on.
+- **Fixed:** stats changed while Find routes was still searching got the routes and costs of the old ones. Now it asks you to click Find routes again.
+
 ### New in 0.26.1
 
 **+3 amulets can become +4**
@@ -32,8 +39,5 @@
 **한국어 (Korean)**
 - 메뉴, 홈, 아이템 확인, 검색 정규식, 설정, 설정 도우미를 한국어로 볼 수 있습니다. 게임이 한국어이면 프로그램을 시작할 때 물어봅니다. 설정 > 창 > 프로그램 언어에서도 바꿀 수 있으며, 다른 페이지는 아직 대부분 영어입니다.
 - **The app in Korean, in both editions:** the menu, Home, Item check, Search regex, Settings and the setup helper. Stats, items and orbs are in the game's own words. With a Korean game the app asks you at the start, or pick it under Settings > WINDOW > App language. The other pages are still mostly in English.
-
-**In every language**
-- **Search regex:** with large text and a small window the names of the stats were squeezed out of sight. Now they keep their room, and hovering a stat shows its numbers.
 
 What 0.24.2 and older versions brought: see the Releases page on GitHub.
