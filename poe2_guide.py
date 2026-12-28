@@ -17,6 +17,7 @@ import os
 import random
 import re
 
+import poe2_plus4 as P4
 from poe2_affixes import eligible, CHAOS_TIERS, ORB_TIERS
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -476,7 +477,7 @@ class Pool:
         """Readable text of a pool mod (its game text when known, else its family)."""
         t = self.texts.get(mod[1])
         if isinstance(t, (list, tuple)):
-            t = t[-1] if t else ""
+            t = (t[1] if len(t) > 1 else t[0]) if t else ""          # [name, text, types]
         return (t or re.sub(r"(?<=[a-z])(?=[A-Z])", " ", mod[0])).replace("—", "-")
 
     def table(self, side, min_level):
@@ -2522,6 +2523,9 @@ def guide(res, base_name, ilvl, start_label=None):
                                "sanctify; never before you're done crafting."))
     steps.append({"id": "done", "title": "Done. Optional: a Divine Orb for better numbers", "lines": done_lines,
                   "uses": {}})
+    raised = plus4_kind(pol)
+    if raised:                             # after "done": the other steps point to that one by its number
+        steps.append({"id": "plus4", "title": f"Optional: make the +3 to {raised} Skills a +4", "uses": {P4.SAFE: 1, P4.ESSENCE: 1, P4.CATALYST[raised]: P4.NEED // P4.PER}, "lines": P4.at_the_end(raised, [w.label for w in pol.goal.wants if w.side == "prefix"])})
     k = 0
     for st in steps:
         if st["id"] == "intro":
@@ -2530,6 +2534,18 @@ def guide(res, base_name, ilvl, start_label=None):
         k += 1
         st["n"] = k
     return steps
+
+
+def plus4_kind(pol):
+    """"Melee", "Spell" or "Minion" when the goal has a level mod that can come as +3 here and that quality makes +4 (poe2_plus4), else ""."""
+    if pol.cls != "Amulets":
+        return ""
+    for w in pol.goal.wants:
+        for i in w.ids:
+            got = i in pol.pool.by_id and P4.level_mod([{"lines": [pol.pool.text(pol.pool.by_id[i][1])]}])
+            if got and got[1] == 3 and got[2] in P4.CATALYST:
+                return got[2]
+    return ""
 
 
 def howto(pol, step):

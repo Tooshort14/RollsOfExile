@@ -519,6 +519,42 @@ amulet = plus4.replace("+4 to Level", "+3 to Level").replace("+35%", "+20%"); ou
 check(all(num_(q, "explicit.a1") == {"min": 3} and "fractured.q20" in stat_ids(q) for q in log), "not boosted that far yet: +3, but it can become +4")
 amulet = save_; out, said, log = amu(lambda q: 20); check(all("fractured.q20" not in stat_ids(q) and num_(q, "explicit.a1") == {"min": 3} for q in log) and "maximum quality, too" not in said, "an ordinary one is asked for as before")
 m.TR.load_stats = load_before
+# --- "Make it +4" (poe2_plus4): on a +3 Spell amulet it comes with its cost, its price and its steps ---
+P4 = m.P4; m.TR.load_stats = lambda *x, **k: (lambda d: {"entries": d["entries"] + [{"id": f"{k_}.q20", "text": "#% to Maximum Quality", "type": k_} for k_ in ("explicit", "fractured")]
+                                              + [{"id": f"{k_}.sp", "text": "# to Level of all Spell Skills", "type": k_} for k_ in ("explicit", "fractured")]})(load_before(*x, **k))
+before4 = a.vars["orb_prices"].get(); a.vars["orb_prices"].set(json.dumps(dict(json.loads(before4 or "{}"), **{"sibilant catalyst": .1, "essence of the breach": .14, "omen of sinistral crystallisation": .17,
+                                                                                                        "omen of sinistral exaltation": .05, "exalted orb": .003})))
+fourth = next(f for f in af_ if nm_(f)[1].endswith("to Level of all Spell Skills"))
+spell3 = re_.sub(r'\{ Suffix Modifier "[^"]*" \(Tier: 1\)[^}]*\}\n\+3 to Level of all Trap Skills', f'{{ Suffix Modifier "{nm_(fourth)[0]}" (Tier: 1) }}\n+3 to Level of all Spell Skills', save_)
+check("Spell Skills" in spell3, spell3)
+
+
+class Four(Market):
+    """a +4 one brings `dear`, everything else what it did"""
+    dear, few4 = 12, 6
+    def listings(self, q, lg, n=10):
+        k, rows = super().listings(q, lg, n)
+        return (self.few4, [({"amount": self.dear, "currency": "divine"}, f"f{i}") for i in range(self.few4)]) if num_(q, "explicit.sp") == {"min": 4} else (k, rows)
+
+
+sells_ = dict(SELL); SELL.clear()                                    # nothing else pays here
+Market = Four; amulet = spell3; out, said, log = amu(lambda q: 20)
+way = next((f for f in out["finishes"] if f.get("plus4")), None)
+check(way and way["verdict"][0] == "worth" and abs(way["cost"] - (way["value"] + .053 + .31 + 3.4)) < 1e-6 and way["sell"] == 12 and way["sellers"] == 6, way)
+q4 = next(q for q in log if num_(q, "explicit.sp") == {"min": 4})
+check("fractured.a0" in stat_ids(q4) and "fractured.q20" in stat_ids(q4) and num_(q4, FRONE) == {"min": 2, "max": 2} and "quality" not in q4["query"]["filters"]["type_filters"]["filters"], q4)
+check("Make it +4 to Level of all Spell Skills" in said and "Make it +4, then sell it" in said and "Sibilant Catalyst" in said and "Omen of Sinistral Crystallisation" in said and "isn't confirmed" in said, said)
+Four.dear = 4; out, said, log = amu(lambda q: 20); way = next(f for f in out["finishes"] if f.get("plus4")); check(way["verdict"][0] == "no" and "Make it +4, then" not in said, ("costs more than it brings", way["verdict"]))
+Four.dear = 5; out, said, log = amu(lambda q: 20); way = next(f for f in out["finishes"] if f.get("plus4")); check(way["verdict"][0] == "gamble" and "little is left over" in way["verdict"][1], way["verdict"])
+Four.dear, Four.few4 = 12, 1; out, said, log = amu(lambda q: 20); way = next(f for f in out["finishes"] if f.get("plus4")); check(way["verdict"][0] == "unknown", way["verdict"]); Four.few4 = 6
+# nothing else to learn from the market: this way is there all the same
+out, said, log = amu(lambda q: 1 if "explicit.sp" in stat_ids(q) else 0); check(any(f.get("plus4") for f in out["finishes"]) and "Make it +4 to Level" in said, (out["error"], said))
+# none on a Trap amulet: no catalyst fits
+amulet = save_; out, said, log = amu(lambda q: 20); check(not any(f.get("plus4") for f in out["finishes"]) and "Make it +4" not in said, said)
+# a missing catalyst price: unknown, never cheap
+a.vars["orb_prices"].set(json.dumps({k: v for k, v in json.loads(a.vars["orb_prices"].get()).items() if k != "sibilant catalyst"})); amulet = spell3; out, said, log = amu(lambda q: 20)
+way = next(f for f in out["finishes"] if f.get("plus4")); check(way["verdict"][0] == "unknown" and way["cost"] is None and "Sibilant Catalyst" in way["verdict"][1], way)
+SELL.update(sells_); Market, amulet, m.TR.load_stats = market_, save_, load_before; a.vars["orb_prices"].set(before4)
 a.__dict__.pop("_g_trade", None); m.GD.guide = real_guide
 (m.GD.best_routes, m.TR.TradeClient, m.TR.load_stats, m.threading.Thread, m.AX.fetch_leagues) = orig
 # a real route on it, with the real planner and its real steps (orb prices made up)

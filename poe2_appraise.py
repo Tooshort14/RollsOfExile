@@ -334,7 +334,7 @@ def plain_steps(steps):
     and without the lines that send you to another step by its number."""
     out = []
     for st in steps:
-        if st["id"] in ("intro", "buy", "done"):
+        if st["id"] in ("intro", "buy", "done", "plus4"):
             continue
         how = next((t for k, t in st["lines"] if k == "how"), "").removeprefix("How: ")
         odds = next((m.group(0) for _k, t in st["lines"] for m in [re.search(r"about 1 in [\d,.]+|about \d+%", t)] if m), "")

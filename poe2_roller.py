@@ -53,6 +53,7 @@ import poe2_bench as BN
 import poe2_voice as VO
 import poe2_trust as TU
 import poe2_keys as KY
+import poe2_plus4 as P4
 import poe2_ready as RD
 import poe2_desktop as DK
 import poe2_ears as EA
@@ -9015,13 +9016,17 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         def ask(what, scope, add=(), rarity=None, sort="asc"):
             """(how many there are, rows, link) for the item with these stats more. what: the client's "items" or "listings"."""
             mine = [(f, max(t, AP.TOP) if scope.get("loose") else t, fr) for i, ((f, t), fr) in enumerate(zip(keep, frac)) if scope.get("only", i) == i]
-            q, skipped = self._ap_query(job, [own_line(f, t) + (" (fractured)" if fr and not scope.get("plain") else "") for f, t, fr in mine] + breach + [line_of(f, AP.TOP) for f in add],
+            limit = ["+20% to Maximum Quality (fractured)"] if scope.get("plus4") else breach
+            if scope.get("plus4"):                       # what's sure to be on it afterwards: the level mod with one more, and nothing the essence can take off
+                mine = [(f, t, fr) for f, t, fr in mine if (f.side, f.family) not in scope["plus4"]]
+            four = lambda l: re.sub(r"^\+3(?= to Level of all )", "+4", l) if scope.get("plus4") else l
+            q, skipped = self._ap_query(job, [four(own_line(f, t)) + (" (fractured)" if fr and not scope.get("plain") else "") for f, t, fr in mine] + limit + [line_of(f, AP.TOP) for f in add],
                                         rarity=rarity, sort=sort, own_base=bool(scope.get("base")))
             if skipped:
                 raise ValueError("the trade site can't search for " + skipped[0])
-            q = TR.quality_at_most(q, job["cls"], quality)
-            if (dead or breach) and not scope.get("plain"):
-                q = TR.fractures(q, dead + len(breach) + sum(fr for _f, _t, fr in mine))
+            q = TR.quality_at_most(q, job["cls"], P4.NEED if scope.get("plus4") else quality)
+            if (dead or limit) and not scope.get("plain"):
+                q = TR.fractures(q, dead + len(limit) + sum(fr for _f, _t, fr in mine))
             if scope.get("open"):                        # as clean as this one: nothing to take off first
                 q = TR.with_room(q, job["room"])
             try:
@@ -9056,8 +9061,36 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 was = len(refused)
                 _n, rows, url = ask("listings", scope, rarity=own_rarity)
                 return summary(rows), "no price that can be read" if rows else no_search if len(refused) > was else "nobody sells one like it", url
+            def plus4():
+                """The way to make a +3 to Level of all ... Skills a +4 one, into out["finishes"]: what comes later goes beside it, and it stays when nothing comes."""
+                sold = out["as_is"]["low"] if out["as_is"] and out["as_is"]["sellers"] >= AP.MIN_SELLERS else None
+                way = P4.plan(job["info"], job["text"], price, wanted=lambda mm: ((mm.get("kind") or "").lower(), mm.get("family")) in {(f.side, f.family) for f, _t in keep})
+                if not way or free() < 2:
+                    return
+                say("What would it sell for with +4?")
+                gone, was = {((mm.get("kind") or "").lower(), mm.get("family")) for mm in way["at_risk"]}, len(refused)
+                level = next(f for f, _t in keep if P4.level_mod([{"lines": [own_line(f, _t)]}]))
+                fin = {"add": [level], "plus4": way, "sell": None, "sellers": 0, "url": "", "listed": False, "value": sold, "cost": None, "bad": None, "p": 1.0, "uses": [], "unknown": list(way["unknown"])}
+                try:
+                    _n, got, fin["url"] = ask("listings", {"plus4": gone or {None}}, rarity="rare")
+                except (ValueError, TR.RateLimited):
+                    got, fin["unasked"] = [], True
+                s4, fin["listed"] = summary(got), bool(got)
+                if s4:
+                    fin["sell"], fin["sellers"] = s4["low"], s4["sellers"]
+                if way["cost"] is not None:
+                    fin["cost"] = fin["bad"] = way["cost"] + (sold or 0.0)
+                v = AP.verdict(fin["cost"] if way["cost"] is not None else 0.0, fin["bad"], fin["sell"], fin["sellers"], fin["unknown"] + ([] if sold is not None else ["your item"]), own=sold is not None, listed=fin["listed"])
+                if fin.get("unasked") or len(refused) > was:
+                    v = ("unknown", "the trade site can't be asked for this one")
+                elif v[0] == "worth":
+                    left = fin["sell"] - fin["cost"]
+                    v = ("gamble", "little is left over, and prices move") if left < P4.THIN * fin["sell"] else ("worth", "it sells for more than your amulet, the essence and the catalysts")
+                fin["verdict"] = v
+                out["finishes"] = [fin]
             if not room:
                 out["as_is"], out["as_is_why"], out["as_is_url"] = as_is({})
+                plus4()
                 raise LookupError("every slot has a good stat already, so there's nothing to add")
             # 1. what the good ones like it also have: further and further away until enough are for sale
             scope, rows = {}, []
@@ -9089,6 +9122,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                     out["on_base"] = as_is(dict(scope, base=True, open=bool(out.get("open"))))[0]
                 except TR.RateLimited:
                     pass
+            plus4()
             if not out["n"] and refused:
                 raise LookupError(no_search + ", so nobody knows what sells")
             if out["n"] < AP.MIN_LISTINGS:
@@ -9156,6 +9190,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             if value is not None and out.get("on_base") and out["on_base"]["sellers"] >= AP.MIN_SELLERS and out["on_base"]["low"] > value:
                 closer.append((out["on_base"]["low"], "it brings less than one like yours already sells for on its own base"))
             own_price, why = max(closer, default=(None, ""))
+            fins = out["finishes"] + fins
             for fin in fins:
                 brings = value + fin["fill"]["gain"] if fin.get("fill") else fin["sell"] - fin["cost"] + (value or 0.0) if None not in (fin["sell"], fin["cost"]) else None
                 fin["verdict"] = AP.ask_first(fin["verdict"], brings, own_price, why)
@@ -9229,6 +9264,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         """What a way to finish it adds: "maximum Life", "maximum Life and Cold Resistance", "any one of ..."."""
         if fin.get("fill"):
             return "fill the open slots and see what lands"
+        if fin.get("plus4"):
+            return f"make it +4 to Level of all {fin['plus4']['kind']} Skills"
         names = [self._ap_name(f) for f in fin["add"]]
         return ("any one of: " + ", ".join(names)) if fin.get("any") else " and ".join(names)
 
@@ -9261,7 +9298,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         card = tk.Frame(box, bg=CARD, highlightthickness=1, highlightbackground=col if kind != "ask" else BORDER, padx=16, pady=12)
         card.grid(row=0, column=0, sticky="ew")
         tk.Label(card, text="WHAT TO DO", bg=CARD, fg=ACCENT, font=("Segoe UI Semibold", 9)).pack(anchor="w")
-        tk.Label(card, text="Try a few orbs, then sell it" if best and best.get("fill") and kind in ("craft", "gamble") else self.AP_TITLE[kind], bg=CARD, fg=col, font=("Segoe UI Semibold", 18)).pack(anchor="w")
+        tk.Label(card, text=self.AP_TITLE[kind] if not best or kind not in ("craft", "gamble") else "Try a few orbs, then sell it" if best.get("fill") else "Make it +4, then sell it" if best.get("plus4") else self.AP_TITLE[kind], bg=CARD, fg=col, font=("Segoe UI Semibold", 18)).pack(anchor="w")
         text(card, "A suggestion, not a promise: prices are what sellers ask, and luck decides the rest. Before you spend a lot, check the trade site yourself."
              + (" Only spend what you can afford to lose." if kind in ("craft", "gamble") else ""), ORANGE, ("Segoe UI", 9), (0, 4))
         err = (out["error"] or "").replace("Unknown: ", "")
@@ -9275,8 +9312,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         elif kind in ("craft", "gamble"):
             spend = max(0.0, best["cost"] - (best.get("value") or 0.0))
             most = f"up to {money(max(0.0, best['bad'] - (best.get('value') or 0.0)))} with bad luck (9 in 10 cost less)" if best.get("bad") is not None else "far more with bad luck"
-            text(card, f"Add {self._ap_add_text(best)}. Then sell it for {sell}.", font=("Segoe UI Semibold", 11))
-            text(card, f"The crafting costs {money(spend)}, {most}." + ("" if kind == "craft" else " So it can lose you money: if you don't like risk, sell it now."))
+            plus = best.get("plus4")
+            text(card, f"With more quality its +3 becomes +4. Then sell it for {sell}." if plus else f"Add {self._ap_add_text(best)}. Then sell it for {sell}.", font=("Segoe UI Semibold", 11))
+            text(card, f"It costs about {money(spend).replace('≈ ', '')}, almost all of it for {P4.CATALYST[plus['kind']]}s." + (" Little is left over, so look at the prices yourself first." if kind == "gamble" else "") if plus else f"The crafting costs {money(spend)}, {most}." + ("" if kind == "craft" else " So it can lose you money: if you don't like risk, sell it now."))
         elif kind == "sell":
             text(card, err if not fins else f"Whether finishing it pays more isn't known: {best['verdict'][1]}." if best["verdict"][0] == "unknown" else
                  "None of the ways to finish it that were checked pays more.", font=("Segoe UI", 10))
@@ -9377,10 +9415,12 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             lbl.pack(fill="x", pady=pady, padx=(left, 0))
         tk.Label(card, text="HOW TO DO IT", bg=CARD, fg=ACCENT, font=("Segoe UI Semibold", 9)).pack(anchor="w")
         name = self._ap_add_text(fin)
-        text(f"Add {name}" if not fin.get("fill") else name[:1].upper() + name[1:], font=("Segoe UI Semibold", 12))
+        text(f"Add {name}" if not fin.get("fill") and not fin.get("plus4") else name[:1].upper() + name[1:], font=("Segoe UI Semibold", 12))
         res = fin.get("route")
         if fin.get("fill"):
             return self._ap_fill_steps(fin, card, text)
+        if fin.get("plus4"):
+            return self._ap_plus4_steps(fin, card, text)
         if res is None or fin.get("far"):
             text("The crafting would cost far more than it sells for, so there are no steps." if fin.get("far") else f"No steps: {fin['verdict'][1]}.", MUTED)
         else:
@@ -9407,6 +9447,32 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         ttk.Button(bf, text="Open in Craft planner (all details)", style="Accent.TButton", command=lambda: self._ap_to_planner(out, n)).pack(side="left")
         if fin.get("url"):
             ttk.Button(bf, text="See finished ones on the trade site", command=lambda u=fin["url"]: self._open_url(u)).pack(side="left", padx=(8, 0))
+
+    def _ap_plus4_steps(self, fin, card, text):
+        """The steps of poe2_plus4: a prefix to throw away, the essence, the catalysts."""
+        way, money, bold, small, i = fin["plus4"], self._g_money, ("Segoe UI Semibold", 10), ("Segoe UI", 9), 0
+        cat = P4.CATALYST[way["kind"]]
+        for i, st in enumerate(way["steps"], 1):
+            cost = f"  ({money(st['cost'])})" if st["cost"] is not None else "  (price unknown)"
+            if st["id"] == "junk":
+                text(f"{i}.  Give it a prefix to throw away{cost}", font=bold, pady=(10, 0))
+                text(f"Right-click an {P4.JUNK[0]} so it lights up, then use an {P4.JUNK[1]} on the amulet. Whatever lands is fine: the next step needs a prefix it can take.", MUTED, small, pady=(1, 0), left=22)
+            elif st["id"] == "essence":
+                text(f"{i}.  Raise its limit to 40% quality{cost}", font=bold, pady=(10, 0))
+                text(f"Right-click an {P4.SAFE} so it lights up, then use an {P4.ESSENCE} on the amulet. It swaps one prefix for +20% maximum quality.", MUTED, small, pady=(1, 0), left=22)
+                text("Your +3 is safe with the omen: it's a suffix, and only a prefix can go. Never use the essence without it.", GREEN, small, pady=(1, 0), left=22)
+                if way["at_risk"]:
+                    text(f"But it can take a good prefix: {', '.join(AX.plain_line(m_['lines'][0]) for m_ in way['at_risk'])} ({AP.odds(way['risk'])} that a good one goes). The price is for an amulet without it.", ORANGE, small, pady=(1, 0), left=22)
+            else:
+                n = st["uses"][cat]
+                text(f"{i}.  Use {cat}s until it says +4{cost}", font=bold, pady=(10, 0))
+                text(f"That's at {P4.NEED}% quality. About {n} of them if one gives {P4.PER}%, which isn't confirmed: buy a few first, use one and look. More than {P4.NEED}% isn't needed for the +4.", MUTED, small, pady=(1, 0), left=22)
+        text(f"{i + 1}.  Copy it, appraise it again, then sell it for {money(fin['sell']) if fin['sell'] is not None else 'an unknown price'}.", font=bold, pady=(10, 0))
+        text("The quality stat stays for good, and no Perfect Essence or Alloy works after it.", ORANGE, small, pady=(12, 0))
+        if fin.get("url"):
+            bf = tk.Frame(card, bg=CARD)
+            bf.pack(anchor="w", pady=(10, 0))
+            ttk.Button(bf, text="See +4 ones on the trade site", command=lambda u=fin["url"]: self._open_url(u)).pack(side="left")
 
     def _ap_fill_steps(self, fin, card, text):
         """The steps of the cheap try (GD.fill_up)."""
