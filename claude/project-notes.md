@@ -1398,6 +1398,12 @@ gives one answer on top ("Craft it, then sell it", "Sell it now, or gamble", "Se
 - **Check of all changed numbers before 0.26.0** (27 Dec 2026), fixed with tests: Appraise took the rates from before the prices it had just loaded (11.9 Chaos on a new install); mirrored and sanctified items got crafting
   advice; a fracture on a dead stat wasn't counted (`dead`); a refused search said "nobody sells one"; green profit beside "Unknown"; "1 in 2" for 40% (`AP.odds`); its own quality on jewellery (`TR.own_quality`).
   My shop counts mods, not lines (`mod_count`), and compares rares and magic items corrupted with corrupted, like the other pages.
+- **Weapons by DPS, and item types on the stash pages (28 Dec 2026, a player's good swords were called "not worth it", the owner's yes to all three; not released yet):**
+  `poe2_dps.py` reads a weapon's DPS as the trade site counts it (20% quality). It shows on Item check, its popup, Appraise and as a column on the stash pages, and "Hits hard" makes a weapon worth a look whatever its tiers.
+  The line for that (`DP.bars`): three T2 physical damage stats on the best normal base, or fire + cold + lightning at T1. Two T2 stats was the first idea: 541 on a two hand sword, 3 Chaos on the site. Cheapest
+  asking prices at the line on 28 Dec: two hand swords 4 Divine, one hand 2, quarterstaves 10 Chaos (physical) and 15 Divine (elemental), elemental bows 12. The other types weren't tried. Look again each league.
+  Appraise asks for a hard hitter's type with 95% of its DPS on any base (`TR.by_dps`), 85% when there are few; what isn't in the DPS (crit, skill levels) stays a stat of its own. The item types (`TL.type_wanted`): every type,
+  only these, all but these; blocked ones stay in the list and are never keepers; an old `sc_cls` becomes a list of one. Tests: smoke_dps, window_types. Not tried: on the owner's PC, in the game. Korean texts are missing.
 - **A guide's stages on Upgrades (28 Dec 2026, a player couldn't find how, the owner's yes; 0.27.2):** the card has the stage list, "Add as another stage" and "Load build file" itself;
   same code as My build (`_pb_add("up")`, `_pb_place` says which page's line and name form answer, `_pb_name_form`). What a click did stands in its own line (`up_gsay`): the watcher of his own
   file redraws `up_gnote` every 3 s and wiped errors. Fixed with it: a wrong paste forgot the added stages (`_pb_load` cleared `pb_extra` before it could read the code); a build file's name was
@@ -1430,7 +1436,7 @@ gives one answer on top ("Craft it, then sell it", "Sell it now, or gamble", "Se
 - Under the headline of Appraise stands "A suggestion, not a promise" (the owner, 27 Dec 2026, after 0.26.0: nobody has crafted and sold an item by its advice yet). In the README too.
 - Custom route on a fractured base (`TR.with_fracture`): the finished item always has that fracture; "any 2 of 3" is asked of the other stats only. Before, it also found items without it.
 - 3,100 random items through Appraise with a made-up market (27 Dec 2026): no crash, no advice below the item's own price.
-- The site's own lists: api/trade2/data/stats (36 pseudo lines) and data/filters. Not used yet: weapon damage (`pdps`, `edps`) instead of a weapon's base.
+- The site's own lists: api/trade2/data/stats (36 pseudo lines) and data/filters. Weapon damage (`dps`, `pdps`, `edps`) is used since the DPS searches (above).
 
 **Security check** (26 Dec 2026, the owner asked; fixes in 0.24.2, all in tests/smoke_security.py):
 - `BD.unpack` stops at 40 MB (388 KB of text took 770 MB before); a zip with build files and pobb.in's answer have the same limit.

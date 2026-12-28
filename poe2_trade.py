@@ -372,6 +372,17 @@ def by_kind(query, cls, base):
     return q
 
 
+def by_dps(query, cls, filters):
+    """The same search for every weapon of the type that does as much damage a second, whatever its base (filters: poe2_dps.filters). The site counts them all at 20% quality
+    (28 Dec 2026). It has "dps", "pdps" (physical) and "edps" (elemental), beside the defences."""
+    q = json.loads(json.dumps(query))
+    q["query"].pop("type", None)
+    f = q["query"].setdefault("filters", {})
+    f.setdefault("type_filters", {"filters": {}})["filters"]["category"] = {"option": CATEGORY[cls]}
+    f.setdefault("equipment_filters", {"filters": {}})["filters"].update(filters)
+    return q
+
+
 def looked_for(cls, base):
     """What by_kind() has a search look for, in words."""
     return base if "type" in by_kind({"query": {"type": base}}, cls, base)["query"] else f"{base} or another base of its kind"

@@ -60,6 +60,7 @@ import poe2_ears as EA
 import poe2_engine as EN
 import poe2_upgrades as UG
 import poe2_why as WY
+import poe2_dps as DP
 
 # Game input. Missing libraries leave the window usable and say what to do.
 INPUT_ERROR = None
@@ -657,7 +658,10 @@ DEFAULTS = {
     "pl_stop_hit": True,             # Run in game on a grid: stop at the first hit
     # Stash scanner
     "sc_mode": "stash",              # inventory, stash, quad
-    "sc_cls": "",                    # only item type to report ("" = every type)
+    "sc_cls": "",                    # until 0.27: the only item type to report. Now read once, for sc_types
+    "sc_types_mode": "all",          # keepers: "all" item types, "only" those in sc_types, or "not" those
+    "sc_types": "[]",
+    "sc_dps": True,                  # keeper, too: a weapon that hits hard for its type
     "sc_min_t1": 1,                  # keeper: at least this many T1 mods
     "sc_craft": SAFE,                # keeper, too: what is worth crafting on
     # Alerts when a run ends
@@ -2201,7 +2205,7 @@ class App(tk.Tk):
 
     # ---------- config ----------
     def _load_config(self):
-        data = dict(DEFAULTS)
+        data, saved = dict(DEFAULTS), None
         try:
             with open(CONFIG_FILE, "r", encoding="utf-8") as f:
                 saved = json.load(f)
@@ -2211,6 +2215,8 @@ class App(tk.Tk):
                     data["action_max"] = min(WAITS["action_max"][1], max(DEFAULTS["action_max"], 3 * int(data["action_ms"])))
         except Exception:
             pass
+        if isinstance(saved, dict) and "sc_types_mode" not in saved and saved.get("sc_cls") not in (None, "", "Any"):        # one type before 0.28: now a list
+            data.update(sc_types_mode="only", sc_types=json.dumps(AX.CLASS_RENAMES.get(saved["sc_cls"]) or [saved["sc_cls"]]))
         for k, v in list(data.items()):                    # item types a patch renamed or split (1.0: Shields)
             if (k.endswith("class") or k.endswith("_cls")) and v in AX.CLASS_RENAMES:
                 data[k] = AX.CLASS_RENAMES[v][0]
@@ -2613,7 +2619,7 @@ class App(tk.Tk):
     SC_MODES = (("inventory", "Inventory"), ("stash", "Stash tab"), ("quad", "Quad stash tab"))
     SC_COLS = (("cell", "Cell", 52), ("cls", "Item type", 110), ("name", "Name", 130), ("base", "Base", 140),
                ("rarity", "Rarity", 60),
-               ("ilvl", "iLvl", 44), ("t1", "T1", 36), ("t2", "T2", 36), ("open", "Open", 56), ("top", "Best mods", 420))
+               ("ilvl", "iLvl", 44), ("t1", "T1", 36), ("t2", "T2", 36), ("dps", "DPS", 48), ("open", "Open", 56), ("top", "Best mods", 420))
 
     def _build_sc_tab(self):
         if SAFE:
@@ -2668,21 +2674,88 @@ class App(tk.Tk):
     def _sc_keepers_card(self, left):
         c1, f1 = self._card(left, "KEEPERS")
         c1.pack(fill="x", pady=(0, 12))
-        ttk.Label(f1, text="Item type").grid(row=1, column=0, sticky="w", pady=3)
-        classes = ["Any"] + sorted(self.affixes.classes)
-        if not self.vars["sc_cls"].get():
-            self.vars["sc_cls"].set("Any")
-        cb = ttk.Combobox(f1, textvariable=self.vars["sc_cls"], values=classes, state="readonly", width=18)
+        ttk.Label(f1, text="Item types").grid(row=1, column=0, sticky="w", pady=3)
+        self.sc_type_box = cb = ttk.Combobox(f1, values=list(TL.TYPE_MODES.values()), state="readonly", width=18)
+        cb.set(TL.TYPE_MODES.get(self.vars["sc_types_mode"].get(), TL.TYPE_MODES["all"]))
         cb.grid(row=1, column=2, columnspan=5, sticky="e", padx=(20, 0))
-        Tooltip(cb, "Only items of this type can be keepers. Every item is still listed.")
-        self._spin_row(f1, 2, "At least T1 mods", "sc_min_t1", 0, 6, 1,
+        cb.bind("<<ComboboxSelected>>", lambda e: self._sc_types_mode())
+        Tooltip(cb, "Which item types can be keepers. The others are still read and listed, only never marked.")
+        self.sc_type_row = tk.Frame(f1, bg=CARD)
+        self.sc_type_row.grid(row=2, column=0, columnspan=7, sticky="ew", pady=(2, 6))
+        self.sc_types_open, self.sc_type_vars = False, {}
+        self._sc_types_draw()
+        self._spin_row(f1, 3, "At least T1 mods", "sc_min_t1", 0, 6, 1,
                        "A rare or magic item with this many tier 1 mods (or more) is marked as a keeper. A mod that has only one tier doesn't count: "
                        "all of them on jewels, tablets and waystones.")
         tipped(f1, ttk.Checkbutton, "Also marks items with two or more top-tier stats that players want on that item type, and room to add more "
                                     "(the built-in lists of the Appraise page).", text="And what's worth crafting on",
-               variable=self.vars["sc_craft"]).grid(row=3, column=0, columnspan=6, sticky="w", pady=(6, 0))
-        for key in ("sc_cls", "sc_min_t1", "sc_craft"):
+               variable=self.vars["sc_craft"]).grid(row=4, column=0, columnspan=6, sticky="w", pady=(6, 0))
+        tipped(f1, ttk.Checkbutton, "Also marks weapons that do a lot of damage a second for their type, whatever the tiers of their stats. A lot = what the best base of that type does with "
+                                    "three T2 physical damage stats (an elemental weapon: three T1 ones), at 20% quality. An estimate, not a price.", text="And weapons that hit hard (DPS)",
+               variable=self.vars["sc_dps"]).grid(row=5, column=0, columnspan=6, sticky="w", pady=(6, 0))
+        for key in ("sc_types_mode", "sc_types", "sc_min_t1", "sc_craft", "sc_dps"):
             self.vars[key].trace_add("write", lambda *a: self._sc_rejudge())
+
+    def _sc_types(self):
+        """(mode, {item types}) of the KEEPERS card."""
+        try:
+            types = {str(x) for x in json.loads(self.vars["sc_types"].get() or "[]")}
+        except (ValueError, TypeError):
+            types = set()
+        return self.vars["sc_types_mode"].get(), types
+
+    def _sc_types_mode(self):
+        mode = next(k for k, v in TL.TYPE_MODES.items() if v == self.sc_type_box.get())
+        self.sc_types_open = mode != "all"                     # chosen just now: show the list to tick
+        self.vars["sc_types_mode"].set(mode)
+        self._sc_types_draw()
+
+    def _sc_types_tick(self, group=None):
+        """One type was ticked, or (group: its types) a whole group: all of them, or none when all were on."""
+        if group:
+            on = not all(self.sc_type_vars[c].get() for c in group)
+            for c in group:
+                self.sc_type_vars[c].set(on)
+        self.vars["sc_types"].set(json.dumps(sorted(c for c, v in self.sc_type_vars.items() if v.get())))
+        self.sc_type_said.config(text=self._sc_types_say())
+
+    def _sc_types_say(self):
+        mode, types = self._sc_types()
+        return "Tick the types you want. Until then every type counts." if mode == "only" and not types else "Tick the types you never want." if not types else TL.types_said(mode, types) + "."
+
+    def _sc_types_draw(self):
+        """Under the choice: what's chosen, and the list to tick while it's open."""
+        row = self.sc_type_row
+        for w in row.winfo_children():
+            w.destroy()
+        mode, types = self._sc_types()
+        if mode not in ("only", "not"):
+            row.grid_remove()
+            return
+        row.grid()
+        row.columnconfigure(0, weight=1)
+        self.sc_type_said = tk.Label(row, text=self._sc_types_say(), bg=CARD, fg=MUTED, font=("Segoe UI", 9), anchor="w", justify="left", wraplength=grown(190))
+        self.sc_type_said.grid(row=0, column=0, sticky="ew")
+        wraps_in(self.sc_type_said)
+        ttk.Button(row, text="Done" if self.sc_types_open else "Change", command=self._sc_types_toggle).grid(row=0, column=1, sticky="ne", padx=(8, 0))
+        if not self.sc_types_open:
+            return
+        box = tk.Frame(row, bg=CARD)
+        box.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(6, 0))
+        box.columnconfigure((0, 1), weight=1, uniform="t")
+        self.sc_type_vars, r = {}, 0
+        for name, classes in TL.type_groups(self.affixes.classes):
+            head = tk.Label(box, text=f"{name}  ·  all or none", bg=CARD, fg=ACCENT, font=("Segoe UI Semibold", 9), anchor="w", cursor="hand2")
+            head.grid(row=r, column=0, columnspan=2, sticky="w", pady=(8 if r else 0, 2))
+            head.bind("<Button-1>", lambda e, cs=tuple(classes): self._sc_types_tick(cs))
+            for i, c in enumerate(classes):
+                self.sc_type_vars[c] = tk.BooleanVar(value=c in types)
+                ttk.Checkbutton(box, text=c, variable=self.sc_type_vars[c], command=self._sc_types_tick).grid(row=r + 1 + i // 2, column=i % 2, sticky="w", pady=1)
+            r += 1 + (len(classes) + 1) // 2
+
+    def _sc_types_toggle(self):
+        self.sc_types_open = not self.sc_types_open
+        self._sc_types_draw()
 
     def _sc_results_card(self, right, row):
         c3, f3 = self._card(right, "RESULTS")
@@ -2930,9 +3003,7 @@ class App(tk.Tk):
         self._sc_add_row(row)
         self._sw_count()
         self._sc_best_fill()
-        why = f"{row['t1']} T1" if row["t1"] else "worth crafting on"
-        if row["level"] == "look" and row["t1"]:
-            why += ", worth crafting on"
+        why = ", ".join(x for x in (f"{row['t1']} T1" if row["t1"] else "", f"{row['dps']:,} DPS" if row["hard"] else "", "worth crafting on" if row["level"] == "look" else "") if x)
         n = len(self.sc_rows)
         if row["keep"]:
             self._tag(f"Keeper: {why}  ·  {n} read", GREEN)
@@ -2970,19 +3041,22 @@ class App(tk.Tk):
         except Exception as e:                       # a mod the lists can't read is no reason to lose the item
             log_error("scan", type(e), e, e.__traceback__)
             hint = {}
-        row = TL.scan_row(res, rule["min_t1"], rule["cls"])
+        row = TL.scan_row(res, rule["min_t1"])
+        d = hint.get("dps")
+        row["dps"] = round(d["total"]) if d else None
         raw = self._raw(text)
         if raw is not text:                          # the stash search in the game needs the name it has there
             row["name"] = next((ln.strip() for ln in raw.splitlines()[2:] if ln.strip()), row["name"])
         row.update(text=text, res=res, level=hint.get("level", ""), why=hint.get("text", ""), wants=[t for _l, _x, t in hint.get("wanted", ())],
                    room=sum(AP.rare_room(res).values()))
-        row["keep"] = row["keep"] or bool(rule.get("craft") and row["level"] == "look" and rule["cls"] in ("", row["cls"]))
+        row["hard"] = bool(hint.get("hard"))
+        row["keep"] = ((row["keep"] or bool(rule.get("craft") and row["level"] == "look") or bool(rule.get("dps") and row["hard"]))
+                       and TL.type_wanted(row["cls"], *rule.get("types", ("all", ()))))
         return row
 
     def _sc_rules(self):
         """The KEEPERS card, read on the main thread."""
-        cls = self.vars["sc_cls"].get()
-        return {"min_t1": self._num("sc_min_t1", 0, 6), "cls": "" if cls == "Any" else cls, "craft": bool(self.vars["sc_craft"].get())}
+        return {"min_t1": self._num("sc_min_t1", 0, 6), "types": self._sc_types(), "craft": bool(self.vars["sc_craft"].get()), "dps": bool(self.vars["sc_dps"].get())}
 
     def _sc_rejudge(self):
         """The rules changed: the items that were read already get a new verdict, nothing has to be read again."""
@@ -3136,7 +3210,7 @@ class App(tk.Tk):
 
     def _sc_sort(self, key):
         k, rev = self.sc_sort_key
-        self.sc_sort_key = (key, not rev if k == key else key in ("t1", "t2", "ilvl"))
+        self.sc_sort_key = (key, not rev if k == key else key in ("t1", "t2", "ilvl", "dps"))
         self._sc_refill()
 
     def _sc_selected(self):
@@ -8256,7 +8330,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         self.chk_sub.config(text="   ·   ".join(sub))
         mods = res["mods"]
         good = [m for m in mods if AX.tier_of(m) in (1, 2)]
-        lines = []
+        lines, dps = [], self._dps_said(res, text)
+        if dps:
+            lines.append(dps + ".")
         if mods:
             lines.append(f"{len(good)} of {len(mods)} mods are T1 or T2.")
         op = res.get("open", {})
@@ -8607,6 +8683,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         if (res["rarity"] or "").lower() == "unique" and res.get("name"):
             head = f"{self.thing(res['name'])}  ·  {head}"
         tk.Label(inner, text=head, bg=CARD, fg=TEXT, font=("Segoe UI Semibold", 10)).pack(anchor="w")
+        dps = self._dps_said(res, text)
+        if dps:
+            tk.Label(inner, text=dps, bg=CARD, fg=TEXT, font=("Segoe UI", 9)).pack(anchor="w", pady=(0, 2))
         for m in res["mods"]:
             tier = AX.tier_of(m)
             line(f"T{tier}" if tier else "?", self.tier_colors(tier), 4, self.item_lines(m["lines"], text) or [m["name"]],
@@ -8713,13 +8792,33 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         lines = [l.strip().lower() for l in (text or "").splitlines()]
         info = dict(info, corrupted=any(l in ("corrupted", "twice corrupted") for l in lines), mirrored="mirrored" in lines, sanctified="sanctified" in lines,
                     unidentified="unidentified" in lines)
+        d, bar = self._dps(info, text)
+        info.update(dps=d, bar=bar)
         one = self.pool.data[cls].get(base) or next(iter(self.pool.data[cls].values()))
         fams = PC.families(one, self.extra.names)
 
         def side_of(label):
             f = next((f for f in fams if AP.wanted_label(cls, self.extra.names[f.tiers[0][0]][1]) == label), None)
             return f.side if f else None
-        return AP.hint(info, side_of)
+        return dict(AP.hint(info, side_of), dps=d, hard=bool(d and bar and d["total"] >= bar))
+
+    def _dps(self, info, text):
+        """(what a copied attack weapon does at 20% quality, from how much on that's a lot for its type), (None, None) for everything else."""
+        cls = info.get("item_class")
+        if cls not in DP.CLASSES:
+            return None, None
+        if self.__dict__.get("base_stats") is None:
+            self.base_stats = PC.load_base_stats()
+        bars = self.__dict__.setdefault("_dps_bars", {})
+        if cls not in bars:
+            bars[cls] = DP.bars(self.pool.data.get(cls) or {}, self.extra.names, self.base_stats)
+        d = DP.of(info, text, self.base_stats)
+        return d, DP.bar(d, bars[cls]) if d else None
+
+    def _dps_said(self, info, text):
+        """One line for a weapon: "612 DPS (500 physical, 112 elemental) at 20% quality", "" for other items."""
+        d = self._dps(info, text)[0]
+        return f"{DP.words(d)}, at 20% quality" if d else ""
 
     def _ap_draw_item(self, info, text):
         box = self.ap_item
@@ -8741,6 +8840,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         tk.Frame(inner, bg="#3a3226", height=1).pack(fill="x", pady=5)
         tk.Label(inner, text=f"{(info.get('rarity') or '').capitalize()}  ·  Item Level: {info.get('ilvl') or '?'}",
                  bg=bg, fg="#7f7f7f", font=("Segoe UI", 9)).pack()
+        dps = self._dps_said(info, text)
+        if dps:
+            tk.Label(inner, text=dps, bg=bg, fg="#c8c8c8", font=("Segoe UI", 9), wraplength=self.BOX_W - 30, justify="center").pack()
         tk.Frame(inner, bg="#3a3226", height=1).pack(fill="x", pady=5)
         for mm in info.get("mods", []):
             row = tk.Frame(inner, bg=bg)
@@ -8831,12 +8933,14 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         fams = PC.families(one, self.extra.names)
         by = {(f.side, f.family): f for f in fams}
         keep = []
+        dps, bar = self._dps(info, text)
+        hard = bool(dps and bar and dps["total"] >= bar)              # then every damage stat on it counts, whatever its tier
         for mm in info.get("mods", []):
             f = by.get(((mm.get("kind") or "").lower(), mm.get("family")))
             if f is None or not mm.get("tier"):
                 continue
             label = AP.wanted_label(cls, " / ".join(mm.get("lines") or []))
-            if label and mm["tier"] <= AP.TOP:
+            if label and (mm["tier"] <= AP.TOP or hard and DP.is_damage(" / ".join(mm.get("lines") or []))):
                 keep.append((f, int(mm["tier"])))
         if not keep:
             return None
@@ -8857,20 +8961,35 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         keep = [(f, t) for f, t in keep if fam_of.get((f.side, f.family)) is not None]   # the planner knows them
         if not keep:
             return None
-        return {"info": info, "text": text, "cls": cls, "base": base, "ilvl": ilvl, "fams": fams, "keep": keep,
+        kept = {(f.side, f.family) for f, _t in keep}
+        lines = [l for mm in info.get("mods", []) if ((mm.get("kind") or "").lower(), mm.get("family")) in kept for l in mm.get("lines") or []]
+        wpn = {"dps": dps, "base": self.base_stats.get(base) or {}, "lines": lines + DP.runes(text)} if dps and cls in TR.CATEGORY else None
+        return {"info": info, "text": text, "cls": cls, "base": base, "ilvl": ilvl, "fams": fams, "keep": keep, "wpn": wpn,
                 "room": room, "pool": pool, "local": local, "cpd": cpd, "epc": epc, "fam_of": fam_of,
                 "rarity": (info.get("rarity") or "").lower(), "start": GD.item_from_analysis(info, pool),
                 "ess": self.__dict__.get("_g_ess") or self._g_essences(),
                 "league": (self.vars["league"].get() or "").strip(), "manual": bool(self.vars["league_manual"].get()),
                 "all_omens": bool(self.vars["g_all_omens"].get())}
 
-    def _ap_query(self, job, lines, rarity=None, sort="asc", own_base=False, dead=0):
+    @staticmethod
+    def _ap_floor(job, add=()):
+        """What a weapon like the job's does (poe2_dps.total): this one, or (add: stat lines) what its good stats and these do together. The weak ones are gone by then."""
+        w = job["wpn"]
+        made = DP.build(w["base"], w["lines"] + list(add)) if add else None
+        return DP.total(made) if made else w["dps"]
+
+    def _ap_query(self, job, lines, rarity=None, sort="asc", own_base=False, dead=0, add=(), share=DP.SHARE):
         """(trade query, []) for items of the job's kind (own_base: only on its base) with these stat lines (each its lowest accepted roll), or (None, the lines the site can't search for): what one without them costs says nothing."""
         index = job["index"]
+        lines, wpn = lines + list(add), job.get("wpn") and not own_base
+        if wpn:                                          # a weapon is held against others that hit as hard, not against its own base with the same damage stats (28 Dec 2026)
+            lines = [l for l in lines if not DP.is_damage(l) or l.endswith(" (fractured)")]
         q, _used, skipped = TR.finished_query(job["cls"], job["base"], job["ilvl"], [[l] for l in lines], len(lines),
                                               index, job["local"], own_base=own_base)
         if skipped:
             return None, skipped
+        if wpn:
+            q = TR.by_dps(q, job["cls"], DP.filters(self._ap_floor(job, add), share))
         q = TR.quality_at_most(q, job["cls"], TR.own_quality(job["text"]))
         n = dead + sum(l.endswith(" (fractured)") for l in lines)
         if n:                                            # exactly as many as the item has
@@ -8961,9 +9080,10 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 raise LookupError("the dearest listings share no extra stat from the list that still fits")
             out["ways"] = len(targets)
             for i, add in enumerate(targets):
-                lines = keep_lines + [PC.tier_lines(f, 2, job["ilvl"], names, "low")[0] for f in add]
+                more = [PC.tier_lines(f, 2, job["ilvl"], names, "low")[0] for f in add]
+                lines = keep_lines + more
                 say(f"Finish {i + 1} of {len(targets)}: checking what it sells for...")
-                q3, sk3 = self._ap_query(job, lines, rarity="rare", dead=dead)
+                q3, sk3 = self._ap_query(job, keep_lines, rarity="rare", dead=dead, add=more)
                 fin = {"add": add, "lines": lines, "sell": None, "sellers": 0, "url": "", "listed": False}
                 if not sk3:
                     _t3, rows3 = client.listings(q3, lg)
@@ -9052,8 +9172,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             if scope.get("plus4"):                       # what's sure to be on it afterwards: the level mod with one more, and nothing the essence can take off
                 mine = [(f, t, fr) for f, t, fr in mine if (f.side, f.family) not in scope["plus4"]]
             four = lambda l: re.sub(r"^\+3(?= to Level of all )", "+4", l) if scope.get("plus4") else l
-            q, skipped = self._ap_query(job, [four(own_line(f, t)) + (" (fractured)" if fr and not scope.get("plain") else "") for f, t, fr in mine] + limit + [line_of(f, AP.TOP) for f in add],
-                                        rarity=rarity, sort=sort, own_base=bool(scope.get("base")), dead=0 if scope.get("plain") else dead)
+            q, skipped = self._ap_query(job, [four(own_line(f, t)) + (" (fractured)" if fr and not scope.get("plain") else "") for f, t, fr in mine] + limit,
+                                        rarity=rarity, sort=sort, own_base=bool(scope.get("base")), dead=0 if scope.get("plain") else dead, add=[line_of(f, AP.TOP) for f in add],
+                                        share=DP.FEWER if scope.get("loose") else DP.SHARE)
             if skipped:
                 raise ValueError("the trade site can't search for " + skipped[0])
             if scope.get("plus4"):
@@ -9141,7 +9262,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 raise LookupError("every slot has a good stat already, so there's nothing to add")
             # 1. what the good ones like it also have: further and further away until enough are for sale
             scope, rows = {}, []
-            for scope in AP.scopes([t for _f, t in keep], frac):
+            for scope in ([{}, {"loose": True}] if job.get("wpn") else AP.scopes([t for _f, t in keep], frac)):
                 say("Looking at the best ones like yours..." if not scope else "Few like yours are for sale: looking further...")
                 _n, rows, _url = ask("items", scope, rarity="rare", sort="desc")
                 rows = [r for r in rows if r[0]]
@@ -9164,7 +9285,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                     out["as_is"], out["as_is_why"], out["as_is_url"] = *rest[:2], out["as_is_url"] if out["clean"] else rest[2]
             s2 = out["as_is"]
             value = s2["low"] if s2 and s2["sellers"] >= AP.MIN_SELLERS else None
-            if "type" not in self._ap_query(job, [line_of(*keep[0])])[0]["query"] and out["n"] >= AP.MIN_LISTINGS and free() >= 12:            # does its own base sell for more?
+            if not job.get("wpn") and "type" not in self._ap_query(job, [line_of(*keep[0])])[0]["query"] and out["n"] >= AP.MIN_LISTINGS and free() >= 12:            # does its own base sell for more?
                 try:
                     out["on_base"] = as_is(dict(scope, base=True, open=bool(out.get("open"))))[0]
                 except TR.RateLimited:
@@ -9284,7 +9405,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         if out["counts"]:
             tk.Label(self.ap_extras, text="WHAT IT CAN BECOME", bg=CARD, fg=ACCENT,
                      font=("Segoe UI Semibold", 9)).pack(anchor="w")
-            what = "with " + ("some of " if out.get("missing") else "") + "your stats"
+            what = "with about as much DPS or more" if job.get("wpn") else "with " + ("some of " if out.get("missing") else "") + "your stats"
             tk.Label(self.ap_extras, text=f"The {out['n']} dearest rare {AP.noun(job['cls'])} like yours {what} on the trade "
                                           f"site. Most also had:", bg=CARD, fg=MUTED, font=("Segoe UI", 9)).pack(
                 anchor="w", pady=(2, 4))
@@ -9316,6 +9437,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
     @staticmethod
     def _ap_kind(job):
         """What the search is for instead of the base: "any amulet", "any item of its kind with energy shield"."""
+        if job.get("wpn"):
+            return f"for {AP.noun(job['cls'])} with {DP.least(job['wpn']['dps'])} on any base"
         words = [w for k, w in (("ar", "armour"), ("ev", "evasion"), ("es", "energy shield")) if k in TR.defences(job["base"])]
         return f"for {AP.noun(job['cls'])} with {' and '.join(words)} on any base" if job["cls"] in TR.LOCAL_CLASSES else f"for {AP.noun(job['cls'])} on any base"
 
@@ -9374,19 +9497,22 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             text(card, "On its own base it sells for more, so start near that price.", ACCENT, ("Segoe UI Semibold", 10))
         if ob and value is not None:
             text(card, f"That's {self._ap_kind(job)}{' with as many open slots as yours' if out.get('open') else ''}. On its own base ({job['base']}): {money(ob['low'])} · {ob['sellers']} seller{'s' if ob['sellers'] != 1 else ''}.", MUTED, ("Segoe UI", 9))
+        if job.get("wpn") and value is not None:
+            text(card, f"That's {self._ap_kind(job)}{' and as many open slots as yours' if out.get('open') else ''}. The trade site counts every weapon at 20% quality.", MUTED, ("Segoe UI", 9))
         if out.get("breach") and value is not None:
             text(card, f"These are prices of {AP.noun(job['cls'])} with +20% to maximum quality, too.", MUTED, ("Segoe UI", 9))
         if out.get("dead"):
             text(card, f"Yours has {'a fractured stat' if out['dead'] == 1 else str(out['dead']) + ' fractured stats'} nobody looks for. It can't be taken off, so these prices are of items with as many fractures.", ORANGE, ("Segoe UI", 9))
         if out.get("missing") and value is not None:
             text(card, f"Too few like yours are for sale. These prices are of items without your {' and '.join(out['missing'])}, so yours should bring more.", ORANGE, ("Segoe UI", 9))
-        elif value is not None and out.get("weak") and job["rarity"] == "rare":
+        elif value is not None and out.get("weak") and job["rarity"] == "rare" and not job.get("wpn"):          # a weapon is sold for what it does, weak stats and all
             n = out["weak"]
             text(card, f"Yours has {n} weak stat{'s' if n != 1 else ''} that a crafter has to take off first, so it can bring less than clean ones.", ORANGE, ("Segoe UI", 9))
         elif value is not None and not out.get("open") and not clean and job["rarity"] == "rare" and sum(job["room"].values()) >= 2:
             text(card, "Too few with as many open slots as yours are for sale, so this is the price of fuller ones. With less to take off, yours should bring more.", ORANGE, ("Segoe UI", 9))
         elif (out.get("scope") or {}).get("loose"):
-            text(card, "Few like yours are for sale, so these prices are of items with your stats at T2 or better.", MUTED, ("Segoe UI", 9))
+            text(card, "Few like yours are for sale, so these prices are of weapons with up to 15% less DPS." if job.get("wpn") else
+                 "Few like yours are for sale, so these prices are of items with your stats at T2 or better.", MUTED, ("Segoe UI", 9))
         if out.get("plus4_missed"):
             text(card, "The trade site has no room for more questions now, so making it +4 wasn't checked. Try again in a few minutes.", ORANGE, ("Segoe UI", 9))
         if fins and out["error"]:

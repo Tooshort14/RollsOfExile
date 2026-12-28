@@ -247,10 +247,10 @@ class Stash:
     def click(s,*a): raise AssertionError("the scanner must never click")
     def copy(s,at):
         clip["t"]=GRID.get(at,"")
-def scan(cells, min_t1=1, cls=""):
+def scan(cells, min_t1=1, types=("all", set())):
     global GAME; GAME=Stash(); actions.clear(); drain(); a.sc_rows=[]
     a.stop_event.clear(); a.pause_event.clear()
-    a._sc_run(dict(copy_ms=1,dry_run=False,min_t1=min_t1,cls=cls),[(r,c)+at_cell(r,c) for r,c in cells])
+    a._sc_run(dict(copy_ms=1,dry_run=False,min_t1=min_t1,types=types),[(r,c)+at_cell(r,c) for r,c in cells])
     return drain()
 good=Game("Rare",[HIT,P2,S1]).text(); meh=Game("Rare",[P1,S2]).text(); norm=Game("Normal").text()
 GRID.update({at_cell(0,0):good, at_cell(0,1):good, at_cell(1,0):good, at_cell(1,1):good,   # one 2x2 item
@@ -263,7 +263,7 @@ check([r["keep"] for r in rows]==[True,False,False] and rows[0]["t1"]>=1, "keepe
 check(sum(1 for x in msgs if x[0]=="wcell_sc" and x[3]=="skip")==1, "empty cell marked empty")
 check(not any(x[0]=="click" for x in actions), "scanner never clicks")
 check("3 item(s)" in done[3] and "1 keeper" in done[3], "scan summary")
-msgs=scan([(0,0)],cls="Rings")
+msgs=scan([(0,0)],types=("only",{"Rings"}))
 check(not [x[1] for x in msgs if x[0]=="sc_row"][0]["keep"], "item type filter")
 # full cells must not look empty because something else has Ctrl+Alt+C (a player's report, 25 Dec 2026; the slow games are in smoke_bench_runs.py)
 APP=sys.modules["poe2_roller"]; real=APP.send_copy; a._plain_copy=None; APP.KY.copy_taken=lambda: False; APP.VO.game_in_front=lambda: True

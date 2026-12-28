@@ -126,7 +126,8 @@ def weak(info, keep):
 def hint(info, side_of=None):
     """The instant line for an item (poe2_affixes.analyze_item output). side_of(label) -> "prefix"/"suffix"/None:
     where a required stat would go, so 'room for movement speed' can be judged. Returns {"level": "look"/"maybe"/
-    "no"/"", "wanted": [(label, line, tier)], "text"}. Offline: the built-in lists only, no prices."""
+    "no"/"", "wanted": [(label, line, tier)], "text"}. Offline: the built-in lists only, no prices. info["dps"], info["bar"]: what an
+    attack weapon does (poe2_dps.of) and from how much on that's a lot for its type."""
     cls = info.get("item_class") or ""
     if cls not in WANTED:
         return {"level": "", "wanted": [], "text": f"No built-in list for {noun(cls)} yet: Appraise still asks the "
@@ -162,20 +163,24 @@ def hint(info, side_of=None):
             return {"level": "no", "wanted": got, "text": f"{noun(cls).capitalize()} need {need}, and there's no room "
                                                           "to add it."}
     labels = ", ".join(dict.fromkeys(lb for lb, _l, _t in got))
+    d, bar = info.get("dps"), info.get("bar")          # attack weapons (poe2_dps): four T3 damage stats can hit harder than two T1
+    hard = f"Hits hard: {d['total']:,.0f} DPS at 20% quality ({bar:,} or more is a lot for {'physical' if d['phys'] >= 0.75 * d['total'] else 'elemental'} {noun(cls)})" if d and bar and d["total"] >= bar else ""
+    if hard and len(got) < 2:
+        return {"level": "look" if room > 0 else "full", "wanted": got, "text": f"{hard}, room for {room} more." if room > 0 else f"{hard}. It's full: price it as it is."}
     more = f"room for {room} more" if room > 0 else "no room for more"
     if len(got) >= 2 and room > 0:
         return {"level": "look", "wanted": got, "text": f"Worth a look: {len(got)} top-tier stats players want on "
-                                                        f"{noun(cls)} ({labels}), {more}."}
+                                                        f"{noun(cls)} ({labels}), {more}." + (f" {hard}." if hard else "")}
     if len(got) == 1 and room > 0:
         return {"level": "maybe", "wanted": got, "text": f"Maybe: 1 top-tier stat players want on {noun(cls)} "
                                                          f"({labels}), {more}."}
     bad = len(info.get("mods", [])) - len(got) - sum("fractured" in (m.get("flags") or "").lower() and not (m.get("tier") and m["tier"] <= TOP and wanted_label(cls, " / ".join(m.get("lines") or [])))
                                                      for m in info.get("mods", []))
     if got and bad > 0:
-        return {"level": "full", "wanted": got, "text": f"Good stats ({labels}). It's full, but crafting can swap out its {bad} weaker stat{'s' if bad != 1 else ''}: Appraise says if that pays."}
+        return {"level": "full", "wanted": got, "text": f"Good stats ({labels}). It's full, but crafting can swap out its {bad} weaker stat{'s' if bad != 1 else ''}: Appraise says if that pays." + (f" {hard}." if hard else "")}
     if got:
         return {"level": "full", "wanted": got, "text": f"Good stats ({labels}) but no room to add more: price it as "
-                                                        "it is."}
+                                                        "it is." + (f" {hard}." if hard else "")}
     return {"level": "no", "wanted": [], "text": f"Probably not worth crafting on: no top-tier stat from the list for "
                                                  f"{noun(cls)}."}
 

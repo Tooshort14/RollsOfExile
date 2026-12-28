@@ -614,6 +614,33 @@ def scan_row(res, min_t1=1, cls_filter=""):
             "advanced": res.get("advanced", False)}
 
 
+TYPE_MODES = {"all": "Every type", "only": "Only these", "not": "All but these"}
+TYPE_GROUPS = (("Jewellery", ("Amulets", "Belts", "Rings")),
+               ("Armour", ("Body Armours", "Boots", "Bucklers", "Crest Shields", "Foci", "Gloves", "Helmets", "Quivers", "Targes", "Tower Shields")),
+               ("Weapons", ("Bows", "Claws", "Crossbows", "Daggers", "Flails", "One Hand Axes", "One Hand Maces", "One Hand Swords", "Quarterstaves", "Sceptres", "Spears",
+                            "Staves", "Talismans", "Traps", "Two Hand Axes", "Two Hand Maces", "Two Hand Swords", "Wands")))
+
+
+def type_groups(classes):
+    """[(group, its item types)] of all of them; what isn't in a group yet comes under Other."""
+    known = {c for _g, cs in TYPE_GROUPS for c in cs}
+    out = [(g, [c for c in cs if c in classes]) for g, cs in TYPE_GROUPS] + [("Other", sorted(c for c in classes if c not in known))]
+    return [(g, cs) for g, cs in out if cs]
+
+
+def type_wanted(cls, mode, types):
+    """Can an item of this type be a keeper? "only" with nothing chosen yet counts every type: an empty list isn't a wish for nothing."""
+    return cls in types or not types if mode == "only" else cls not in types if mode == "not" else True
+
+
+def types_said(mode, types, most=3):
+    """The choice in a few words: "Only Rings, Belts and 2 more"."""
+    if mode not in ("only", "not") or not types:
+        return TYPE_MODES["all"]
+    names = sorted(types)
+    return ("Only " if mode == "only" else "All but ") + (", ".join(names[:most]) + f" and {len(names) - most} more" if len(names) > most else " and ".join([", ".join(names[:-1])] * (len(names) > 1) + names[-1:]))
+
+
 def keeper_searches(rows, limit=250):
     """[(stash search text, how many keepers it lights up)]: by their item names (a rare's name is its own; a magic item's name carries
     its mods), the best keepers first (most T1, then T2), each text within the character limit. A name that is too long alone is left out. A name

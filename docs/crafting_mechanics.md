@@ -162,6 +162,8 @@ lightning / chaos resistance; can't make two of the same type (1.0 notes).
 - What becomes what (poe2db.tw Blazing Flux, "Mod Equivalencies", read 28 Dec 2026): the three elements swap tier for tier. Chaos has six tiers for their eight:
   6-10 -> 4-7, 11-15 -> 8-11, 16-20 -> 12-15, 21-25 and 26-30 -> 16-19, 31-35 and 36-40 -> 20-23, 41-45 -> 24-27. It can also take the Well's "Fire and Chaos" resistances (not in the planner).
 - Open: does swapping there and back roll a new number in the same tier? Two videos say so, a Reddit poster says no. Not tried in the game.
+- Weapon DPS (28 Dec 2026, read off real listings on the trade site): it counts every weapon at 20% quality, more only when it has more. Quality multiplies all physical damage on the weapon at the end
+  (220-510 at 1.00 a second is 438); fire, cold, lightning and chaos damage don't change with it.
 - Quality (28 Dec 2026): since 1.0 only the item level decides how much one orb gives, not the rarity, so it comes last. Whetstone: martial weapons; Etcher: wands, staves, sceptres; Scrap: armour.
 - Astrid's Creativity, a rune: "Can have 1 additional Crafted Modifier" (pathofexile2.th.gl, read 28 Dec 2026). The app reads that line on a copied item. Its real copied text wasn't seen yet.
 - Trade site: a normal ("explicit") filter also finds a stat from an essence (+3 to Level of all Attack Skills: 9,939 as explicit, 9,940 as crafted; tried on the site, 28 Dec 2026).
