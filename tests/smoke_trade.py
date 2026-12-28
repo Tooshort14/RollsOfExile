@@ -464,4 +464,9 @@ import poe2_market as MK_
 q = MK_.relaxed({"query": like("Amulets", "Bloodstone Amulet", FR_ + RES_ + MANA_)}, 2)["query"]["stats"]
 check(q[0]["type"] == "and" and {f["id"] for f in q[0]["filters"]} == {"fractured.stat_3299347043", TR.FRACTURES, TR.EMPTY_ANY} and q[1]["value"] == {"min": 1} and "explicit.stat_1050105434" in [f["id"] for f in q[1]["filters"]], ("one stat less: never the fractured one", q))
 check(all(k in TR.CLEAN for k in ("corrupted", "mirrored", "sanctified")), "nothing can be crafted on those")
+TWICE = {"query": {"stats": [{"type": "and", "filters": [{"id": "explicit.a"}, {"id": "explicit.b"}, {"id": TR.FRACTURES, "value": {"min": 1, "max": 1}}]}, {"type": "count", "value": {"min": 1}, "filters": [{"id": "fractured.c"}, {"id": "fractured.d"}]}]}}
+q = MK_.relaxed(TWICE, 2)["query"]["stats"]
+check([[f["id"] for f in g["filters"]] for g in q] == [[TR.FRACTURES], ["fractured.c", "fractured.d"], ["explicit.a", "explicit.b"]] and q[2]["value"] == {"min": 1}, ("a fractured stat the site lists twice (Spirit) still has to be there", q))
+q = like("Amulets", "Bloodstone Amulet", RES_); check(part(q, "misc_filters")["corrupted"] == {"option": "false"}, q)
+q = like("Amulets", "Bloodstone Amulet", RES_ + "--------\nCorrupted\n"); check(part(q, "misc_filters")["corrupted"] == {"option": "true"}, ("a corrupted one is held against corrupted ones", q))
 print("like for like: ok")

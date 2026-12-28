@@ -215,6 +215,9 @@ def build_query(text, index, pct=90, category_weapon=False, own_base=False):
             q = by_kind(q, info.get("item_class"), base)
         n = sum("fractured" in str(b.get("flags") or "").lower() for b in info.get("blocks") or []) or sum(k == "fractured" for _l, k in lines)
         q = fractures(q, n, bool(info.get("blocks")) or n == 1)           # copied without details a mod with two lines looks like two
+        marks = {l.strip() for l in (text or "").splitlines()}
+        own = {"corrupted": bool(marks & {"Corrupted", "Twice Corrupted"}), "mirrored": "Mirrored" in marks, "sanctified": "Sanctified" in marks}
+        q["query"].setdefault("filters", {}).setdefault("misc_filters", {"filters": {}})["filters"].update({k: {"option": str(v).lower()} for k, v in own.items()})       # corrupted with corrupted
         own = _QUALITY.search(text or "")
         q = quality_at_most(q, info.get("item_class"), own.group(1) if own else 0)
         if info.get("blocks") and (info.get("rarity") or "").lower() == "rare" and not own_base:

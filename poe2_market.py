@@ -36,12 +36,14 @@ def relaxed(query, need):
     singles, others = _stats_of(q)
     frac = [f for f in singles if f["id"].startswith("fractured.")]
     counts = [f for f in singles if f["id"].startswith("pseudo.pseudo_number_of_")]          # how many fractures, how many open slots: no stats of the item, they always hold
-    singles, need = [f for f in singles if f not in frac and f not in counts], max(0, need - len(frac))
+    twice = [g for g in others if all(f["id"].startswith("fractured.") for f in g.get("filters") or [{"id": ""}])]        # one the site lists twice (Spirit): any one of the two, but one it has to be
+    others = [g for g in others if g not in twice]
+    singles, need = [f for f in singles if f not in frac and f not in counts], max(0, need - len(frac) - len(twice))
     frac += counts
     filters = [dict(f) for f in singles]
     for g in others:                       # a stat the site has twice with the same words: an item has one of the two, so it counts once
         filters += [dict(f) for f in g.get("filters") or []]
-    q["query"]["stats"] = ([{"type": "and", "filters": frac}] if frac else []) + ([{"type": "count", "value": {"min": need}, "filters": filters}] if need or not frac else [])
+    q["query"]["stats"] = ([{"type": "and", "filters": frac}] if frac else []) + twice + ([{"type": "count", "value": {"min": need}, "filters": filters}] if need or not (frac or twice) else [])
     return q
 
 
