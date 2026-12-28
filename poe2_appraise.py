@@ -246,17 +246,36 @@ def any_plan(fins, value=None):
     return [f["add"][0] for f in pick], low["sell"], low["sellers"]
 
 
-def scopes(tiers, fractured, any_base):
-    """Where to look for items like this one, the closest first; the next one only when too few are for sale. {}: the same base with your stats at their
-    tier. "any": every base of the item type. "loose": T2 is enough. "only": i: with this one of your stats alone (the fractured one first: it can't be
-    lost), so what it finds is worth less than yours. any_base: whether the trade site has a name for the item type."""
-    wide = {"any": True} if any_base else {}
-    out = [{}] + ([wide] if wide else [])
-    if 1 in tiers:
-        out.append(dict(wide, loose=True))
-    if len(tiers) > 1:
-        out += [dict(wide, only=i) for i in sorted(range(len(tiers)), key=lambda i: not fractured[i])]
-    return out
+def quick_price(rows):
+    """What it would sell for soon: the average of the three cheapest sellers. [(price, seller)] -> {"low", "sellers"} or None. The five cheapest say too much when few are for sale:
+    one with the stats of the owner's amulet and life was listed for 10 Chaos and for 3, 8, 11 and 15 Divine (27 Dec 2026)."""
+    best = {}
+    for v, who in rows:
+        if v is not None and v >= 0:
+            best[who] = min(v, best.get(who, v))
+    v = sorted(best.values())
+    return {"low": sum(v[:3]) / len(v[:3]), "sellers": len(v)} if v else None
+
+
+def fill_hits(fins, value):
+    """The stats worth stopping for when the open slots are filled: [(Fam, price)] of those asked alone that sell for more than the item does now."""
+    return [(f["add"][0], f["sell"]) for f in fins if len(f["add"]) == 1 and not f.get("any") and f["sell"] is not None and f["sellers"] >= MIN_SELLERS and f["sell"] > value]
+
+
+def fill_verdict(r):
+    """The verdict for poe2_guide.fill_up()."""
+    if r["gain"] <= 0:
+        return "no", "the orbs cost more than it brings on average"
+    return ("worth" if r["p"] >= 0.9 else "gamble"), "without a hit you lose only the orbs: what's on it stays"
+
+
+def scopes(tiers, fractured):
+    """Where to look for items like this one, the closest first; the next one only when too few are for sale. {}: with your stats at their tier, a fractured one fractured, too, on every
+    base of its kind (poe2_trade.by_kind). "loose": T2 is enough. "only": i: with this one of your stats alone (the fractured one first: it's what costs the
+    most). "plain": fractured or not. What the last two find is worth less than yours."""
+    alone = [{"only": i} for i in range(len(tiers))] if len(tiers) > 1 else []
+    return [{}] + ([{"loose": True}] if 1 in tiers else []) + [a for a in alone if fractured[a["only"]]] + ([{"plain": True}] if any(fractured) else []) + \
+        [a for a in alone if not fractured[a["only"]]]
 
 
 def rough(v, missing):
@@ -321,6 +340,8 @@ def finish_order(f):
 def safest(f):
     """Sort key for the Appraise page: like finish_order, but of the gambles the one that loses the least with bad luck comes first."""
     order, left = finish_order(f)
+    if f.get("fill"):
+        return order, f["fill"]["most"] if f["verdict"][0] == "gamble" else -f["fill"]["gain"]
     return order, (f["bad"] - f["sell"] if f.get("bad") is not None else float("inf")) if f["verdict"][0] == "gamble" and f.get("sell") is not None else left
 
 

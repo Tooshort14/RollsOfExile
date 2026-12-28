@@ -31,13 +31,17 @@ def _stats_of(query):
 
 
 def relaxed(query, need):
-    """The query with its stats turned into one count group: any `need` of them must match."""
+    """The query with its stats turned into one count group: any `need` of them must match. A fractured stat always has to be there: it is what costs the most (the owner, 27 Dec 2026)."""
     q = copy.deepcopy(query)
     singles, others = _stats_of(q)
+    frac = [f for f in singles if f["id"].startswith("fractured.")]
+    counts = [f for f in singles if f["id"].startswith("pseudo.pseudo_number_of_")]          # how many fractures, how many open slots: no stats of the item, they always hold
+    singles, need = [f for f in singles if f not in frac and f not in counts], max(0, need - len(frac))
+    frac += counts
     filters = [dict(f) for f in singles]
     for g in others:                       # a stat the site has twice with the same words: an item has one of the two, so it counts once
         filters += [dict(f) for f in g.get("filters") or []]
-    q["query"]["stats"] = [{"type": "count", "value": {"min": need}, "filters": filters}]
+    q["query"]["stats"] = ([{"type": "and", "filters": frac}] if frac else []) + ([{"type": "count", "value": {"min": need}, "filters": filters}] if need or not frac else [])
     return q
 
 

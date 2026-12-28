@@ -108,10 +108,19 @@ def compare_queries(row, pct=85):
         q = dict(base, stats=[{"type": "and", "filters": stats}])
         if row["base"]:
             q["type"] = row["base"]                # the trade site gives magic items' base too
+        cls = next((c for c, names in TR.bases().items() if row["base"] in names), "")
+        frac = [f for f in stats if f["id"].startswith("fractured.")]          # always has to be there: it's what costs the most
+        own = next((int(v) for p in it.get("properties") or [] if str(p.get("name") or "").startswith("Quality") for v in re.findall(r"\d+", str(p.get("values") or ""))[:1]), 0)
+        whole = TR.quality_at_most(TR.fractures(TR.by_kind({"query": q}, cls, row["base"]), len(frac)), cls, own)
+        if rar == "rare":
+            whole = TR.a_base(whole, cls, len(stats))
+        q = whole["query"]
+        rest, frac = [f for f in stats if f not in frac], frac + [f for f in q["stats"][0]["filters"] if f not in stats]
+        must = len([f for f in stats if f not in rest])
         out = [("all its stats", {"query": q, "sort": {"price": "asc"}})]
         for k in range(len(stats) - 1, max(0, len(stats) - 3), -1):
-            if k >= 1:
-                qq = dict(q, stats=[{"type": "count", "value": {"min": k}, "filters": stats}])
+            if k >= 1 and k >= must:
+                qq = dict(q, stats=([{"type": "and", "filters": frac}] if frac else []) + ([{"type": "count", "value": {"min": k - must}, "filters": rest}] if k > must else []))
                 out.append((f"{k} of its {len(stats)} stats", {"query": qq, "sort": {"price": "asc"}}))
         return out
     return []

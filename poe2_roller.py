@@ -8530,9 +8530,10 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         self.ap_btn.pack(side="left")
         InfoIcon(bar, "1. The built-in lists say at once if the item has top-tier stats players want (no prices).\n"
                       "2. The trade site: the dearest rares with your stats, and which other stats most of them have. That picks what "
-                      "to add. Few like yours for sale? Then it looks at other bases, a tier lower, and one of your stats at a time, and says so.\n"
+                      "to add. A fractured stat only counts when it's fractured there, too. It looks at every base of the same kind (all amulets, all energy shield body armours). "
+                      "Few like yours for sale? Then a tier lower, and one of your stats at a time, and it says so.\n"
                       "3. The trade site says what a finished one sells for, with the number of sellers, and the Craft planner what "
-                      "finishing yours costs (average and unlucky), with the steps.\n"
+                      "finishing yours costs (average and unlucky), with the steps. A price here is the average of the three cheapest sellers.\n"
                       "Worth crafting = a finished one sells for more than your item is worth now plus even an unlucky craft (9 in 10 cost "
                       "less). A gamble = more than your item plus an average craft only. Too few sellers = Unknown.\n"
                       f"Up to about 10 searches on the trade site per click. It only allows 30 questions in ten minutes, two for each search. Stat lists: {AP.WANTED_REV}, "
@@ -8713,11 +8714,11 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 "league": (self.vars["league"].get() or "").strip(), "manual": bool(self.vars["league_manual"].get()),
                 "all_omens": bool(self.vars["g_all_omens"].get())}
 
-    def _ap_query(self, job, lines, rarity=None, sort="asc"):
-        """(trade query, []) for the job's base with these stat lines (each its lowest accepted roll), or (None, the lines the site can't search for): what one without them costs says nothing."""
+    def _ap_query(self, job, lines, rarity=None, sort="asc", own_base=False):
+        """(trade query, []) for items of the job's kind (own_base: only on its base) with these stat lines (each its lowest accepted roll), or (None, the lines the site can't search for): what one without them costs says nothing."""
         index = job["index"]
         q, _used, skipped = TR.finished_query(job["cls"], job["base"], job["ilvl"], [[l] for l in lines], len(lines),
-                                              index, job["local"])
+                                              index, job["local"], own_base=own_base)
         if skipped:
             return None, skipped
         if rarity:
@@ -8757,7 +8758,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             lg = lg or "Standard"
             out["league"] = lg
             job["index"] = TR.StatIndex(TR.load_stats(os.path.join(DATA_DIR, "trade_stats.json")))
-            keep_lines = [PC.tier_lines(f, t, job["ilvl"], names, "low")[0] for f, t in job["keep"]]
+            locked = {(mm.get("kind") or "").lower() + (mm.get("family") or "") for mm in job["info"].get("mods", []) if "fractured" in (mm.get("flags") or "").lower()}
+            keep_lines = [PC.tier_lines(f, t, job["ilvl"], names, "low")[0] + (" (fractured)" if f.side + f.family in locked else "") for f, t in job["keep"]]
             client.book(9 if sum(job["room"].values()) > 0 else 2)       # room for all of it: half an appraisal can say the opposite of a whole one
             if sum(job["room"].values()) <= 0:   # no open slot: nothing to add, only a price as it is
                 q2, skipped = self._ap_query(job, keep_lines, rarity=job["rarity"] if job["rarity"] in ("magic", "rare")
@@ -8865,38 +8867,32 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         label = self._ap_name
         locked = {(mm.get("kind") or "").lower() + (mm.get("family") or "") for mm in job["info"].get("mods", []) if "fractured" in (mm.get("flags") or "").lower()}
         frac = [f.side + f.family in locked for f, _t in keep]
-        category = UG.CATEGORY.get(job["cls"])
 
         def price(nm):
             v = self._g_price(nm, prices)
             return med_omen if v is None and job["all_omens"] and nm.startswith("Omen") else v
 
         def summary(rows):
-            """seller_summary in Divine Orbs of [(price, seller)]"""
+            """AP.quick_price in Divine Orbs of [(price, seller)]"""
             out_ = []
             for p, who in rows:
                 c = TR.to_chaos(p, cpd, epc, prices) if p else None
                 out_.append((c / cpd if c is not None and cpd else None, who))
-            return TR.seller_summary(out_)
+            return AP.quick_price(out_)
 
         def ask(what, scope, add=(), rarity=None, sort="asc"):
             """(how many there are, rows, link) for the item with these stats more. what: the client's "items" or "listings"."""
             mine = [(f, max(t, AP.TOP) if scope.get("loose") else t, fr) for i, ((f, t), fr) in enumerate(zip(keep, frac)) if scope.get("only", i) == i]
-            q, skipped = self._ap_query(job, [line_of(f, t) for f, t, _fr in mine] + [line_of(f, AP.TOP) for f in add], rarity=rarity, sort=sort)
+            q, skipped = self._ap_query(job, [line_of(f, t) + (" (fractured)" if fr and not scope.get("plain") else "") for f, t, fr in mine] + [line_of(f, AP.TOP) for f in add],
+                                        rarity=rarity, sort=sort, own_base=bool(scope.get("base")))
             if skipped:
                 raise ValueError("the trade site can't search for " + skipped[0])
-            if scope.get("any"):
-                q = TR.any_base(q, category)
-            plain_q = q
-            for f, t, fr in mine:
-                if fr:
-                    q = TR.fractured_too(q, line_of(f, t), job["index"], job["local"])
-            get = lambda q_: getattr(client, what)(q_, lg, *([20] if what == "items" else []))
+            if scope.get("open"):                        # as clean as this one: nothing to take off first
+                q = TR.with_room(q, job["room"])
             try:
-                total, rows = get(q)
-            except TR.TooComplex:
-                q = plain_q
-                total, rows = get(q)
+                total, rows = getattr(client, what)(q, lg, *([20] if what == "items" else []))
+            except TR.TooComplex:                        # too many parts for the site without a login: nothing is known from this one
+                total, rows = 0, []
             return total, rows, TR.search_url(q, lg)
 
         out = {"job": job, "error": "", "counts": [], "n": 0, "as_is": None, "as_is_why": "not asked", "finishes": [], "ways": 0, "scope": {}, "missing": [], "deep": True}
@@ -8926,19 +8922,32 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 raise LookupError("every slot has a good stat already, so there's nothing to add")
             # 1. what the good ones like it also have: further and further away until enough are for sale
             scope, rows = {}, []
-            for scope in AP.scopes([t for _f, t in keep], frac, bool(category)):
+            for scope in AP.scopes([t for _f, t in keep], frac):
                 say("Looking at the best ones like yours..." if not scope else "Few like yours are for sale: looking further...")
                 _n, rows, _url = ask("items", scope, rarity="rare", sort="desc")
                 rows = [r for r in rows if r[0]]
                 if len(rows) >= AP.MIN_LISTINGS:
                     break
             out["scope"], out["n"] = scope, len(rows)
-            out["missing"] = [label(f) for i, (f, _t) in enumerate(keep) if scope.get("only", i) != i]
+            out["missing"] = [("fractured " if fr else "") + label(f) for i, ((f, _t), fr) in enumerate(zip(keep, frac)) if scope.get("only", i) != i or fr and scope.get("plain")]
             # 2. what it sells for as it is
             say("Pricing it as it is...")
-            out["as_is"], out["as_is_why"], out["as_is_url"] = as_is(scope)
+            full = None                                  # what ones with the same stats sell for, however full they are
+            if job["rarity"] == "rare" and sum(job["room"].values()):          # first those with as many open slots: that's what makes a base
+                out["as_is"], out["as_is_why"], out["as_is_url"] = as_is(dict(scope, open=True))
+                out["open"] = bool(out["as_is"]) and out["as_is"]["sellers"] >= AP.MIN_SELLERS
+            if not out.get("open") or free() >= 14:
+                rest = as_is(scope)
+                full = rest[0]["low"] if rest[0] and rest[0]["sellers"] >= AP.MIN_SELLERS else None
+                if not out.get("open"):
+                    out["as_is"], out["as_is_why"], out["as_is_url"] = rest
             s2 = out["as_is"]
             value = s2["low"] if s2 and s2["sellers"] >= AP.MIN_SELLERS else None
+            if "type" not in self._ap_query(job, [line_of(*keep[0])])[0]["query"] and out["n"] >= AP.MIN_LISTINGS and free() >= 12:            # does its own base sell for more?
+                try:
+                    out["on_base"] = as_is(dict(scope, base=True, open=bool(out.get("open"))))[0]
+                except TR.RateLimited:
+                    pass
             if out["n"] < AP.MIN_LISTINGS:
                 raise LookupError(("nothing" if not out["n"] else "only 1 item" if out["n"] == 1 else f"only {out['n']} items") + " like yours for sale: too few to learn what sells")
             out["counts"] = AP.extra_counts([r[2] for r in rows], job["fams"], job["cls"], {(f.side, f.family) for f, _t in keep}, names)
@@ -8964,22 +8973,40 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                         break
                     raise
                 s3, fin["listed"] = summary(got), bool(got)
+                if (not s3 or s3["sellers"] < AP.MIN_SELLERS) and any(frac) and not scope.get("plain") and free() >= 4:             # hardly any fractured one is finished: a normal one says the least it brings
+                    try:
+                        _n, got, url = ask("listings", dict(scope, plain=True), add, rarity="rare")
+                        s4 = summary(got)
+                        if s4 and s4["sellers"] >= AP.MIN_SELLERS:
+                            s3, fin["url"], fin["listed"] = s4, url, True
+                            fin["missing"] = ["fractured " + label(f) for (f, _t), fr in zip(keep, frac) if fr]
+                    except (ValueError, TR.RateLimited):
+                        pass
                 if s3:
                     fin["sell"], fin["sellers"] = s3["low"], s3["sellers"]
                 fins.append(fin)
             first_good = AP.any_plan(fins, value)
             if first_good:                               # cheaper than one certain stat, and nothing more to ask
-                fins.insert(0, {"add": first_good[0], "any": True, "sell": first_good[1], "sellers": first_good[2], "url": "", "listed": True, "value": value, "cost": None, "bad": None,
+                fins.insert(0, {"add": first_good[0], "any": True, "missing": sorted({x for f in fins if len(f["add"]) == 1 and f["add"][0] in first_good[0] for x in f.get("missing") or ()}), "sell": first_good[1], "sellers": first_good[2], "url": "", "listed": True, "value": value, "cost": None, "bad": None,
                                 "p": 0.0, "uses": [], "unknown": []})
+            hits = AP.fill_hits(fins, value) if value is not None else []
+            fill = GD.fill_up(job["pool"], job["start"], [({t[0] for t in f.tiers[:max(1, f.depth_at(AP.TOP, job["ilvl"]))]}, sell) for f, sell in hits], value, price, full=full) if hits else None
+            if fill:                                     # the cheap try: orbs into the open slots, nothing repaired
+                fins.append({"add": [f for f, _s in hits], "hits": hits, "fill": fill, "sell": fill["sell"], "sellers": min(f["sellers"] for f in fins if f["add"][0] in [h for h, _s in hits] and len(f["add"]) == 1),
+                             "url": "", "listed": True, "value": value, "cost": value + fill["cost"], "bad": value + fill["most"], "full": min(value, full) if full is not None else value, "p": fill["p"], "uses": [], "unknown": [],
+                             "missing": sorted({x for f in fins if len(f["add"]) == 1 and f["add"][0] in [h for h, _s in hits] for x in f.get("missing") or ()}), "verdict": ("", "")})
+                fins[-1]["verdict"] = AP.rough(AP.fill_verdict(fill), out["missing"] or fins[-1]["missing"])
             # 4. what the crafting costs. Not asked for one that sells for no more than yours does now
             for i, fin in enumerate(fins):
+                if fin.get("fill"):
+                    continue
                 if value is not None and fin["sell"] is not None and fin["sellers"] >= AP.MIN_SELLERS and fin["sell"] <= value:
-                    fin["verdict"] = AP.rough(("no", "it sells for no more than yours does now"), out["missing"])
+                    fin["verdict"] = AP.rough(("no", "it sells for no more than yours does now"), out["missing"] or fin.get("missing") or [])
                     continue
                 say(f"Working out what the crafting costs ({i + 1} of {len(fins)}). This can take a minute...")
                 self._ap_craft(job, fin, price, value)
                 fin["verdict"] = AP.rough(AP.verdict(fin["cost"], fin["bad"], fin["sell"], fin["sellers"], fin["unknown"], own=value is not None, listed=fin["listed"]) if not fin.get("far")
-                                          else ("no", "the crafting costs far more than it sells for"), out["missing"])
+                                          else ("no", "the crafting costs far more than it sells for"), out["missing"] or fin.get("missing") or [])
             out["finishes"] = sorted(fins, key=AP.safest)
         except TR.RateLimited as e:
             out["error"] = f"The trade site is busy ({e})."
@@ -9027,7 +9054,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             tk.Label(self.ap_extras, text="WHAT IT CAN BECOME", bg=CARD, fg=ACCENT,
                      font=("Segoe UI Semibold", 9)).pack(anchor="w")
             what = "with " + ("some of " if out.get("missing") else "") + "your stats"
-            tk.Label(self.ap_extras, text=f"The {out['n']} dearest rare {AP.noun(job['cls']) if (out.get('scope') or {}).get('any') else job['base'] + 's'} {what} on the trade "
+            tk.Label(self.ap_extras, text=f"The {out['n']} dearest rare {AP.noun(job['cls'])} like yours {what} on the trade "
                                           f"site. Most also had:", bg=CARD, fg=MUTED, font=("Segoe UI", 9)).pack(
                 anchor="w", pady=(2, 4))
             for f, n in out["counts"][:5]:
@@ -9048,8 +9075,16 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
 
     def _ap_add_text(self, fin):
         """What a way to finish it adds: "maximum Life", "maximum Life and Cold Resistance", "any one of ..."."""
+        if fin.get("fill"):
+            return "fill the open slots and see what lands"
         names = [self._ap_name(f) for f in fin["add"]]
         return ("any one of: " + ", ".join(names)) if fin.get("any") else " and ".join(names)
+
+    @staticmethod
+    def _ap_kind(job):
+        """What the search is for instead of the base: "any amulet", "any item of its kind with energy shield"."""
+        words = [w for k, w in (("ar", "armour"), ("ev", "evasion"), ("es", "energy shield")) if k in TR.defences(job["base"])]
+        return f"for {AP.noun(job['cls'])} with {' and '.join(words)} on any base" if job["cls"] in TR.LOCAL_CLASSES else f"for {AP.noun(job['cls'])} on any base"
 
     def _ap_as_is(self, out):
         s2 = out.get("as_is")
@@ -9074,11 +9109,16 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         card = tk.Frame(box, bg=CARD, highlightthickness=1, highlightbackground=col if kind != "ask" else BORDER, padx=16, pady=12)
         card.grid(row=0, column=0, sticky="ew")
         tk.Label(card, text="WHAT TO DO", bg=CARD, fg=ACCENT, font=("Segoe UI Semibold", 9)).pack(anchor="w")
-        tk.Label(card, text=self.AP_TITLE[kind], bg=CARD, fg=col, font=("Segoe UI Semibold", 18)).pack(anchor="w")
+        tk.Label(card, text="Try a few orbs, then sell it" if best and best.get("fill") and kind in ("craft", "gamble") else self.AP_TITLE[kind], bg=CARD, fg=col, font=("Segoe UI Semibold", 18)).pack(anchor="w")
         err = (out["error"] or "").replace("Unknown: ", "")
         err = err[:1].upper() + err[1:]
         sell = money(best["sell"]) if best and best["sell"] is not None else "?"
-        if kind in ("craft", "gamble"):
+        if kind in ("craft", "gamble") and best.get("fill"):
+            fl = best["fill"]
+            text(card, f"Put up to {fl['slots']} {fl['orb']}{'s' if fl['slots'] != 1 else ''} on it, one at a time. Stop as soon as a good stat lands, then sell it.", font=("Segoe UI Semibold", 11))
+            text(card, f"About 1 in {max(1, round(1 / max(fl['p'], .001)))} items gets one and then sells for {money(fl['sell'])}. All the orbs together cost {money(fl['most'])}. "
+                       f"No luck? You've lost only the orbs, and it still sells for {money(best['full'])} or so.")
+        elif kind in ("craft", "gamble"):
             spend = max(0.0, best["cost"] - (best.get("value") or 0.0))
             most = f"up to {money(max(0.0, best['bad'] - (best.get('value') or 0.0)))} with bad luck (9 in 10 cost less)" if best.get("bad") is not None else "far more with bad luck"
             text(card, f"Add {self._ap_add_text(best)}. Then sell it for {sell}.", font=("Segoe UI Semibold", 11))
@@ -9090,10 +9130,15 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             text(card, err or (best["verdict"][1][:1].upper() + best["verdict"][1][1:] + "." if best else "Nobody knows what it's worth."))
             text(card, "Want to sell it? Put it up at a high price and lower it a little every day until somebody buys it.", MUTED, ("Segoe UI", 9))
         text(card, f"Sell it as it is: {as_is}", font=("Segoe UI Semibold", 10), pady=(8, 0))
+        ob = out.get("on_base")
+        if ob and value is not None:
+            text(card, f"That's {self._ap_kind(job)}{' with as many open slots as yours' if out.get('open') else ''}. On a {job['base']}: {money(ob['low'])} · {ob['sellers']} seller{'s' if ob['sellers'] != 1 else ''}.", MUTED, ("Segoe UI", 9))
         if out.get("missing"):
             text(card, f"Too few like yours are for sale. These prices are of items without your {' and '.join(out['missing'])}, so yours should bring more.", ORANGE, ("Segoe UI", 9))
-        elif out.get("scope"):
-            text(card, f"Few like yours are for sale, so these prices are of {AP.noun(job['cls'])} on any base" + (" with your stats at T2 or better." if out["scope"].get("loose") else "."), MUTED, ("Segoe UI", 9))
+        elif value is not None and not out.get("open") and job["rarity"] == "rare" and sum(job["room"].values()) >= 2:
+            text(card, "Too few with as many open slots as yours are for sale, so this is the price of fuller ones. With less to take off, yours should bring more.", ORANGE, ("Segoe UI", 9))
+        elif (out.get("scope") or {}).get("loose"):
+            text(card, "Few like yours are for sale, so these prices are of items with your stats at T2 or better.", MUTED, ("Segoe UI", 9))
         if fins and out["error"]:
             text(card, f"Not every way to finish it was checked. {err}", ORANGE, ("Segoe UI", 9))
         used = {x[0] for f in fins for x in f.get("uses") or ()}
@@ -9132,8 +9177,10 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             cells = [("far too much" if fin.get("far") else money(max(0.0, cost - mine)) if sure else "not worked out" if key == "no" else "unknown", TEXT),
                      ("" if not sure else money(max(0.0, fin["bad"] - mine)) if fin.get("bad") is not None else "very swingy", MUTED),
                      (f"{money(fin['sell'])}\n{fin['sellers']} seller{'s' if fin['sellers'] != 1 else ''}" if fin["sell"] is not None else "unknown", TEXT)]
+            if fin.get("fill"):
+                cells[2] = (f"{money(fin['sell'])}\n1 in {max(1, round(1 / max(fin['p'], .001)))} hits", TEXT)
             known = sure and fin["sell"] is not None and fin["sellers"] >= AP.MIN_SELLERS and not fin["unknown"]
-            gain = fin["sell"] - cost if known else None
+            gain = fin["fill"]["gain"] if fin.get("fill") else fin["sell"] - cost if known else None
             cells.append((("+" if gain > 0 else "-") + money(abs(gain)).replace("≈ ", "") if known else "unknown" if key != "no" else "", GREEN if known and gain > 0 else RED if known else MUTED))
             for c, (t, fg) in enumerate(cells, 1):
                 lbl = tk.Label(card, text=t, bg=CARD, fg=fg, font=("Segoe UI Semibold" if c == 4 else "Segoe UI", 10), justify="right", cursor="hand2")
@@ -9164,8 +9211,10 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             lbl.pack(fill="x", pady=pady, padx=(left, 0))
         tk.Label(card, text="HOW TO DO IT", bg=CARD, fg=ACCENT, font=("Segoe UI Semibold", 9)).pack(anchor="w")
         name = self._ap_add_text(fin)
-        text(f"Add {name}", font=("Segoe UI Semibold", 12))
+        text(f"Add {name}" if not fin.get("fill") else name[:1].upper() + name[1:], font=("Segoe UI Semibold", 12))
         res = fin.get("route")
+        if fin.get("fill"):
+            return self._ap_fill_steps(fin, card, text)
         if res is None or fin.get("far"):
             text("The crafting would cost far more than it sells for, so there are no steps." if fin.get("far") else f"No steps: {fin['verdict'][1]}.", MUTED)
         else:
@@ -9192,6 +9241,19 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         ttk.Button(bf, text="Open in Craft planner (all details)", style="Accent.TButton", command=lambda: self._ap_to_planner(out, n)).pack(side="left")
         if fin.get("url"):
             ttk.Button(bf, text="See finished ones on the trade site", command=lambda u=fin["url"]: self._open_url(u)).pack(side="left", padx=(8, 0))
+
+    def _ap_fill_steps(self, fin, card, text):
+        """The steps of the cheap try (GD.fill_up)."""
+        fl, money, bold, small = fin["fill"], self._g_money, ("Segoe UI Semibold", 10), ("Segoe UI", 9)
+        text(f"Buy first: {fl['slots']} {fl['orb']}" + (f", {fl['slots']} {fl['omen']}" if fl["omen"] else "") + f" ({money(fl['most'])}).", MUTED, small)
+        text(f"1.  Use one {fl['orb']} on the item" + (f", with {fl['omen']} switched on" if fl["omen"] else ""), font=bold, pady=(10, 0))
+        text(("First right-click the omen in your inventory once so it lights up. " if fl["omen"] else "") + "Right-click the orb, then left-click the item: it gains one new random line. Nothing else changes.", MUTED, small, pady=(1, 0), left=22)
+        text("2.  Look at the new line. Is it one of these, at T2 or better?", font=bold, pady=(10, 0))
+        text("  ·  ".join(f"{self._ap_name(f)} (sells for {money(sell)})" for f, sell in sorted(fin["hits"], key=lambda h: -h[1])), GREEN, small, pady=(1, 0), left=22)
+        text("Hold Alt over the item to see the tier.", MUTED, small, pady=(1, 0), left=22)
+        text("3.  Yes: stop and sell it.  No: use the next orb, until the item is full.", font=bold, pady=(10, 0))
+        text(f"Full and none of them? Sell it as it is, for {money(fin['full'])} or so. Don't spend more on it.", ORANGE, small, pady=(12, 0))
+        text("Another good stat landed on the way? Copy the item and appraise it again: it may be worth selling right there.", MUTED, small)
 
     def _ap_to_planner(self, out, n):
         """Load finish n into the Craft planner, starting from the appraised item, and show it."""
@@ -12814,7 +12876,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                         r["Category"] == "Weapons" for f in self.affixes.classes.get(cls, {}).values()
                         for r in f.tiers.get("T1", [])[:1])
                     index = TR.StatIndex(TR.load_stats(os.path.join(DATA_DIR, "trade_stats.json")))
-                    q, _used, skipped = TR.finished_query(cls, base, ilvl, [TR.tier_line(text)], 1, index, local)
+                    q, _used, skipped = TR.finished_query(cls, base, ilvl, [TR.tier_line(text)], 1, index, local, own_base=True)
                     if skipped:                      # one without that line is another one, and cheaper
                         note = (note + " " if note else "") + f"The trade site can't search for {skipped[0]}, so magic bases that have it weren't priced."
                     else:
@@ -14392,6 +14454,14 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 groups.append(PC.tier_lines(own, min(len(t.tiers), len(own.tiers)), 100, self.extra.names, "low"))
             elif rows:
                 groups.append(TR.tier_line(rows[0]["Mod"]))
+        start, frac_line = self._pl_start(), ""                    # an item that starts with a fractured mod: that one is what costs the most, so both prices are of items that have it fractured
+        if start:
+            fam = self.affixes.family(cls, *start["frac"][:2])
+            rows = fam.tiers.get(f"T{start['frac'][2]}") or fam.tiers.get("T1") or [] if fam else []
+            line = TR.tier_line(rows[0]["Mod"])[0] if rows else ""
+            frac_line = line + " (fractured)" if line else ""
+            same_ = lambda l: AX.template(l) == AX.template(line)
+            groups = [[l + " (fractured)" if same_(l) else l for l in g] for g in groups]
         league = (self.vars["league"].get() or "").strip()
         manual = bool(self.vars["league_manual"].get())
 
@@ -14423,7 +14493,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 index = TR.StatIndex(TR.load_stats(cache))
                 fq, used, skipped = TR.finished_query(cls, base, ilvl, groups, need, index, local)
                 client = TR.TradeClient(APP_VERSION)
-                base_total, base_p = client.prices(TR.base_query(base, ilvl), lg)
+                bq = TR.finished_query(cls, base, ilvl, [[frac_line]], 1, index, local, own_base=True)[0] if frac_line else TR.base_query(base, ilvl)
+                base_total, base_p = client.prices(bq, lg) if bq is not None else (None, [])
                 fin_total, fin_p = client.prices(fq, lg) if fq else (None, [])           # None: the site can't search for it, so its price is unknown
                 conv = lambda ps: [TR.to_chaos(p, cpd, epc, orb_prices) for p in ps]
                 fixed = TR.looks_price_fixed(fin_p)

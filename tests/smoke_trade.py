@@ -71,45 +71,47 @@ PLAIN = ("Item Class: Rings\nRarity: Rare\nDoom Loop\nTopaz Ring\n--------\nRequ
 BOOTS_ = PLAIN.replace("Rings", "Boots").replace("Topaz Ring", "Rawhide Boots").replace("(implicit)", "(rune)")
 for text in (PLAIN, BOOTS_):
     q, used, skipped = TR.build_query(text, idx, 90)
-    check([(f["id"], f["value"]["min"]) for f in q["query"]["stats"][0]["filters"]] == [("fractured.stat_3299347043", 72), ("explicit.stat_1050105434", 27)] and used == ["+80 to maximum Life", "+30 to maximum Mana"] and skipped == [], (used, skipped, q["query"]["stats"]))
+    check([(f["id"], f["value"]["min"]) for f in q["query"]["stats"][0]["filters"]] == [("fractured.stat_3299347043", 72), ("explicit.stat_1050105434", 27), (TR.FRACTURES, 1)] and used == ["+80 to maximum Life", "+30 to maximum Mana"] and skipped == [], (used, skipped, q["query"]["stats"]))
 # ...and a mod without a number: the site's own list tells it from the text under a unique or a hint of the game. It was left out without a word, and the price was for less than he has
 CRY = TR.StatIndex({"entries": [{"id": "explicit.cry", "text": "Warcries Empower an additional Attack", "type": "explicit"}, {"id": "fractured.cry", "text": "Warcries Empower an additional Attack", "type": "fractured"},
                                 {"id": "explicit.life", "text": "# to maximum Life", "type": "explicit"}]})
 for mark_, sid in (("", "explicit.cry"), (" (fractured)", "fractured.cry")):
     q, used, skipped = TR.build_query(PLAIN.replace("+80 to maximum Life (fractured)", f"Warcries Empower an additional Attack{mark_}").replace("+30 to maximum Mana", "+30 to maximum Life") + "--------\nThe loop hums at night\n--------\nCorrupted\n", CRY, 90)
-    check([f["id"] for f in q["query"]["stats"][0]["filters"]] == [sid, "explicit.life"] and "value" not in q["query"]["stats"][0]["filters"][0] and used == ["Warcries Empower an additional Attack", "+30 to maximum Life"] and not skipped, (mark_, used, skipped))
+    check([f["id"] for f in q["query"]["stats"][0]["filters"]] == [sid, "explicit.life"] + [TR.FRACTURES] * bool(mark_) and "value" not in q["query"]["stats"][0]["filters"][0] and used == ["Warcries Empower an additional Attack", "+30 to maximum Life"] and not skipped, (mark_, used, skipped))
 # its base: a magic item has it in the middle of its name, a white one with quality behind "Superior", and above the name of an item your character can't use the game puts a sentence. Searched
 # without it, a ring was held against every item in the game with these stats (found by the PoE1 scout)
 RING_, CANT = "Item Class: Rings\nRarity: %s\n%s%s\n--------\nItem Level: 82\n--------\n+80 to maximum Life\n", "You cannot use this item. Its stats will be ignored\n--------\n"
 for rarity, name, base in (("Magic", "Virile Ruby Ring of the Yeti", "Ruby Ring"), ("Magic", "Ruby Ring", "Ruby Ring"), ("Rare", "Doom Loop\nRuby Ring", "Ruby Ring"), ("Rare", "Ruby Ring", "Ruby Ring"), ("Normal", "Superior Ruby Ring", "Ruby Ring"),
                            ("Normal", "Ruby Ring", "Ruby Ring"), ("Unique", "Kalandra's Touch\nRing", "Ring"), ("Magic", "Virile Unheard-of Ring of the Yeti", None), ("Normal", "Unheard-of Ring", "Unheard-of Ring")):
     for said in ("", CANT):
-        q = TR.build_query(RING_ % (rarity, said, name), idx, 90)[0]["query"]; check(q.get("type") == base and q.get("name") == (name.split("\n")[0] if rarity == "Unique" else None), (rarity, name, said[:10], q.get("type"), q.get("name")))
+        q = TR.build_query(RING_ % (rarity, said, name), idx, 90, own_base=True)[0]["query"]; check(q.get("type") == base and q.get("name") == (name.split("\n")[0] if rarity == "Unique" else None), (rarity, name, said[:10], q.get("type"), q.get("name")))
 MODS_ = '{ Prefix Modifier "Virile" (Tier: 4) — Life }\n+80(70-84) to maximum Life\n{ Suffix Modifier "of the Yeti" (Tier: 2) — Cold }\n+38(36-40)% to Cold Resistance\n'
 for name, base in (("Virile Ruby Ring of the Yeti", "Ruby Ring"), ("Virile Unheard-of Ring of the Yeti", "Unheard-of Ring")):    # copied with details: what is left without its mods' names, also a base newer than our data
-    q = TR.build_query((RING_ % ("Magic", CANT, name)).replace("+80 to maximum Life\n", MODS_), idx, 90)[0]["query"]; check(q.get("type") == base, (name, q.get("type")))
-q = TR.build_query(RING_ % ("Magic", "", "Unheard-of Ring") + "--------\nUnidentified\n", idx, 90)[0]["query"]; check(q.get("type") == "Unheard-of Ring", ("not identified: its name is the base", q.get("type")))
+    q = TR.build_query((RING_ % ("Magic", CANT, name)).replace("+80 to maximum Life\n", MODS_), idx, 90, own_base=True)[0]["query"]; check(q.get("type") == base, (name, q.get("type")))
+q = TR.build_query(RING_ % ("Magic", "", "Unheard-of Ring") + "--------\nUnidentified\n", idx, 90, own_base=True)[0]["query"]; check(q.get("type") == "Unheard-of Ring", ("not identified: its name is the base", q.get("type")))
 import poe2_affixes as AX, poe2_lang as LN
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from other_language import other
 for lang in [x for x in LN.RARITY if x != "English"]:                  # they come in English here, a magic item with its base only (a Thai game writes that one in English)
     words = LN.words(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data"), lang); there = other(RING_ % ("Magic", "", "Virile Ruby Ring of the Yeti"), words, lang)
-    q = TR.build_query(words.read(there)[0], idx, 90)[0]["query"]; check(q.get("type") == "Ruby Ring" and ("Ruby Ring" not in there or lang == "ไทย"), (lang, there, q.get("type")))
+    q = TR.build_query(words.read(there)[0], idx, 90, own_base=True)[0]["query"]; check(q.get("type") == "Ruby Ring" and ("Ruby Ring" not in there or lang == "ไทย"), (lang, there, q.get("type")))
 POOL, TEXT, rnd = AX.ModPool(), AX.ModExtra().names, random.Random(3)
 for cls, bases in POOL.data.items():                                   # every kind of item: a prefix and a suffix of its own around any base
     for base in rnd.sample(list(bases), min(len(bases), 12)):
         front, back = ((rnd.choice([n for n in {(TEXT.get(x[1]) or [""])[0] for x in bases[base].get(side, [])} if n] or [""])) for side in ("prefix", "suffix")); name = f"{front} {base} {back}".strip()
-        q = TR.build_query(f"Item Class: {cls}\nRarity: Magic\n{name}\n--------\nItem Level: 82\n--------\n+80 to maximum Life\n", idx, 90)[0]["query"]; check(q.get("type") == base, (cls, name, q.get("type"), base))
+        q = TR.build_query(f"Item Class: {cls}\nRarity: Magic\n{name}\n--------\nItem Level: 82\n--------\n+80 to maximum Life\n", idx, 90, own_base=True)[0]["query"]; check(q.get("type") == base, (cls, name, q.get("type"), base))
 # one stat on two mods of an item: the site has one line for it, with the sum, and compares that (771 real listings, 25 Dec 2026). Asked for one by one, at least 28 and at least 68, anything
 # with 68 was "as good", and the price came out too low. A fractured one is a line of its own there. So copied with or without details it's the same question
-shown = lambda q: [(f["id"], (f.get("value") or {}).get("min")) for f in q["query"]["stats"][0]["filters"]]
+own_stats = lambda filters: [f for f in filters if not f["id"].startswith("pseudo.pseudo_number_of_")]                   # without how many fractures and open slots
+shown = lambda q: [(f["id"], (f.get("value") or {}).get("min")) for f in own_stats(q["query"]["stats"][0]["filters"])]
 ROBE = ("Item Class: Body Armours\nRarity: Rare\nDoom Shell\nVile Robe\n--------\nItem Level: 82\n--------\n"
         '{ Prefix Modifier "Monk\'s" (Tier: 2) — Life, Energy Shield }\n33(33-38)% increased Energy Shield\n+40(33-41) to maximum Life\n{ Prefix Modifier "Unassailable" (Tier: 3) — Energy Shield }\n81(80-91)% increased Energy Shield\n'
         '{ Fractured Prefix Modifier "Virile" (Tier: 3) — Life }\n+120(120-134) to maximum Life\n')
 q, used, skipped = TR.build_query(ROBE, idx, 85)
-check(shown(q) == [("explicit.stat_4015621042", 96), ("explicit.stat_3299347043", 34), ("fractured.stat_3299347043", 102)] and len(used) == 3 and not skipped, ("33% and 81% are 114%", shown(q), used))
+check(shown(q) == [("explicit.stat_4015621042", 96), ("explicit.stat_3299347043", 34), ("fractured.stat_3299347043", 120)] and len(used) == 3 and not skipped, ("33% and 81% are 114%", shown(q), used))
 plain_ = TR.build_query("Item Class: Body Armours\nRarity: Rare\nDoom Shell\nVile Robe\n--------\nItem Level: 82\n--------\n114% increased Energy Shield\n+40 to maximum Life\n+120 to maximum Life (fractured)\n", idx, 85)[0]
-check(shown(plain_) == shown(q), ("copied without details", shown(plain_)))
+check([x[0] for x in shown(plain_)] == [x[0] for x in shown(q)], ("copied without details", shown(plain_)))
 two_mods = lambda *lines: TR.build_query("Item Class: Two Hand Maces\nRarity: Rare\nDoom Song\nSome Base\n--------\nItem Level: 82\n--------\n" + "".join('{ Prefix Modifier "X" (Tier: 1) — Y }\n%s\n' % l for l in lines), idx, 90)[0]["query"]["stats"]
+two_mods_ = two_mods; two_mods = lambda *lines: [dict(g, filters=own_stats(g["filters"])) for g in two_mods_(*lines)]
 check(two_mods("Adds 10(8-12) to 20(18-22) Physical Damage", "Adds 3 to 7 Physical Damage")[0]["filters"] == [{"id": "explicit.stat_1940865751", "disabled": False, "value": {"min": 18}}], "two numbers: the site adds up both")
 check(two_mods("+40% to Fire Resistance", "-10% to Fire Resistance")[0]["filters"] == [{"id": "explicit.stat_3372524247", "disabled": False, "value": {"min": 27}}], "one of them takes some away")
 check(two_mods("-10% to Fire Resistance")[0]["filters"] == [{"id": "explicit.stat_3372524247", "disabled": False}], "less than nothing: no minimum, as before")
@@ -129,7 +131,7 @@ for sid, (text, digits, rolls) in PER_S.items():
             has, shown = roll / 60, f"{round(roll / 60 + 1e-9, digits):g}"; asks = least(text % shown, pct)
             assert has * pct / 100 - 2 / 10 ** digits < asks <= has, (text % shown, "is", has, "asked for", asks, "at", pct)
 check([least("Leeches 8.06% of Physical Damage as Life", x) for x in (100, 90)] == [8.05, 7.24] and [least("+57 to maximum Life", x) for x in (100, 90, 85)] == [57, 51, 48] and least("1.9 Life Regeneration per second", 90) == 1.6, "two decimals, whole numbers as they are, and one")
-two_ = lambda *lines: TR.build_query("Item Class: Rings\nRarity: Rare\nDoom Loop\nRuby Ring\n--------\nItem Level: 82\n--------\n" + "".join('{ %s Modifier "X" (Tier: 1) — Y }\n%s\n' % x for x in lines), RATES, 100)[0]["query"]["stats"][0]["filters"]
+two_ = lambda *lines: TR.build_query("Item Class: Rings\nRarity: Rare\nDoom Loop\nRuby Ring\n--------\nItem Level: 82\n--------\n" + "".join('{ %s Modifier "X" (Tier: 1) — Y }\n%s\n' % x for x in lines), RATES, 100)[0]["query"]["stats"][0]["filters"][:len(lines)]
 check(two_(("Prefix", "12.3 Life Regeneration per second"), ("Suffix", "5.3 Life Regeneration per second"))[0]["value"]["min"] == 17.5, "two mods of 12.25 and 5.25 are 17.5 there, not 17.6")
 # a crafted mod is a line of its own there, also when the site's list has no crafted version of the stat: never added to the item's other one
 check([f["value"]["min"] for f in two_(("Prefix", "+40 to maximum Life"), ("Crafted Suffix", "+30 to maximum Life"))] == [40, 30], two_(("Prefix", "+40 to maximum Life"), ("Crafted Suffix", "+30 to maximum Life")))
@@ -151,7 +153,8 @@ class Market:                                                         # nobody s
     def __init__(self): self.asked = []
     def prices(self, q, league, n=10): self.asked.append(q["query"]["stats"]); return 0, []
 site_ = Market(); est = MK.estimate_rare(ROBE, idx, site_, "x", None)
-check(est["of"] == 3 and [g[0].get("value") for g in site_.asked] == [None, {"min": 2}, {"min": 1}] and all(len({f["id"] for f in g[0]["filters"]}) == len(g[0]["filters"]) == 3 for g in site_.asked), ("its three stats, each asked for once", est["of"], site_.asked))
+both_ = [[(g["type"], len(own_stats(g["filters"])), (g.get("value") or {}).get("min")) for g in asked_] for asked_ in site_.asked]
+check(est["of"] == 3 and both_ == [[("and", 3, None)], [("and", 1, None), ("count", 2, 1)], [("and", 1, None)]] and all("fractured.stat_3299347043" in [f["id"] for f in g[0]["filters"]] for g in site_.asked), ("its three stats, each asked for once, and the fractured one every time", est["of"], site_.asked))
 # any two of three, one of them a stat the site has twice with the same words: either of the two will do. A mace's own crit is the second one (every recorded mace has it)
 made = TR.finished_query("One Hand Maces", "Some Base", 82, [["30% increased Critical Hit Chance"], ["+100 to Accuracy Rating"], ["+80 to maximum Life"]], 2, idx, True)[0]["query"]["stats"]
 check(len(made) == 1 and made[0]["type"] == "count" and made[0]["value"] == {"min": 2} and sorted(f["id"] for f in made[0]["filters"]) == sorted(["explicit.stat_587431675", "explicit.stat_2375316951", "explicit.stat_691932474", "explicit.stat_3299347043"]), made)
@@ -439,3 +442,26 @@ for cls, need, picked in (("Body Armours", 4, "6% increased Evasion Rating / +1 
     ways = [together(some) for some in itertools.combinations([gives(lines, "armour", True) for lines in picked], need)]; kept = sum(found(q, {l[0]: v for l, v in way.items()}) for way in ways)
     check(t0 < .9 and kept > 0 and len(skip) == 1 and skip[0].startswith(f"{len(ways) - kept} of the {len(ways)} ways"), (cls, f"{t0:.2f} s", kept, skip))
 print(f"{len(ok)} checks passed")
+# ---- like for like (the owner, 27 Dec 2026, on the trade site: Spirit and Trap Skills from 10 Exalted Orbs, with the Spirit fractured from 15 Divine)
+FR_ = '{ Fractured Prefix Modifier "Virile" (Tier: 3) — Life }\n+125(120-134) to maximum Life (fractured)\n'; RES_ = '{ Suffix Modifier "of the Yeti" (Tier: 2) — Cold }\n+38(36-40)% to Cold Resistance\n'
+MANA_ = '{ Prefix Modifier "X" (Tier: 5) — Mana }\n+50(45-54) to maximum Mana\n'
+def like(cls, base, mods, more="", rarity="Rare", **k): return TR.build_query(f"Item Class: {cls}\nRarity: {rarity}\nDoom Loop\n{base}\n--------\n{more}Item Level: 82\n--------\n{mods}", idx, 90, **k)[0]["query"]
+def part(q, name): return q.get("filters", {}).get(name, {}).get("filters", {})
+number = lambda q, sid: next((f["value"] for f in q["stats"][0]["filters"] if f["id"] == sid), None)
+q = like("Amulets", "Bloodstone Amulet", FR_ + RES_)
+check("type" not in q and part(q, "type_filters") == {"category": {"option": "accessory.amulet"}, "quality": {"max": 0}} and "equipment_filters" not in q["filters"], ("an amulet: any base, no more quality than it has", q))
+check(number(q, TR.FRACTURES) == {"min": 1, "max": 1} and number(q, "fractured.stat_3299347043") == {"min": 120} and number(q, TR.EMPTY_ANY) == {"min": 4}, ("one fracture and no more, in its own tier, and as clean as this one", q))
+check(part(like("Amulets", "Bloodstone Amulet", FR_ + RES_, "Quality (Defence Modifiers): +20% (augmented)\n--------\n"), "type_filters")["quality"] == {"max": 20}, "it has quality itself")
+q = like("Rings", "Ruby Ring", RES_ + MANA_ * 2 + RES_)
+check(part(q, "misc_filters")["fractured_item"] == {"option": "false"} and number(q, TR.FRACTURES) is None and number(q, TR.EMPTY_ANY) is None, ("without a fracture: the site's own switch ('at most 0' finds nothing), and four mods are no base any more", q))
+for cls, base, want in (("Body Armours", "Vile Robe", {"es": {"min": 1}, "ar": {"max": 0}, "ev": {"max": 0}}), ("Tower Shields", None, None), ("Body Armours", "Garment", "type"), ("Bows", "Fanatic Bow", "type"), ("Body Armours", "Unheard-of Robe", "type")):
+    base = base or next(b for b in TR.bases()[cls] if TR.defences(b)); q = like(cls, base, RES_)
+    if want == "type": check(q["type"] == base and "quality" not in part(q, "type_filters"), ("keeps its name: a weapon, one without defences, one we don't know", cls, base, q))
+    else:
+        have = TR.defences(base); check("type" not in q and part(q, "equipment_filters") == (want or {k: {"min": 1} if k in have else {"max": 0} for k in ("ar", "ev", "es")}) and part(q, "type_filters")["category"] == {"option": {"Body Armours": "armour.chest", "Tower Shields": "armour.towershield"}[cls]}, (cls, base, q))
+check(like("Amulets", "Bloodstone Amulet", RES_, own_base=True)["type"] == "Bloodstone Amulet", "a base to buy keeps its name")
+import poe2_market as MK_
+q = MK_.relaxed({"query": like("Amulets", "Bloodstone Amulet", FR_ + RES_ + MANA_)}, 2)["query"]["stats"]
+check(q[0]["type"] == "and" and {f["id"] for f in q[0]["filters"]} == {"fractured.stat_3299347043", TR.FRACTURES, TR.EMPTY_ANY} and q[1]["value"] == {"min": 1} and "explicit.stat_1050105434" in [f["id"] for f in q[1]["filters"]], ("one stat less: never the fractured one", q))
+check(all(k in TR.CLEAN for k in ("corrupted", "mirrored", "sanctified")), "nothing can be crafted on those")
+print("like for like: ok")

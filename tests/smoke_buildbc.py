@@ -255,7 +255,7 @@ check(p0["craft"] == 2.0 and p0["bad"] == 5.0 and p0["buy"] == 1.0 and p0["selle
 check(rooms == [6], ("a whole stage leaves room for checking a price in between", rooms))
 check(abs(routes_calls[0][1] - 100 / 250) < 1e-9, ("white base price 100 ex = 0.4 div goes into the craft", routes_calls))
 fin = [q for q in searches if q["query"]["filters"]["type_filters"]["filters"]["rarity"]["option"] == "nonunique"]
-check(fin and fin[0]["query"]["type"] == rares[0].base and len(fin[0]["query"]["stats"][0]["filters"]) >= 1, fin[:1])
+check(fin and (fin[0]["query"].get("type") == rares[0].base or "type" not in fin[0]["query"] and fin[0]["query"]["filters"]["type_filters"]["filters"]["category"]) and len(fin[0]["query"]["stats"][0]["filters"]) >= 1, fin[:1])
 check(p0["url"].startswith("https://www.pathofexile.com/trade2/search/poe2/"), p0["url"])
 check(p0["uses"].get("Exalted Orb") == 20 and p0["uses"].get(f"{rares[0].base} (white)") == 1, p0["uses"])
 lines = a._pb_price_lines(rares[0])

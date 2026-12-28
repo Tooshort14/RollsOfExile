@@ -159,10 +159,11 @@ def _filters(ids, v, digits=2):
     return [{"id": sid, "disabled": False, **({"value": {"min": int(least) if least == int(least) else least}} if v > 0 else {})} for sid in ids]
 
 
-def build_query(text, index, pct=90, category_weapon=False):
+def build_query(text, index, pct=90, category_weapon=False, own_base=False):
     """(query dict, used lines, skipped lines) for the copied item text. Each stat becomes an "and" filter with
     min = pct% of what the item's mods give of it together (rounded down, a stat with decimals to its decimals; nothing
-    or less: no minimum). used: one line for each stat. category_weapon: it's a weapon, also when its kind isn't in WEAPON_CLASSES yet."""
+    or less: no minimum). used: one line for each stat. category_weapon: it's a weapon, also when its kind isn't in WEAPON_CLASSES yet.
+    own_base: only this base. Otherwise a rare or magic item is held against all of its kind (by_kind)."""
     info = AX.parse_item(text)
     local = own_lines(info.get("item_class")) or ("weapon" if category_weapon else "")
     filters, either, used, lines = [], [], [], []
@@ -190,9 +191,12 @@ def build_query(text, index, pct=90, category_weapon=False):
             if s not in have:
                 lines.append((s, "enchant"))
     asked, skipped = _asked(lines, index, local)
-    for (ids, _kind), same in asked.items():
+    for (ids, kind), same in asked.items():
         v, digits = _total(same)
-        share = 100 if not digits and v < 10 else pct         # "+3 to Level of all Spell Skills": 2 would be the tier below
+        ranges, pct_ = re.findall(r"\((-?[\d.]+)-[\d.]+\)", same[0]), pct
+        if kind == "fractured" and len(same) == len(ranges) == 1 and 0 < float(ranges[0]) <= v and not digits:
+            v, pct_ = float(ranges[0]), 100               # a fractured stat stays in its own tier: +49(47-50) at 90% would be 44, a tier lower and worth a lot less
+        share = 100 if not digits and v < 10 else pct_        # "+3 to Level of all Spell Skills": 2 would be the tier below
         group = _filters(ids, v * share / 100, digits if share < 100 else 2)
         if len(group) == 1:
             filters += group
@@ -206,10 +210,27 @@ def build_query(text, index, pct=90, category_weapon=False):
         q["query"]["type"] = base
     if unique and info.get("name"):
         q["query"]["name"] = info["name"]           # the unique itself, by name
+    elif (info.get("rarity") or "").lower() in ("rare", "magic"):
+        if base and not own_base:
+            q = by_kind(q, info.get("item_class"), base)
+        n = sum("fractured" in str(b.get("flags") or "").lower() for b in info.get("blocks") or []) or sum(k == "fractured" for _l, k in lines)
+        q = fractures(q, n, bool(info.get("blocks")) or n == 1)           # copied without details a mod with two lines looks like two
+        own = _QUALITY.search(text or "")
+        q = quality_at_most(q, info.get("item_class"), own.group(1) if own else 0)
+        if info.get("blocks") and (info.get("rarity") or "").lower() == "rare" and not own_base:
+            q = a_base(q, info.get("item_class"), len(info["blocks"]))
     return q, used, skipped
 
 
 _bases = {}                                       # {item type: the names of its bases}, read once
+
+
+def bases():
+    """{item type: [the names of its bases]}"""
+    if not _bases:
+        with open(AX.pool_path(), encoding="utf-8") as f:
+            _bases.update({cls: [b[0] for b in rows] for cls, rows in json.load(f)["bases"].items()})
+    return _bases
 
 
 def _base_type(info, text):
@@ -223,10 +244,7 @@ def _base_type(info, text):
         for m in mods:                                                                                  # also one that is newer than our data
             name = name.removeprefix(m + " ").removesuffix(" " + m)
         return name or None
-    if not _bases:
-        with open(AX.pool_path(), encoding="utf-8") as f:
-            _bases.update({cls: [b[0] for b in rows] for cls, rows in json.load(f)["bases"].items()})
-    base = max((b for b in _bases.get(info.get("item_class"), ()) if b in name), key=len, default="")
+    base = max((b for b in bases().get(info.get("item_class"), ()) if b in name), key=len, default="")
     return base if " " in base or base and name.split(base)[0].count(" ") < 2 else None                 # "Ring" is one, too: not in "Virile Unheard-of Ring"
 
 
@@ -243,6 +261,91 @@ def _mod_lines(info, known=lambda l: False):
 def search_url(query, league):
     return SEARCH_URL.format(league=urllib.parse.quote(league or "Standard"),
                              q=urllib.parse.quote(json.dumps(query, separators=(",", ":"))))
+
+
+# the trade site's names of the item types
+CATEGORY = {"Rings": "accessory.ring", "Amulets": "accessory.amulet", "Belts": "accessory.belt", "Helmets": "armour.helmet", "Body Armours": "armour.chest",
+            "Gloves": "armour.gloves", "Boots": "armour.boots", "Quivers": "armour.quiver", "Foci": "armour.focus", "Bucklers": "armour.buckler",
+            "Tower Shields": "armour.towershield", "Crest Shields": "armour.crestshield", "Targes": "armour.targe", "Bows": "weapon.bow",
+            "Crossbows": "weapon.crossbow", "Traps": "weapon.trap", "Talismans": "weapon.talisman", "Quarterstaves": "weapon.warstaff",
+            "Staves": "weapon.staff", "Two Hand Swords": "weapon.twosword", "Two Hand Axes": "weapon.twoaxe", "Two Hand Maces": "weapon.twomace",
+            "One Hand Swords": "weapon.onesword", "Spears": "weapon.spear", "Flails": "weapon.flail", "One Hand Axes": "weapon.oneaxe",
+            "One Hand Maces": "weapon.onemace", "Sceptres": "weapon.sceptre", "Wands": "weapon.wand", "Daggers": "weapon.dagger", "Claws": "weapon.claw"}
+JEWELLERY = ("Rings", "Amulets", "Belts")
+_defs = {}                                       # {base: its own {"ar", "ev", "es"}}, read once
+
+
+def defences(base):
+    """{"ar"/"ev"/"es": what the base itself has}, {} for one without any or an unknown one."""
+    if not _defs:
+        try:
+            with open(os.path.join(os.path.dirname(AX.pool_path()), "PoE2_base_stats.json"), encoding="utf-8") as f:
+                _defs.update({name: {k: v for k, v in (b.get("def") or {}).items() if k in ("ar", "ev", "es") and v} for name, b in json.load(f).items()})
+        except (OSError, ValueError):
+            pass
+    return _defs.get(base) or {}
+
+
+FRACTURES, EMPTY = "pseudo.pseudo_number_of_fractured_mods", {"prefix": "pseudo.pseudo_number_of_empty_prefix_mods", "suffix": "pseudo.pseudo_number_of_empty_suffix_mods"}
+
+
+def fractures(query, n, sure=True):
+    """The same search for items with n fractured mods and no more: a fracture is what costs the most, and a second one on a dead stat ruins it (the owner, 27 Dec 2026: Spirit and Trap
+    Skills from 10 Exalted Orbs, with the Spirit fractured from 15 Divine). sure=False: at least one. For none the site needs its own switch: "# Fractured Modifiers" with at most 0 finds
+    nothing at all (tried on the site, 27 Dec 2026)."""
+    q = json.loads(json.dumps(query))
+    if n:
+        q["query"]["stats"][0]["filters"].append({"id": FRACTURES, "disabled": False, "value": {"min": n, "max": n} if sure else {"min": 1}})
+    else:
+        q["query"].setdefault("filters", {}).setdefault("misc_filters", {"filters": {}})["filters"]["fractured_item"] = {"option": "false"}
+    return q
+
+
+EMPTY_ANY = "pseudo.pseudo_number_of_empty_affix_mods"
+_QUALITY = re.compile(r"^Quality(?: \([^)]*\))?:\s*\+?(\d+)%", re.M)
+
+
+def quality_at_most(query, cls, own):
+    """The same search without items that have more quality than this one. On amulets, rings and belts quality raises the numbers of the mods: a T2 roll with 20% looks like a T1 and is
+    worth a lot less (the owner, 27 Dec 2026). Armour and weapons: the site counts their defences and damage at full quality anyway."""
+    if cls not in JEWELLERY:
+        return query
+    q = json.loads(json.dumps(query))
+    q["query"].setdefault("filters", {}).setdefault("type_filters", {"filters": {}})["filters"]["quality"] = {"max": int(own)}
+    return q
+
+
+def a_base(query, cls, mods):
+    """The same search for a base to craft on: a rare with three mods or fewer is one, because there's nothing to take off first, and that costs more than a full item with the same stats
+    (the owner, 27 Dec 2026). Not for jewels and the like, which hold fewer mods."""
+    if cls not in CATEGORY or not 0 < mods <= 3:
+        return query
+    q = json.loads(json.dumps(query))
+    q["query"]["stats"][0]["filters"].append({"id": EMPTY_ANY, "disabled": False, "value": {"min": 6 - mods}})
+    return q
+
+
+def with_room(query, room):
+    """The same search for items with at least as many open slots: {"prefix": n, "suffix": n}."""
+    q = json.loads(json.dumps(query))
+    q["query"]["stats"][0]["filters"] += [{"id": EMPTY[k], "disabled": False, "value": {"min": n}} for k, n in room.items() if n > 0]
+    return q
+
+
+def by_kind(query, cls, base):
+    """The same search for everything of the item's kind instead of for its one base (the owner, 27 Dec 2026): an amulet is any amulet, an energy shield body armour is
+    every body armour with energy shield (at least 1) and no armour or evasion (at most 0). Not for weapons: what they do comes from the base. Nor for a base without
+    defences or one we don't know: those keep their name."""
+    have = defences(base)
+    if "type" not in query["query"] or cls not in CATEGORY or not (cls in JEWELLERY or cls == "Quivers" or cls in LOCAL_CLASSES and have):
+        return query
+    q = json.loads(json.dumps(query))
+    q["query"].pop("type")
+    filters = q["query"].setdefault("filters", {})
+    filters.setdefault("type_filters", {"filters": {}})["filters"]["category"] = {"option": CATEGORY[cls]}
+    if cls in LOCAL_CLASSES:
+        filters["equipment_filters"] = {"filters": {k: {"min": 1} if k in have else {"max": 0} for k in ("ar", "ev", "es")}}
+    return q
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -384,12 +487,12 @@ def any_of(stats, need, most=MOST):
         lost |= 1 << min((cover(costs[0] + costs[1 << k])[:2], k) for k, n in zip(left, choices) if n == min(choices))[1]
 
 
-def finished_query(cls, base, ilvl, target_lines, need, index, local, most=None):
+def finished_query(cls, base, ilvl, target_lines, need, index, local, most=None, own_base=False):
     """(query, used lines, what it leaves out) for the finished item: the base, and the chosen stats at the lowest accepted tier's lowest roll, what they give together on each line.
     need < number of stats: as good as with any `need` of them (any_of). Left out: lines the site doesn't know, and ways that were too much for one search. The query is None when the site
     knows fewer than `need` of the stats: without one of them it would find worse items, so nobody can say what a finished one costs."""
     kind = own_lines(cls) or ("weapon" if local else "")
-    q, used, skipped = build_query(finished_item_text(cls, base, ilvl, [l for g in target_lines for l in g]), index, 100, local)
+    q, used, skipped = build_query(finished_item_text(cls, base, ilvl, [l for g in target_lines for l in g]), index, 100, local, own_base)
     stats = [_asked([(l, "explicit") for l in g], index, kind) for g in target_lines]
     stats = [{ids: _total(same)[0] for (ids, _kind), same in s.items()} for s, unknown in stats if s and not unknown]          # (with half of it unknown it would find anything with the other half)
     if len(stats) < need:
@@ -400,30 +503,10 @@ def finished_query(cls, base, ilvl, target_lines, need, index, local, most=None)
         lost = sum(not holds(groups, _sums(way)) for way in ways)
         if lost:
             skipped.insert(0, f"{lost} of the {len(ways)} ways to have {need} of these stats (too much for one search), so there may be a cheaper one")
-    q["query"].setdefault("filters", {})["type_filters"] = {"filters": {"rarity": {"option": "nonunique"}}}
+    q["query"].setdefault("filters", {}).setdefault("type_filters", {"filters": {}})["filters"]["rarity"] = {"option": "nonunique"}
     q["query"]["filters"].setdefault("misc_filters", {"filters": {}})["filters"].update(CLEAN)
     q["query"]["status"] = {"option": MARKET_STATUS}
     return q, used, skipped
-
-
-def fractured_too(q, line, index, local):
-    """The same query, but this stat may also be a fractured one: the site keeps those apart (fractured.stat_1 beside explicit.stat_1)."""
-    plain, frac = index.find_all(line, "explicit", local), index.find_all(line, "fractured", local)
-    q = json.loads(json.dumps(q))
-    group = q["query"]["stats"][0]
-    mine = [f for f in group["filters"] if f["id"] in plain]
-    if len(mine) == 1 and frac and frac[0] not in plain:
-        group["filters"].remove(mine[0])
-        q["query"]["stats"].append({"type": "count", "value": {"min": 1}, "filters": mine + [dict(mine[0], id=i) for i in frac]})
-    return q
-
-
-def any_base(q, category):
-    """The same query for every base of an item type (the site's name for it: "accessory.amulet")."""
-    q = json.loads(json.dumps(q))
-    q["query"].pop("type", None)
-    q["query"]["filters"]["type_filters"]["filters"]["category"] = {"option": category}
-    return q
 
 
 # market checks count instant-buyout listings: almost everything for sale sits in an offline merchant tab, so
@@ -463,7 +546,7 @@ def looks_price_fixed(prices, full=8):
     return common * 3 < len(prices)
 
 
-CLEAN = {"corrupted": {"option": "false"}}        # nothing can be crafted on a corrupted item, and it sells for less than one like it
+CLEAN = {"corrupted": {"option": "false"}, "mirrored": {"option": "false"}, "sanctified": {"option": "false"}}        # nothing can be crafted on a corrupted item, and it sells for less than one like it
 
 
 def base_query(base, ilvl):

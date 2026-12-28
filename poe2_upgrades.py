@@ -46,15 +46,8 @@ GOOD_TIER = 3             # a good rare: the third best tier of a stat (or bette
 GOOD_MODS = 5             # and so many mods, the needed ones among them
 LEAST = 0.004             # a stat that brings less than 0.4% isn't worth looking for
 
-# the trade site's names of the item types
-CATEGORY = {"Rings": "accessory.ring", "Amulets": "accessory.amulet", "Belts": "accessory.belt", "Helmets": "armour.helmet", "Body Armours": "armour.chest",
-            "Gloves": "armour.gloves", "Boots": "armour.boots", "Quivers": "armour.quiver", "Foci": "armour.focus", "Bucklers": "armour.buckler",
-            "Tower Shields": "armour.shield", "Crest Shields": "armour.shield", "Targes": "armour.shield", "Bows": "weapon.bow",
-            "Crossbows": "weapon.crossbow", "Traps": "weapon.trap", "Talismans": "weapon.talisman", "Quarterstaves": "weapon.warstaff",
-            "Staves": "weapon.staff", "Two Hand Swords": "weapon.twosword", "Two Hand Axes": "weapon.twoaxe", "Two Hand Maces": "weapon.twomace",
-            "One Hand Swords": "weapon.onesword", "Spears": "weapon.spear", "Flails": "weapon.flail", "One Hand Axes": "weapon.oneaxe",
-            "One Hand Maces": "weapon.onemace", "Sceptres": "weapon.sceptre", "Wands": "weapon.wand", "Daggers": "weapon.dagger", "Claws": "weapon.claw"}
-JEWELLERY = ("Rings", "Amulets", "Belts")
+CATEGORY = TR.CATEGORY
+JEWELLERY = TR.JEWELLERY
 # bases to choose from for a new item. Weapons: only those whose base gives no skill (a wand's, staff's or sceptre's does: the build may live from it).
 # Jewellery: the plain ones, without those of a league, with a drawback, or that only a unique has.
 SWING = ("Bows", "Crossbows", "Quarterstaves", "Spears", "Flails", "Claws", "Daggers", "One Hand Maces", "Two Hand Maces", "One Hand Swords", "Two Hand Swords",

@@ -1859,6 +1859,47 @@ def best_routes(goal, pool, cls, price=None, base_price=0.0, essences=None, omen
             "all": sorted(allr, key=Result.mean_cost)}
 
 
+def fill_up(pool, start, hits, value, price, runs=4000, seed=7, full=None):
+    """The cheap try: Exalted Orbs into the open slots of a rare, one after the other, until a good stat lands or it's full. Nothing gets repaired, so what the item has can't be lost,
+    and one without a hit still sells for `full` (what full ones go for; None: as much as now, `value`). hits: [(mod ids that are good enough, what it sells for with one of them)]. price(name) -> cost of one use or None.
+    The kind of orb that brings the most: {"tier", "side" (its omen, "" = none), "orb", "omen", "p" (chance of a hit), "sell" (average of the hits), "cost" (average), "most" (every slot
+    filled), "slots", "gain" (what's left over on average, against selling it as it is)}, or None (no room, not a rare, no orb with a price)."""
+    room = sum(holds(start, pool)[s] - sum(1 for m in start["mods"] if m[5] == s) for s in open_sides(start, pool))
+    if start["rarity"] != "rare" or not room or not hits:
+        return None
+    by_id = {}
+    for ids, sell in hits:
+        for i in ids:
+            by_id[i] = max(sell, by_id.get(i, 0.0))
+    best = None
+    for tier in TIERS:
+        orb = "Exalted Orb" if tier == "Orb" else f"{tier} Exalted Orb"
+        if price(orb) is None or RARE_MIN[tier] > pool.ilvl:
+            continue
+        for side in ("", "prefix", "suffix"):
+            omen = {"prefix": "Omen of Sinistral Exaltation", "suffix": "Omen of Dextral Exaltation"}.get(side, "")
+            if omen and (price(omen) is None or side not in open_sides(start, pool)):
+                continue
+            each, sim = price(orb) + (price(omen) if omen else 0.0), Sim(pool, random.Random(seed))
+            slots = room if not side else holds(start, pool)[side] - sum(1 for m in start["mods"] if m[5] == side)
+            got, used, sold = 0, 0, 0.0
+            for _ in range(runs):
+                item = clone(start)
+                for _slot in range(slots):
+                    used += 1
+                    if not sim.apply(item, {"use": "Exalted", "tier": tier, "side": side or None}):
+                        break
+                    new = by_id.get(item["mods"][-1][1])
+                    if new:
+                        got, sold = got + 1, sold + new
+                        break
+            p, sell, cost = got / runs, sold / got if got else 0.0, used / runs * each
+            gain = p * sell + (1 - p) * (value if full is None else min(value, full)) - value - cost
+            if best is None or gain > best["gain"]:
+                best = {"tier": tier, "side": side, "orb": orb, "omen": omen, "p": p, "sell": sell, "cost": cost, "most": slots * each, "slots": slots, "gain": gain}
+    return best
+
+
 def recheck(routes, goal, pool, cls, price=None, base_price=0.0, essences=None, start=None, start_repeat=False,
             allowed=None, n=4, runs=300, seed=9):
     """The cheapest of the best routes `best_routes` already found, played again from another start (a part-done
