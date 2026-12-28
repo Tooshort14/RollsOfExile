@@ -1505,7 +1505,7 @@ def simulate(policy, runs=400, seed=1, price=None, base_price=0.0, start=None, m
                     uses[DIVINE] = uses.get(DIVINE, 0) + 1
             else:
                 if record and act["use"] in ("Annulment", "Chaos", "PerfectEssence", "AbyssEssence"):
-                    cand = _removable(item, act)
+                    cand = _removable(item, act, sim.pool)
                     if cand:
                         rm = res.rm.setdefault(step, [0, 0])
                         rm[0] += sum(1 for m in cand if not goal.good(m))
@@ -1534,9 +1534,12 @@ def simulate(policy, runs=400, seed=1, price=None, base_price=0.0, start=None, m
     return res
 
 
-def _removable(item, act):
-    """The mods a removing currency could take (side omen, Whittling, Omen of Light, fractured mods)."""
+def _removable(item, act, pool=None):
+    """The mods a removing currency could take (side omen, Whittling, Omen of Light, fractured mods). pool: a Perfect Essence without
+    an omen takes from its own side when that is full."""
     free = [m for m in item["mods"] if m[1] not in item["locked"]]
+    if pool is not None and act["use"] == "PerfectEssence" and not act.get("side") and act["essence"][0] not in open_sides(item, pool):
+        act = dict(act, side=act["essence"][0])
     if act.get("light"):
         dm = item.get("desmods") or ()
         return [m for m in free if m[1] in dm]
@@ -2926,16 +2929,16 @@ def advise(policy, item):
     chance = the chance the next use lands a wanted stat (adds) or removes an unwanted mod (removals)."""
     step, act, why = policy.next_action(item)
     out = {"step": step, "action": act, "why": why, "names": policy.cost_names(act) if act else [],
-           "progress": policy.goal.progress(item["mods"]), "chance": None}
+           "progress": policy.goal.progress(item["mods"]), "chance": None, "risk": []}          # risk: stats you want that this use can take off
     if not act:
         return out
     k = act["use"]
     g = policy.goal
     if k in ("Annulment", "Chaos", "PerfectEssence"):
-        side = act.get("side")
-        free = [m for m in item["mods"] if m[1] not in item["locked"] and (not side or m[5] == side)]
+        free = _removable(item, act, policy.pool)
         if free:
             out["chance"] = sum(1 for m in free if not g.good(m)) / len(free)
+            out["risk"] = [w.label for w in g.wants if any(m[5] == w.side and m[1] in w.ids for m in free)]
     else:
         sim_runs = 400
         rng = random.Random(3)

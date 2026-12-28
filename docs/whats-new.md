@@ -4,7 +4,7 @@
 - **Start over:** a button that clears the stats, your item and the routes. It asks first; your build, orb prices and settings stay.
 - **"My item" picked, but nothing read yet?** It says what's missing now, with a button for each way on.
 - **Fixed: "start a new base" right after an essence.** The app didn't know a stat that only an essence gives (like +3 to Level of all Attack Skills) on your item. If it told you so, read the item again before you give up on it.
-- The essence step warns you: what it takes off is random, so it can be a stat you want.
+- The essence step and the live helper warn you when a step can take off a stat you want, and the helper names the right odds for it.
 - **Fixed:** stats changed while Find routes was still searching got the routes and costs of the old ones. Now it asks you to click Find routes again.
 
 ### New in 0.26.1

@@ -20580,8 +20580,11 @@ class GuideHelper(tk.Toplevel):
             if adv["chance"] is not None and cur not in ("done", "restart", "stuck"):
                 removal = adv["action"]["use"] in ("Annulment", "Chaos", "PerfectEssence")          # what GD.advise's chance is about
                 what = "removes a mod you don't want" if removal else "lands a stat you want"
-                tk.Label(self.next_box, text=f"Chance it {what}: {GD.one_in(adv['chance'])}", bg=CARD, fg=GREEN,
+                tk.Label(self.next_box, text=f"Chance it {what}: {GD.one_in(adv['chance'])}", bg=CARD, fg=ORANGE if adv["risk"] else GREEN,
                          font=("Segoe UI", 10)).pack(anchor="w")
+                if adv["risk"]:
+                    tk.Label(self.next_box, text=f"Careful: it picks at random, so it can take a stat you want: {' or '.join(adv['risk'])}.", bg=CARD, fg=ORANGE,
+                             font=("Segoe UI", 10), wraplength=grown(480), justify="left").pack(anchor="w", pady=(2, 0))
             if cur not in ("done",):
                 tk.Label(self.next_box, text=f"Then press {copy_name() if SAFE else HOTKEYS['check'].upper()} on the item again.", bg=CARD, fg=MUTED,
                          font=("Segoe UI", 9)).pack(anchor="w", pady=(6, 0))

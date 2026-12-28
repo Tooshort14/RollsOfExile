@@ -87,4 +87,13 @@ check("at random" in t and "#% increased Critical Hit Chance" in t and "can take
 t = words(rtier="Perfect", omens=False, fix="annul"); check("can take" in t and "#% increased Critical Hit Chance" in t, t)
 only = G.Goal([(1, [gem])]); res = G.simulate(G._pol(only, pool, cls, ESS, rtier="Perfect", omens=True, fix="annul"), runs=20, seed=1, price=lambda x: 0.01)
 st = [s for s in G.guide(res, base, 82) if s["id"].startswith("eo_")]; check(st and "can take" not in str(st[0]["lines"]), "nothing else you want on that side: no warning")
+# ---- the live helper: the chance is about what this use can really take, and what else it can take is named
+pol_ = lambda **o: G._pol(goal, pool, cls, ESS, **o)
+two = read([normal(crit, "T2"), normal(fam("+# to Dexterity"), "T2")]); adv = G.advise(pol_(rtier="Perfect", omens=True, fix="annul"), two)
+check(adv["step"] == "eo_suffix" and adv["chance"] == 0.5 and adv["risk"] == ["#% increased Critical Hit Chance"], ("his staff before the essence", adv))
+full = read(JUNK + [normal(fam("#% increased Attack Speed"), "T1"), block(skill, "T1")]); full["mods"][0] = full["mods"][0][:2] + (9,) + full["mods"][0][3:]        # a junk line of a low level
+adv = G.advise(pol_(rtier="Perfect", omens=True, fix="whittle"), full)
+check(adv["step"] == "whittle" and adv["chance"] == 1.0 and adv["risk"] == [], ("a full side", adv))
+adv = G.advise(pol_(rtier="Perfect", omens=True, fix="annul"), full); check(adv["step"].startswith("annul") and adv["risk"] == (["+3 to Level of all Attack Skills"] if adv["action"].get("side") == "suffix" else []), adv)
+check(G.advise(pol_(rtier="Perfect", omens=True, fix="annul"), read([normal(crit, "T2")]))["risk"] == [], "nothing is taken: no risk")
 print("OK smoke_own_essence:", ok, "checks passed")
