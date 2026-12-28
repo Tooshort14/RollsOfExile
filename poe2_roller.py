@@ -11517,7 +11517,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         one = self.pool.with_rune(cls, base, rune) if rune else self.pool.data[cls][base]
         pool = GD.Pool(one, ilvl, self.extra.desecrated_pool(cls, base), self.extra.names,
                        self.extra.blood_pool(cls, base), self.pool.slots(cls, base))
-        chosen, lines = [], []
+        chosen, lines, groups, missing = [], [], [], ""          # groups: Must have or Any of, for each of the lines
         for t in plan["targets"]:
             try:
                 fam = self.affixes.family(cls, t["affix"], t["family"], essence=True)
@@ -11529,17 +11529,21 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             f = self._g_fam(cls, base, t["affix"], t["family"])
             if f is not None and not (fam.essence or fam.desecrated or fam.bloodforged):
                 lines.append(PC.tier_lines(f, t.get("floor") or len(f.tiers), ilvl, self.extra.names, "low"))
+                groups.append(t.get("group", "Must have"))
             else:
                 names = [n for n in fam.tier_names() if fam.text(n)]
                 if names:
                     d = max(1, min(int(t.get("depth", len(names))), len(names)))
                     lines.append(TR.tier_line(fam.text(names[d - 1])))
+                    groups.append(t.get("group", "Must have"))
+                else:
+                    missing = missing or fam.label()
         if not chosen:
             return None
         local = cls in TR.LOCAL_CLASSES or any(r["Category"] == "Weapons" for f in self.affixes.classes.get(cls, {})
                                                .values() for r in f.tiers.get("T1", [])[:1])
         return {"cls": cls, "base": base,
-                "ilvl": ilvl, "pool": pool, "goal": self._g_goal_from(pool, chosen, plan.get("need") or 10), "lines": lines,
+                "ilvl": ilvl, "pool": pool, "goal": self._g_goal_from(pool, chosen, plan.get("need") or 10), "lines": lines, "groups": groups, "missing": missing,
                 "local": local, "sig": self._pb_sig(plan)}
 
     @staticmethod
@@ -13013,7 +13017,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         if total > room:
             self.g_status.config(text=f"Your stats need {total} mods: a rare {base} holds {room}.", fg=RED)
             return
-        why = GD.essence_only_problem(goal, pool, cls, self._g_essences())
+        why = GD.essence_only_problem(goal, pool, cls, self._g_essences(), (own or {}).get("crafts", 1))
         if why:
             self.g_status.config(text=why, fg=RED)
             return
@@ -13361,11 +13365,14 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             w.destroy()
         for w in self.g_steps.winfo_children():
             w.destroy()
+        self.g_steps.config(height=1)                  # an emptied frame keeps its size: a hole in the page
         R = self.g_routes
         if not R or not R.get("cheapest"):
             tk.Label(self.g_cards, text="Choose stats, then Find routes. The three best ways to craft it show "
                                         "here.", bg=BG, fg=MUTED, font=("Segoe UI", 9)).grid(row=0, column=0,
                                                                                            columnspan=4, sticky="w")
+            if R:                                      # no route: somebody may still sell one
+                self._g_buy_card(self._pb_current_item(), 0, strip=True)
             self.after(50, lambda: self._refit_page(self.g_cards))
             return
         same = R.get("same", {})
@@ -13391,7 +13398,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             picked = "cheapest"
             self.vars["g_route"].set(picked)
         buy_item = self._pb_current_item()
-        buy_card = buy_item is not None and len(cards) < 5      # with 5+ routes it's a strip below, so titles fit
+        buy_card = len(cards) < 5      # with 5+ routes it's a strip below, so titles fit
         ncol = max(3, len(cards) + (1 if buy_card else 0))
         for i in range(6):
             self.g_cards.columnconfigure(i, weight=1 if i < ncol else 0, uniform="gcard" if i < ncol else "")
@@ -13454,8 +13461,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             ttk.Button(inner, text="Showing steps" if on else "Show steps",
                        style="Hero.TButton" if on else "TButton",
                        command=lambda k=key: (self.vars["g_route"].set(k), self._g_show_routes())).pack(fill="x")
-        if buy_item is not None:
-            self._g_buy_card(buy_item, len(cards), strip=not buy_card)
+        self._g_buy_card(buy_item, len(cards), strip=not buy_card)
         self._g_show_steps(self._g_picked() or R["cheapest"])
 
     def _open_url(self, url, ask=True):
@@ -13475,13 +13481,15 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         return True
 
     def _g_buy_info(self, item):
-        """(big number, [(fact, value)], summary, cheaper than crafting?) for the Buy it instead card."""
-        p = self._pb_price_of(item)
+        """(big number, [(fact, value)], summary, cheaper than crafting?) for the Buy it instead card. item: the build's, or None: whatever is planned."""
+        p = self._g_buy_price(item)
+        cls, base = (self._pb_info(item)[0], item.base) if item is not None else self._g_pool()[:2]
+        base, asked_ = TR.looked_for(cls, base), "every stat at your floors" if item is not None else "the stats you asked for"
         R = self.g_routes or {}
         best = R.get(self._g_best_key(R)) if R.get("cheapest") else None
         craft = best.mean_cost() if best is not None else None
         if not p or (p.get("buy") is None and not p.get("why_buy")):
-            return ("not checked", [], "One search on the trade site for this base with every stat at your floors. "
+            return ("not checked", [], f"One search on the trade site for {base} with {asked_}. "
                                        "It only reads the site.", False)
         known = PC.buy_known(p)
         big = self._g_money(p["buy"]) if known else "unknown"
@@ -13493,19 +13501,104 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         except Exception:
             pass
         if known:
-            summ = (f"The average of the {min(5, p['sellers'])} cheapest sellers (one price each) for a "
-                    f"{item.base} with every stat at your floors. Prices move: check before you buy.")
+            summ = (f"{base} with {asked_}: what the {min(5, p['sellers'])} cheapest sellers ask on average (one price each). "
+                    f"Prices move: check before you buy.")
         elif p.get("buy") is not None:
             summ = (f"Only {p['sellers']} seller{'s' if p['sellers'] != 1 else ''} at {self._g_money(p['buy'])}: "
                     f"one seller isn't a market price, so it's unknown.")
         else:
             summ = f"Unknown: {p.get('why_buy') or 'not checked'}."
+        if p.get("left"):
+            summ += f" Not in the search: {p['left']}."
         return big, facts, summ, bool(known and craft is not None and p["buy"] < craft)
+
+    def _g_buy_plan(self):
+        """What is planned now as (its signature, the plan for _pb_goal)."""
+        rows = [dict(r, floor=self._g_row_floor(r)) for r in self._g_rows()]
+        cls, base, _pool, ilvl = self._g_pool()
+        plan = {"cls": cls, "base": base, "ilvl": ilvl, "rune": self.vars["g_rune"].get(), "targets": rows, "need": self._num("g_any_need", 1, 10)}
+        return json.dumps([cls, base, ilvl, plan["rune"], plan["need"], self.vars["league"].get(), sorted((r.get("affix") or "", r.get("family") or "", r["floor"] or 0,
+                                                              r.get("depth") or 0, r.get("group") or "") for r in rows)]), plan
+
+    def _g_buy_price(self, item):
+        return self._pb_price_of(item) if item is not None else self.__dict__.setdefault("_g_bought", {}).get(self._g_buy_plan()[0])
+
+    def _g_buy_check(self):
+        """One search on the trade site, on a click: what a finished one like the plan costs."""
+        if self.__dict__.get("_g_buying"):
+            return
+        sig, plan = self._g_buy_plan()
+        job = self._pb_goal(plan)
+        if job is None:
+            return
+        book = self._g_prices()
+
+        def num(k):
+            try:
+                return AX.number(self.vars[k].get())
+            except Exception:
+                return 0.0
+        cpd, epc, league, manual = num("chaos_per_div"), num("ex_per_chaos"), (self.vars["league"].get() or "").strip(), bool(self.vars["league_manual"].get())
+
+        def to_div(p):
+            c = TR.to_chaos(p, cpd, epc, book) if p else None
+            return c / cpd if c is not None and cpd else None
+        self._g_buying = True
+        self._g_show_routes()
+
+        def work():
+            res = {"t": int(time.time()), "buy": None, "sellers": 0, "listed": None, "why_buy": "", "url": "", "left": ""}
+            try:
+                lg = league
+                if not manual:
+                    try:
+                        lg = AX.pick_league(league, AX.fetch_leagues())
+                    except Exception:
+                        pass
+                lg = lg or "Standard"
+                index = TR.StatIndex(TR.load_stats(os.path.join(DATA_DIR, "trade_stats.json")))
+                some = [l for l, g in zip(job["lines"], job["groups"]) if g == "Any of"]
+                q, res["why_buy"], left = TR.plan_query(job["cls"], job["base"], job["ilvl"], [l for l, g in zip(job["lines"], job["groups"]) if g != "Any of"], some, plan["need"],
+                                                        index, job["local"])
+                if job["missing"]:
+                    q, res["why_buy"] = None, f"the trade site can't search for {job['missing']}"
+                if q is not None:
+                    client = self.__dict__.get("_g_trade") or TR.TradeClient(APP_VERSION)
+                    self._g_trade = client
+                    res["listed"], rows = client.listings(q, lg)
+                    res["url"], res["left"] = TR.search_url(q, lg), "; ".join(left)
+                    sm = TR.seller_summary([(to_div(p), who) for p, who in rows])
+                    if sm:
+                        res["buy"], res["sellers"] = sm["low"], sm["sellers"]
+                    else:
+                        res["why_buy"] = "nobody sells one right now" if not res["listed"] else "no prices we can read"
+            except TR.RateLimited as e:
+                res["why_buy"] = f"trade site busy ({e})"
+            except TR.TooComplex:
+                res["why_buy"] = "too many stats for one search: pick fewer"
+            except Exception as e:
+                res["why_buy"] = f"trade site error ({type(e).__name__})"
+
+            def done():
+                self._g_buying = False
+                self.__dict__.setdefault("_g_bought", {})[sig] = res
+                self._g_show_routes()
+            self.after(0, done)
+        threading.Thread(target=work, daemon=True).start()
+
+    def _g_buy_button(self, box, item, p):
+        """Check the trade site: for a build's item its own way (that price is kept with the build), else for the plan."""
+        busy = item is None and self.__dict__.get("_g_buying")
+        b = ttk.Button(box, text="Checking..." if busy else "Check the trade site" if not p else "Check again",
+                       command=(lambda it=item: self._pb_price_stage(only=it)) if item is not None else self._g_buy_check)
+        if busy:
+            b.state(["disabled"])
+        return b
 
     def _g_buy_card(self, item, col, strip=False):
         big, facts, summ, cheaper = self._g_buy_info(item)
         card = tk.Frame(self.g_cards, bg=CARD, highlightthickness=1, highlightbackground=GREEN if cheaper else BORDER)
-        p = self._pb_price_of(item) or {}
+        p = self._g_buy_price(item) or {}
         if strip:
             card.grid(row=1, column=0, columnspan=6, sticky="ew", pady=(8, 0))
             inner = tk.Frame(card, bg=CARD, padx=14, pady=10)
@@ -13524,8 +13617,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             if p.get("url"):
                 ttk.Button(bf, text="Open the trade search", command=lambda u=p["url"]: self._open_url(u)).pack(
                     side="left")
-            ttk.Button(bf, text="Check the trade site" if not p else "Check again",
-                       command=lambda it=item: self._pb_price_stage(only=it)).pack(side="left", padx=(6, 0))
+            self._g_buy_button(bf, item, p).pack(side="left", padx=(6, 0))
             return
         card.grid(row=0, column=col, sticky="nsew", padx=(6, 0))
         inner = tk.Frame(card, bg=CARD, padx=14, pady=12)
@@ -13549,8 +13641,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         if p.get("url"):
             ttk.Button(inner, text="Open the trade search", command=lambda u=p["url"]: self._open_url(u)).pack(
                 fill="x")
-        ttk.Button(inner, text="Check the trade site" if not p else "Check again",
-                   command=lambda it=item: self._pb_price_stage(only=it)).pack(fill="x", pady=(4, 0))
+        self._g_buy_button(inner, item, p).pack(fill="x", pady=(4, 0))
 
     def _g_base_div(self, R, res):
         """What one base of this route costs in Divine Orbs: the price it was worked out with. None: unknown."""

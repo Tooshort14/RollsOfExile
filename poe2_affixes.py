@@ -1528,6 +1528,9 @@ def english_names(text, pool, extra):
     return "\n".join(out), strange
 
 
+_CRAFT_LINE = re.compile(r"^Can have (\d+) additional Crafted Modifiers?\b", re.I | re.M)          # the rune Astrid's Creativity
+
+
 def special_mod(data, cls, b):
     """The mod of a copied line that no orb and no Well of Souls gives: an essence's or a Bloodmark's, as a pool tuple (family, id, level, weight, groups),
     or None. Its own field on the row: tier and family there are about the normal pool."""
@@ -1600,6 +1603,7 @@ def analyze_item(text, data, pool, extra):
     # the item's own lines say how many mods it can hold; in another language only its base can
     out["slots"] = mod_slots(cls, text) if _SLOT_LINE.search(text or "") else pool.slots(cls, base)
     cap = {"rare": out["slots"], "magic": (1, 1)}.get((info["rarity"] or "").lower(), (0, 0))
+    out["crafts"] = 1 + sum(int(n) for n in _CRAFT_LINE.findall(text or ""))
     npre = sum(1 for r in out["mods"] if r["kind"] == "Prefix")
     nsuf = sum(1 for r in out["mods"] if r["kind"] == "Suffix")
     out["open"] = {"prefix": max(0, cap[0] - npre), "suffix": max(0, cap[1] - nsuf), "cap": max(cap)}

@@ -243,6 +243,6 @@ Confirmed (two or more sources agree, or the owner saw it in game):
 - Quality cap 50%; Catalysts boost matching jewellery mods; Essence of the Breach gives +20% max quality as a
   fractured crafted mod (blocks Forgemarks and the one crafted slot).
 Estimates the planner still relies on: Craft of Exile weights; Well of Souls split 80/15/5; equal odds among
-Bloodforged mods; Abyss Mark floor 40; Flux tier mapping by rank.
+Bloodforged mods; Abyss Mark floor 40.
 Open: Altered Collarbone's Otherworldly odds; Catalysing Exaltation's exact boost; Greater Annulment and Alchemy
 omens not yet modelled (rarely the cheapest).

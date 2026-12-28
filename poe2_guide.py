@@ -83,15 +83,18 @@ def flux_sources(target):
     return [f for f in _ELE_RES if f != target]
 
 
+# poe2db.tw/us/Blazing_Flux, "Mod Equivalencies" (28 Dec 2026): the elements have eight tiers and swap one for one, chaos has six. The lowest is 1
+_FLUX_CHAOS = {8: 6, 7: 5, 6: 5, 5: 4, 4: 4, 3: 3, 2: 2, 1: 1}
+
+
 def flux_result(pool, mod, target):
-    """The `target` resistance mod a Flux turns `mod` into: the same rank from the top of its ladder."""
-    side = "suffix"
-    lad_from = sorted((m for m in pool.base[side] if m[0] == mod[0]), key=lambda m: -m[2])
-    lad_to = sorted((m for m in pool.base[side] if m[0] == target), key=lambda m: -m[2])
-    ids = [m[1] for m in lad_from]
-    if mod[1] not in ids or not lad_to:
-        return None
-    return lad_to[min(ids.index(mod[1]), len(lad_to) - 1)]
+    """The `target` resistance mod a Flux turns `mod` into (poe2db's table). An item level that can't roll it: the best one it can."""
+    nr = lambda mid: int((re.search(r"\d+$", mid) or ["0"])[0])
+    n = nr(mod[1])
+    if target == "ChaosResistance":
+        n = _FLUX_CHAOS.get(n, 0)
+    to = [m for m in pool.base["suffix"] if m[0] == target and nr(m[1]) <= n]
+    return max(to, key=lambda m: nr(m[1])) if n and to and any(m[1] == mod[1] for m in pool.base["suffix"]) else None
 FORGE_MIN = {"Forgemark": 0, "Greater": 35, "Perfect": 50}
 _FORGE = {"Jawbone": ("Crimson Iron", "Sanguine Iron", "Sovereign Iron"),
           "Rib": ("Scarlet Hide", "Incurable Hide", "Undying Hide"),
@@ -406,14 +409,17 @@ def essence_sources(goal, pool, cls, essences, want):
     return [n for _l, n in sorted(mag)], [n for _l, n in sorted(rare)]
 
 
-def essence_only_problem(goal, pool, cls, essences):
+def essence_only_problem(goal, pool, cls, essences, crafts=1):
     """Why no route can make this goal, when its essence-only stats can't all be had (else None): a stat no
     essence gives on this item type, or more than one that needs the essence that turns a magic item rare (only
     one of those fits on an item)."""
     eo = essence_only(goal, pool)
-    if len(eo) > 1:
-        return (f"{eo[0].label} and {eo[1].label} both come only from essences, and an item takes only one essence "
-                f"(crafted) mod. Pick one of them.")
+    if len(eo) > crafts:
+        if len(eo) == 2:
+            return (f"{eo[0].label} and {eo[1].label} both come only from essences, and an item takes only one essence (crafted) mod. Pick one of them. "
+                    f"With the rune Astrid's Creativity in a socket it takes two: copy such an item and choose \"My item\".")
+        return (f"{', '.join(w.label for w in eo[:-1])} and {eo[-1].label} all come only from essences, and an item takes only "
+                f"{'one' if crafts < 2 else crafts} of those. Pick fewer of them.")
     magic_only = []
     for w in eo:
         mag, rare = essence_sources(goal, pool, cls, essences, w)
@@ -505,10 +511,10 @@ def new_item():
 
 
 def crafted_on(item):
-    """An essence (crafted) mod is on the item. An item takes only one crafted mod (poe2db keyword "Crafted
-    Modifiers"; the owner: unless a socketed augment allows two), so no second essence can be used."""
+    """The item has all the essence (crafted) mods it can hold, so no other essence can be used. That is one (poe2db keyword "Crafted Modifiers"), or two
+    with Astrid's Creativity in a socket ("crafts", from the copied text)."""
     cr = item.get("crafted") or ()
-    return any(m[1] in cr for m in item["mods"])
+    return sum(1 for m in item["mods"] if m[1] in cr) >= item.get("crafts", 1)
 
 
 def has_desecrated(item):
@@ -1555,7 +1561,7 @@ def clone(item):
     out = {"rarity": item["rarity"], "mods": list(item["mods"]), "locked": set(item.get("locked", ())),
            "corrupted": item.get("corrupted", False), "desmods": set(item.get("desmods", ())),
            "crafted": set(item.get("crafted", ()))}
-    for k in ("bone", "slots"):
+    for k in ("bone", "slots", "crafts"):
         if k in item:
             out[k] = item[k]
     return out
@@ -2537,6 +2543,10 @@ def guide(res, base_name, ilvl, start_label=None):
         done_lines.append(("note", f"The +3 to {raised} Skills can't become +4 on this route: that takes an {P4.ESSENCE}, and an item can only have one crafted stat. A route without essences and Alloys leaves "
                                    "room for it."))
         raised = ""
+    finish = quality_orb(pol.cls)
+    if finish:
+        done_lines.append(("note", f"Is it a keeper? Now the finishing touches: {finish}s for up to 20% quality, an Artificer's Orb for a socket, then runes or Soul Cores in "
+                                   f"it. They come last: quality takes as many on a white item as on this one, and on a base that fails they are lost."))
     done_lines.append(("note", "Last of all, optionally: Omen of Sanctification + a Divine Orb multiplies every mod's "
                                "numbers by a random 78% to 122% and locks the item for good. Divine first, then "
                                "sanctify; never before you're done crafting."))
@@ -2552,6 +2562,15 @@ def guide(res, base_name, ilvl, start_label=None):
         k += 1
         st["n"] = k
     return steps
+
+
+def quality_orb(cls):
+    """What raises the quality of this item type, or "" (jewellery has its catalysts, quivers and jewels nothing)."""
+    if cls in ("Wands", "Staves", "Sceptres"):
+        return "Arcanist's Etcher"
+    if cls in ARMOUR_CLASSES:
+        return "Armourer's Scrap"
+    return "Blacksmith's Whetstone" if bone_kind(cls) == "Jawbone" and cls not in ("Quivers", "Tablet", "Traps") else ""
 
 
 CRAFTED = ("essence", "pess_prefix", "pess_suffix", "abyss_prefix", "abyss_suffix")          # the steps that put a crafted stat on the item
@@ -2897,6 +2916,8 @@ def item_from_analysis(info, pool):
     slots = dict(zip(("prefix", "suffix"), info.get("slots") or tuple(pool.slots.values())))
     if slots != pool.slots:           # a jewel with Potent Liquid Contempt's mod (fractured, so it stays)
         item["slots"] = slots
+    if info.get("crafts", 1) > 1:
+        item["crafts"] = info["crafts"]
     for i, row in enumerate(info.get("mods", [])):
         side = (row.get("kind") or "").lower()
         if side not in ("prefix", "suffix"):

@@ -372,6 +372,11 @@ def by_kind(query, cls, base):
     return q
 
 
+def looked_for(cls, base):
+    """What by_kind() has a search look for, in words."""
+    return base if "type" in by_kind({"query": {"type": base}}, cls, base)["query"] else f"{base} or another base of its kind"
+
+
 # ---------------------------------------------------------------------------------------------------------------
 # market prices (Craft planner: is crafting worth it?)
 # ---------------------------------------------------------------------------------------------------------------
@@ -531,6 +536,28 @@ def finished_query(cls, base, ilvl, target_lines, need, index, local, most=None,
     q["query"]["filters"].setdefault("misc_filters", {"filters": {}})["filters"].update(CLEAN)
     q["query"]["status"] = {"option": MARKET_STATUS}
     return q, used, skipped
+
+
+def plan_query(cls, base, ilvl, must, some, need, index, local):
+    """(query, why there is none, what it leaves out) for an item with all of the `must` stats and any `need` of the `some`, each a list of its lines."""
+    parts, left = [], []
+    if must:
+        q, _used, skipped = finished_query(cls, base, ilvl, must, len(must), index, local)
+        if q is None or skipped:
+            return None, f"the trade site can't search for {(skipped or ['one of these stats'])[0]}", []
+        parts.append(q)
+    if some and need > 0:
+        q, _used, left = finished_query(cls, base, ilvl, some, min(need, len(some)), index, local)
+        if q is None:
+            return None, f"the trade site can't search for {(left or ['one of these stats'])[0]}", []
+        parts.append(q)
+    if not parts:
+        return None, "no stats chosen", []
+    ids = [{f["id"] for g in q["query"]["stats"] for f in g["filters"]} for q in parts]
+    if len(ids) == 2 and ids[0] & ids[1]:            # the site adds up both, so asked for one by one it would find worse items
+        return None, "two of these stats are one line on the trade site", []
+    parts[0]["query"]["stats"] = [g for q in parts for g in q["query"]["stats"] if g["filters"]]
+    return parts[0], "", left
 
 
 # market checks count instant-buyout listings: almost everything for sale sits in an offline merchant tab, so
