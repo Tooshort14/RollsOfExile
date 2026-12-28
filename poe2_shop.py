@@ -126,17 +126,30 @@ def compare_queries(row, pct=85):
     return []
 
 
+def own_amount(price, currency):
+    """The amount of a price in this currency, or None for one in another."""
+    try:
+        return float(price["amount"]) if currency and str(price["currency"]).lower() == currency else None
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
 def market(client, row, league, conv, account="", pct=85, odd=None):
     """Cheapest similar items from other sellers: {"label", "total", "min", "low", "n", "fixed"} in Chaos, or None (odd, a list, then has the
     prices nobody can read: others sell one, in a currency without a rate).
     n counts sellers: one price each (their cheapest copy), so one seller with ten copies is one price. fixed: the
     cheapest look price-fixed (TR.looks_price_fixed). Tries the closest match first and widens until there are
-    ENOUGH sellers."""
+    ENOUGH sellers.
+    conv None: there is no rate to convert with. Then only listings in the row's own currency are compared, min and low are in that currency, "own" names
+    it, and odd has the others."""
+    mine = str(row.get("currency") or "").lower()
     me = (account or "").strip().lower()
     best = None
     for label, q in compare_queries(row, pct):
         total, got = listings(client, TR.one_per_seller(q), league, n=10)
         vals, raw, seen = [], [], set()
+        if odd is not None:
+            odd.clear()                          # a wider search finds the same sellers again
         for r in got:
             ls = r.get("listing") or {}
             who = ((ls.get("account") or {}).get("name") or "").lower()
@@ -144,7 +157,7 @@ def market(client, row, league, conv, account="", pct=85, odd=None):
                 continue
             seen.add(who)
             raw.append(ls.get("price") or {})
-            v = conv(ls.get("price") or {})
+            v = conv(ls.get("price") or {}) if conv else own_amount(ls.get("price"), mine)
             if v is not None:
                 vals.append(v)
             elif odd is not None:
@@ -153,8 +166,10 @@ def market(client, row, league, conv, account="", pct=85, odd=None):
         if summ:
             best = {"label": label, "total": total, "min": summ["min"], "low": summ["low"], "n": summ["n"],
                     "fixed": TR.looks_price_fixed(raw)}
-            if summ["n"] >= ENOUGH:
-                break
+            if conv is None:
+                best["own"] = mine
+        if (summ["n"] if summ else 0) >= ENOUGH or conv is None and len(raw) >= ENOUGH:
+            break
     return best
 
 
@@ -169,16 +184,17 @@ def nice_amount(a):
 CHEAPER = {"divine": ("chaos", "exalted"), "chaos": ("exalted",)}
 
 
-def suggest(row, my_chaos, mk, hours, stale_hours=12, drop_pct=10, under_pct=5, tolerance=3, units=None):
+def suggest(row, my_chaos, mk, hours, stale_hours=12, drop_pct=10, under_pct=5, tolerance=3, units=None, own=False):
     """(status, reason, new amount or None, its currency). status: ok / undercut / slow / unknown.
     The new price is a whole number, never below half the current one. When that can't be done in the listing's
     currency (1 Divine), it moves to a cheaper one (Chaos, then Exalted) using units = {currency: Chaos each}.
-    Listings worth 1 Chaos or less aren't watched."""
+    Listings worth 1 Chaos or less aren't watched. own: there is no rate, my_chaos and mk are in the listing's own currency (market's conv None)."""
     amt, cur = row.get("amount"), row.get("currency") or ""
     if amt is None or not my_chaos:
         return "unknown", "no price on it", None, cur
     amt = float(amt)
-    if my_chaos <= 1:
+    say = (lambda v: f"{v:.3g} {cur}" if v < 100 else f"{v:,.0f} {cur}") if own else fmt_c
+    if my_chaos <= 1 and (not own or cur.lower() == "chaos"):
         return "ok", "1 Chaos or less: not watched", None, cur
     target, note = None, ""
     if mk and mk.get("n"):
@@ -186,12 +202,12 @@ def suggest(row, my_chaos, mk, hours, stale_hours=12, drop_pct=10, under_pct=5, 
         if ref < my_chaos * (1 - tolerance / 100):
             n = mk["n"]
             if n < ENOUGH:              # one seller isn't a market price: no price drop on that
-                note = f"similar ones from {fmt_c(ref)}, but only {n} seller{'' if n == 1 else 's'}: not a market price"
+                note = f"similar ones from {say(ref)}, but only {n} seller{'' if n == 1 else 's'}: not a market price"
             elif mk.get("fixed"):
-                note = f"similar ones from {fmt_c(ref)}, but the cheapest look price-fixed: check the trade site"
+                note = f"similar ones from {say(ref)}, but the cheapest look price-fixed: check the trade site"
             else:
                 target = ref * (1 - under_pct / 100)
-                status, reason = "undercut", f"similar ones from {fmt_c(ref)}"
+                status, reason = "undercut", f"similar ones from {say(ref)}"
     if target is None and hours is not None and hours >= stale_hours:
         target = my_chaos * (1 - drop_pct / 100)
         status, reason = "slow", f"listed {int(hours)} h, not sold"
@@ -208,6 +224,8 @@ def suggest(row, my_chaos, mk, hours, stale_hours=12, drop_pct=10, under_pct=5, 
     n0 = options[0][0]
     if n0 >= 1 and n0 * each_own < my_chaos * 0.999 and n0 * each_own >= target * 0.9:
         return status, reason, n0, cur              # close enough in the listing's own currency: keep it
+    if own:                                         # no rate to say it in a cheaper currency, and rounded down it would give too much away
+        return status, reason + " (no whole price close enough)", None, cur
     best = None
     for n, c2, each in options:
         if n >= 1 and n * each < my_chaos * 0.999 and (best is None or n * each > best[0] * best[2] * 1.001):
@@ -231,21 +249,24 @@ class ShopState:
         if self.path and os.path.exists(self.path):
             try:
                 d = json.load(open(self.path, encoding="utf-8"))
-                self.seen, self.markets, self.pinged = d.get("seen", {}), d.get("markets", {}), d.get("pinged", {})
+                self.seen, self.markets, self.pinged = d.get("seen", {}), {**d.get("markets", {}), **d.get("markets_own", {})}, d.get("pinged", {})
                 # numbers saved before 0.17 counted listings, not sellers (no "fixed" key): check those again
                 self.markets = {k: v for k, v in self.markets.items()
                                 if not isinstance(v, dict) or v.get("mk") is None or "fixed" in v["mk"]}
                 self.account, self.league = d.get("account", ""), d.get("league", "")
-            except (OSError, ValueError):
+            except (OSError, ValueError, TypeError, AttributeError):
                 pass
 
     def save(self):
         if not self.path:
             return
+        # compared in the listing's own currency (market's conv None): apart, because an older version of the app would read the numbers as Chaos
+        own = {k: v for k, v in self.markets.items() if isinstance(v, dict) and v.get("own")}
+        text = json.dumps({"account": self.account, "league": self.league, "seen": self.seen, "markets": {k: v for k, v in self.markets.items() if k not in own},
+                           "markets_own": own, "pinged": self.pinged})                # first all of it, then the file
         try:
             with open(self.path, "w", encoding="utf-8") as f:
-                json.dump({"account": self.account, "league": self.league, "seen": self.seen, "markets": self.markets,
-                           "pinged": self.pinged}, f)
+                f.write(text)
         except OSError:
             pass
 

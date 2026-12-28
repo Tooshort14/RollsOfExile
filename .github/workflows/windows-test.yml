@@ -64,6 +64,42 @@ jobs:
               box = io.BytesIO(); Image.open(path).convert("RGB").save(box, "JPEG", quality=70); text = base64.b64encode(box.getvalue()).decode()
               print("PICTURE", os.path.basename(path)); print("\n".join("|" + text[i:i + 4000] for i in range(0, len(text), 4000))); print("END")
 
+  verify:                                    # what the "verify" skill tries (tests/verify_steps.py): the real app, made-up data, no internet, no real mouse or keys
+    if: github.repository == 'Tooshort14/RollsOfExile'
+    runs-on: windows-latest
+    timeout-minutes: 10
+    env:
+      WINDOW_TESTS: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262      # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065      # v5
+        with: {python-version: '3.12'}
+      - run: pip install -r requirements.txt pillow pywin32
+      - name: A screen as large as a player's
+        run: |
+          python -c "import win32api as w; d = w.EnumDisplaySettings(None, -1); d.PelsWidth, d.PelsHeight, d.Fields = 1920, 1080, 0x180000; print('answer', w.ChangeDisplaySettings(d, 0))"
+      - name: Full edition
+        shell: bash
+        run: timeout 200 python tests/verify_app.py tests/verify_steps.py results/full full
+      - name: Safe edition
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: timeout 200 python tests/verify_app.py tests/verify_steps.py results/safe safe
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02      # v4
+        if: ${{ !cancelled() }}
+        with:
+          name: verify
+          path: results
+      - name: The same pictures in the log, where the download can't be reached
+        if: ${{ !cancelled() }}
+        shell: python
+        run: |
+          import base64, glob, io, os
+          from PIL import Image
+          for path in sorted(glob.glob("results/*/*.png")):
+              box = io.BytesIO(); Image.open(path).convert("RGB").save(box, "JPEG", quality=70); text = base64.b64encode(box.getvalue()).decode()
+              print("PICTURE", path.replace(os.sep, '/')); print("\n".join("|" + text[i:i + 4000] for i in range(0, len(text), 4000))); print("END")
+
   bench:                                     # the Full edition with a real mouse, keys and clipboard; a second program plays the game
     if: github.repository == 'Tooshort14/RollsOfExile'
     runs-on: windows-latest
@@ -111,7 +147,7 @@ jobs:
         run: python tests/run_all.py
 
   quiet:                                     # a failed try ends as "cancelled", not "failed": GitHub mails the owner about every failed run (9 in one day, 25 Dec 2026)
-    needs: [pages, bench, tests]
+    needs: [pages, verify, bench, tests]
     if: failure()
     runs-on: ubuntu-latest
     timeout-minutes: 5

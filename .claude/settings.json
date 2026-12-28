@@ -33,7 +33,7 @@
     "Stop": [
       {
         "hooks": [
-          { "type": "command", "command": "python", "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/check.py"], "timeout": 300, "statusMessage": "Running the quick tests" }
+          { "type": "command", "command": "python", "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/check.py"], "timeout": 600, "statusMessage": "Running the quick tests" }
         ]
       }
     ]

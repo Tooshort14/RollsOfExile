@@ -1393,6 +1393,8 @@ gives one answer on top ("Craft it, then sell it", "Sell it now, or gamble", "Se
 - **Quality** on jewellery at most the item's own (`quality_at_most`): it raises the numbers. "Quality at most 0" works. Armour and weapons: the site counts them at full quality.
 - Corrupted against corrupted; never mirrored or sanctified ones for a craft (`TR.CLEAN`).
 - Appraise prices = the three cheapest sellers (`AP.quick_price`). `GD.fill_up`: the cheap try, Exalted Orbs into the open slots, nothing repaired, sold either way.
+- One or two as clean as yours for sale is no market price, but it's named with its price (`out["clean"]`), the link shows it, and no way is advised that brings less (`AP.ask_first`). The same when the item's own
+  base sells for more. Real case, 27 Dec 2026: Spirit + Trap Skills not fractured, full ones 12 Exalted, on its own base 184 Exalted, the only clean one 16 Divine; the page advised to fill it with orbs.
 - The site's own lists: api/trade2/data/stats (36 pseudo lines) and data/filters. Not used yet: weapon damage (`pdps`, `edps`) instead of a weapon's base.
 
 **Security check** (26 Dec 2026, the owner asked; fixes in 0.24.2, all in tests/smoke_security.py):
@@ -1415,5 +1417,21 @@ gives one answer on top ("Craft it, then sell it", "Sell it now, or gamble", "Se
 - The Stash scanner needs half a second for each cell, also for the empty ones.
 - In 0.24.1: "What's new" shows headings, bold words and dots instead of GitHub's ###, ** and - (`UP.notes_lines`). Players see it from the update after that one on: the
   window belongs to the version they have.
-- One or two as clean as yours for sale is no market price, but it's named with its price (`out["clean"]`), the link shows it, and no way is advised that brings less (`AP.ask_first`). The same when the item's own
-  base sells for more. Real case, 27 Dec 2026: Spirit + Trap Skills not fractured, full ones 12 Exalted, on its own base 184 Exalted, the only clean one 16 Divine; the page advised to fill it with orbs.
+
+**Verify skill and the 3-tries check** (27 Dec 2026, the owner asked):
+- `tests/verify_app.py` opens the real app behind a fence (`Guard`): stand-ins for pyautogui, pynput and pyperclip, no internet, no other programs, an empty settings folder, no game log. `tests/verify_steps.py` is rewritten per change.
+  Owner: on his PC first (second monitor, never while the game runs), else GitHub's Windows (job `verify` in windows-test.yml, branch windows-test, a yes for each push).
+- It can't try: clicks in the game, trade searches, live prices, the player's hotkeys. Clicking with a stand-in for the game is `tests/window_bench.py` (GitHub only).
+- `.claude/hooks/check.py` sends a failure back 3 times (it was once), then Claude has to stop and say what's wrong. Too slow (540 s) counts as failed; before, the hook was cut off at 300 s and that passed silently.
+- `run_all.py` lists tests that need tkinter as "NOT TESTED HERE" where a computer has none (the cloud), never as passed.
+- Tests: smoke_hook, smoke_verify_app.
+
+**1 Divine is "unknown" until prices load** (27 Dec 2026, the owner chose it over "marked as old"):
+- `_rates_shown` leaves out a rate that is only the number the app came with (11.9 and 33.4). Home and the rate line on Prices use it; the two tables there use `_rates_book`. Home draws its boxes again by itself when a rate changes.
+- A price check (Prices, F7, "Last price check" on Home) without a rate shows prices as listed, each currency on its own line, nothing converted (the owner, the same day). `MK.by_currency` groups them; Chaos, Divine and Exalted come before other orbs, so junk listings never make the headline.
+- `_conv_now`: a search asks for the converter after the window took over the rates just loaded. Before, the first check could count a Divine as 11.9 Chaos and show it at 25. Price checks and Net worth use it.
+- Costs elsewhere still go by the numbers the app came with and say "old prices".
+- Net worth without a rate: a unique counts only when everyone asks for it in Divine, else it is unknown and not in the total. "Price uniques" asks again for those once there is a rate (`nw_norate`).
+- My shop without a rate (`conv` None): only listings in the item's own currency are compared, and there is a new price only when that comparison is complete and a whole number comes within 10% of the target. An entry in `markets` says in which currency it was compared (`own`, None = converted to Chaos); one that doesn't fit is compared again at a later check, never more searches than before. Those with `own` are saved apart (`markets_own` in shop.json): an older app would read them as Chaos.
+- A rate counts as known only when both are (Divine and Exalted): with just one typed, these pages act as without a rate.
+- Tests: smoke_rates, smoke_market, smoke_shop, smoke_limits. Not tried with real prices from poe.ninja or real listings.

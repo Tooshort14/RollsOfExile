@@ -1,5 +1,5 @@
 # My shop (Ange listings) with a fake trade site and stubbed tkinter. Run: python tests/smoke_shop.py
-import os, json, tempfile, datetime
+import os, json, tempfile, datetime, time
 __file__ = os.path.join(os.path.dirname(os.path.abspath(__file__)), "smoke_chaos.py")
 exec(open(__file__).read().split("a=m.App()")[0])
 import poe2_shop as SH, poe2_trade as TR
@@ -101,6 +101,20 @@ st, why, new, cur = SH.suggest(SH.row_of(mine), 80, mk1, 2)
 check(st == "ok" and new is None and "only 1 seller" in why, (st, why, new))
 st, why, new, cur = SH.suggest(SH.row_of(mine), 80, {"n": 9, "min": 40, "low": 45, "fixed": True}, 2)
 check(st == "ok" and new is None and "price-fixed" in why, (st, why, new))
+# no Divine rate (conv None): only listings in my item's own currency are compared, nothing is converted (owner, 27 Dec 2026)
+dv = SH.row_of(listing("m9", "Me#1234", 2, "divine", RARE))
+def web_of(*ps): return Fake(lambda body: [listing(f"o{i}", f"Other#{i}", p, c, RARE) for i, (p, c) in enumerate(ps)])
+odd = []; fk2 = web_of((30, "chaos"), (31, "chaos"), (32, "chaos"), (1.5, "divine")); own = SH.market(fk2, dv, "League", None, "me#1234", odd=odd)
+check(own["n"] == 1 and own["min"] == 1.5 and own["own"] == "divine" and len(odd) == 3, (own, odd))
+check(sum(1 for _u, b in fk2.calls if b) == 1, "four sellers are enough: no more searches than with a rate")
+odd = []; check(SH.market(web_of((30, "chaos"), (31, "chaos")), dv, "League", None, "me#1234", odd=odd) is None and len(odd) == 2, ("each seller counts once, however often the search is widened", odd))
+own = {"n": 3, "min": 1.0, "low": 1.0, "fixed": False, "own": "divine"}
+check(SH.suggest(dict(dv, amount=10), 10, dict(own, min=5, low=6.6), 1, own=True) == ("undercut", "similar ones from 6.6 divine", 6, "divine"), SH.suggest(dict(dv, amount=10), 10, dict(own, min=5, low=6.6), 1, own=True))
+for amt_, mk_, h_ in ((2, None, 13), (3, dict(own, min=2, low=2), 1), (5, dict(own, min=3, low=3), 1), (4, None, 13), (1, None, 13)):       # 1.8, 1.9, 2.85, 3.6, 0.9 are meant
+    got = SH.suggest(dict(dv, amount=amt_), amt_, mk_, h_, own=True); check(got[2] is None and "no whole price close enough" in got[1], ("rounded down to whole Divine it would give away half", amt_, got))
+check(SH.suggest(dict(dv, amount=1), 1, None, 1, own=True)[:2] == ("ok", ""), "1 Divine isn't 1 Chaos: it is watched")
+check(SH.suggest(dict(dv, amount=1, currency="chaos"), 1, None, 99, own=True)[1] == "1 Chaos or less: not watched", "1 Chaos still isn't")
+check("0.5 divine" in SH.suggest(dict(dv, amount=1), 1, dict(own, n=1, low=0.5), 1, own=True)[1], "not 0.5c")
 # market numbers saved before 0.17 counted listings, not sellers: they're dropped and fetched again
 d0 = tempfile.mkdtemp()
 json.dump({"account": "Me#1", "seen": {}, "pinged": {}, "markets": {
@@ -138,6 +152,7 @@ check("My shop" in names and m.NAV_PAGES["My shop"] == "trade", "page listed")
 check(any(x[0] == "reprice" for x in a.HK_ACTIONS), "reprice key")
 a.shop_state = SH.ShopState(None)
 a.book.cpd, a.book.epc = 20.0, 10.0
+a.vars["prices_when"].set(str(time.time())); a.vars["chaos_per_div"].set("20"); a.vars["ex_per_chaos"].set("10")          # prices were loaded
 a.vars["shop_alert_sold"].set(True); a.vars["shop_alert_under"].set(True); a.vars["shop_alert_slow"].set(True)
 sent = []
 m.AL.send = lambda *x, **k: sent.append(x)
@@ -156,6 +171,57 @@ check([SH.fmt_c(x) for x in (12.4, 1.25, 0.4, 0.0299, 0.0004)] == ["12c", "1.2c"
 a._shop_rows_from([dict(r3, amount=1, currency="exalted")]); check(a.shop_rows[0]["status"] == "ok" and "not watched" in a.shop_rows[0]["reason"], a.shop_rows[0]["reason"]); a._shop_rows_from([r1, r2])
 a._shop_show([r1, r2], [], 2, "League", False)
 check(len(sent) == 1, "same problem doesn't ping twice")
+# the page without a rate
+import time as _t
+a.vars["prices_when"].set(""); a.vars["price_times"].set("{}"); a.vars["orb_prices"].set(""); [a.vars[k].set(m.DEFAULTS[k]) for k in m.RATES]; a.book.cpd = a.book.epc = None
+fresh = lambda **k: dict(r3, id="m7", rarity="Rare", **k); see = lambda entry, **k: (a.shop_state.markets.__setitem__("m7", entry), a._shop_rows_from([fresh(**k)]), a.shop_rows[0])[2]
+got = see({"ts": 1, "mk": dict(mk, fixed=False)}, amount=2, currency="divine")
+check(got["status"] == "unknown" and "next checks" in got["reason"] and got["new"] is None and got["mk"] is None, ("numbers in Chaos from before aren't compared with 2 Divine", got))
+got = see({"ts": 1, "mk": None, "odd": 4, "own": "divine"}, amount=2, currency="divine")
+check((got["status"], got["reason"], got["new"]) == ("unknown", "4 ask another currency", None), got)
+got = see({"ts": 1, "mk": {"label": "x", "total": 5, "min": 3.0, "low": 3.0, "n": 1, "fixed": False, "own": "divine"}, "odd": 4, "own": "divine"}, amount=2, currency="divine")
+check(got["status"] == "unknown" and "4 ask another currency" in got["reason"], ("cheapest in Divine, but four ask in something else: not OK", got))
+row_ = a.sh_tree.insert.call_args_list[-1][1]["values"]; check(row_[2] == "3 Divine · 1 seller", row_)
+got = see({"ts": 1, "mk": {"label": "x", "total": 5, "min": 5.0, "low": 6.6, "n": 3, "fixed": False, "own": "divine"}, "odd": 1, "own": "divine"}, amount=10, currency="divine")
+check(got["status"] == "undercut" and got["new"] is None and got["reason"].endswith("; 1 asks another currency"), ("three are cheaper, but the comparison isn't complete: no new price", got))
+got = see({"ts": 1, "mk": {"label": "x", "total": 5, "min": 5.0, "low": 6.6, "n": 3, "fixed": False, "own": "divine"}, "odd": 0, "own": "divine"}, amount=10, currency="divine")
+check((got["status"], got["new"], got["new_cur"]) == ("undercut", 6, "divine"), got)
+old_ = dict(indexed="2026-12-01T00:00:00Z")
+got = see({"ts": 1, "mk": None, "odd": 4, "own": "divine"}, amount=10, currency="divine", **old_); check(got["status"] == "slow" and got["new"] is None and got["reason"].endswith(" h, 4 ask another currency"), ("listed for long: said, but no new price", got))
+got = see({"ts": 1, "mk": None, "odd": 0, "own": "divine"}, amount=10, currency="divine", **old_); check(got["status"] == "slow" and got["new"] == 9, ("nobody else sells one: 10% less needs no rate", got))
+got = see({"ts": 1, "mk": None, "odd": 0}, amount=10, currency="divine", **old_); check(got["status"] == "slow" and got["new"] is None and got["reason"].endswith("not compared yet"), ("not compared: no new price", got))
+a.shop_state.markets.clear(); a._shop_rows_from([fresh(amount=5, currency="divine"), dict(fresh(amount=100, currency="exalted"), id="m8")])
+check([c[1]["iid"] for c in a.sh_tree.insert.call_args_list[-2:]] == ["m7", "m8"], "100 Exalted doesn't stand above 5 Divine as if it were more")
+a.vars["chaos_per_div"].set("25"); a.vars["price_times"].set(json.dumps({"chaos_per_div": 1})); a._shop_show([fresh(amount=2, currency="divine")], [], 1, "League", False)
+note_ = a.sh_note.config.call_args_list[-1][1]["text"]; check("1 Divine is unknown" not in note_ and "Not all rates are known" in note_, ("he typed 1 Divine himself", note_)); a.vars["chaos_per_div"].set(m.DEFAULTS["chaos_per_div"]); a.vars["price_times"].set("{}")
+cq_ = SH.compare_queries; SH.compare_queries = lambda r, pct=85: []; a.shop_state.markets.clear(); a._shop_rows_from([fresh(amount=10, currency="divine", **old_)]); SH.compare_queries = cq_
+check(a.shop_rows[0]["new"] is None and "not compared yet" not in a.shop_rows[0]["reason"], ("a stack of orbs is never compared: no promise", a.shop_rows[0]))
+# compared by an older version while there was no rate: at 11.9 Chaos for a Divine. It doesn't count once a rate loads
+a.shop_state.markets["m7"] = {"ts": 1, "mk": {"label": "x", "total": 5, "min": 23.8, "low": 23.8, "n": 3, "fixed": False}}; a._shop_look()
+a.vars["prices_when"].set(str(time.time())); a.vars["chaos_per_div"].set("25"); a._shop_rows_from([fresh(amount=2, currency="divine")])
+check(a.shop_rows[0]["status"] == "unknown", ("three others ask 2 Divine, too: nobody undercuts", a.shop_rows[0])); a.vars["prices_when"].set(""); a.vars["chaos_per_div"].set(m.DEFAULTS["chaos_per_div"])
+# an older version reads "markets" as Chaos: what was compared in another currency is saved apart
+d5 = tempfile.mkdtemp(); s5 = SH.ShopState(d5); s5.account = "me#1234"
+s5.markets = {"a": {"ts": 1, "mk": dict(own), "odd": 0, "own": "divine"}, "b": {"ts": 1, "mk": None, "odd": 0, "own": None}}; s5.save()
+file_ = json.load(open(os.path.join(d5, "shop.json"))); check(list(file_["markets"]) == ["b"] and SH.ShopState(d5).markets == s5.markets, file_)
+for bad in (None, [1]):
+    json.dump(dict(file_, markets_own=bad), open(os.path.join(d5, "shop.json"), "w")); SH.ShopState(d5)                         # a damaged file doesn't stop the app
+s5.save(); s5.seen = {"x": object()}
+try: s5.save()
+except TypeError: pass
+check("b" in json.load(open(os.path.join(d5, "shop.json")))["markets"], "a save that fails halfway leaves the file as it was")
+e_ = {"ts": 1, "mk": None}; a.shop_state.markets["m5"] = e_; a._shop_look(); check(a.shop_state.markets["m5"]["own"] == "?" and "own" not in e_, "a check may be saving that entry right now: it isn't changed under its hands")
+# rates load while the page shows suggestions made without them: they go at once, not at the next check
+got = see({"ts": 1, "mk": {"label": "x", "total": 5, "min": 5.0, "low": 6.6, "n": 3, "fixed": False, "own": "divine"}, "odd": 0, "own": "divine"}, amount=10, currency="divine"); check(got["new"] == 6, got)
+a.vars["prices_when"].set(str(time.time())); a._shop_look(); check(a.shop_rows[0]["new"] is None and "next checks" in a.shop_rows[0]["reason"] and "Prices are loaded" in a.sh_note.config.call_args_list[-1][1]["text"], a.shop_rows[0]); a.vars["prices_when"].set("")
+a.shop_state.markets.clear(); a._shop_show([fresh(amount=2, currency="divine")], [], 1, "League", False)
+note_ = a.sh_note.config.call_args_list[-1][1]["text"]; check("1 Divine is unknown" in note_ and "Refresh prices" in note_, note_)
+seen_ = []; keep_ = SH.market, SH.listings; SH.market = lambda c, r, lg, conv, acct, odd=None: seen_.append(conv); SH.listings = lambda *x, **k: (1, [mine])
+a._market, a._league_now = lambda: (None, None), lambda: "League"; a.vars["shop_account"].set("Me#1234"); a._shop_busy = False; a._shop_check(manual=True)
+_e = _t.time() + 10
+while not seen_ and _t.time() < _e: _t.sleep(.02)
+check(seen_ == [None], ("the check itself asks without a rate", seen_)); SH.market, SH.listings = keep_; _t.sleep(.1)
+check((a.shop_state.markets.get("m1") or {}).get("own") == "chaos", a.shop_state.markets)
 # screen position of the item: middle of its cells in the calibrated stash grid
 for k, v in (("stash_x1", 100), ("stash_y1", 200), ("stash_x2", 650), ("stash_y2", 750)):
     a.vars[k].set(v)
