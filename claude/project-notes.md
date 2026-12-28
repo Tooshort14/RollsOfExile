@@ -1398,6 +1398,10 @@ gives one answer on top ("Craft it, then sell it", "Sell it now, or gamble", "Se
 - **Check of all changed numbers before 0.26.0** (27 Dec 2026), fixed with tests: Appraise took the rates from before the prices it had just loaded (11.9 Chaos on a new install); mirrored and sanctified items got crafting
   advice; a fracture on a dead stat wasn't counted (`dead`); a refused search said "nobody sells one"; green profit beside "Unknown"; "1 in 2" for 40% (`AP.odds`); its own quality on jewellery (`TR.own_quality`).
   My shop counts mods, not lines (`mod_count`), and compares rares and magic items corrupted with corrupted, like the other pages.
+- **Start over and "My item" (28 Dec 2026, after a player got stuck; not released yet):** "Start over" (`_g_reset`) sets back `G_PLAN` only: not the build, orb prices, "omens
+  without a price" or the live helper. It asks when there is something to lose. "My item" without a fitting item: `_g_need_say` shows what is wrong with two buttons
+  (read it / white bases) that go on with Find routes. A search is stopped by raising in `prog` when `_g_seq` moved on. Routes carry what they were asked for (`_g_asked`): when the plan
+  changed during the search they are not shown (0.26.1 and before put the old routes under the new stats). `tests/smoke_planner_reset.py`. For the release text; Korean words still to do.
 - **Make it +4** (`poe2_plus_four.py`, owner approved the sketch 27 Dec 2026; 0.26.1): a way of its own in Appraise (`plus4()` in `_ap_deep`, it stays when the market has nothing else to say) and the
   step after "Done" in the Craft planner (`GD.plus4_kind`). The sale price is asked for what surely stays on it: +4, the quality prefix, no good prefix the essence could take. Facts and sources: docs/crafting_mechanics.md,
   "Catalysts". Open: one catalyst = 1% on a rare isn't confirmed in the game (34 is the most it takes). Not tried in the game.

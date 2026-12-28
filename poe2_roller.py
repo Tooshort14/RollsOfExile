@@ -11933,13 +11933,15 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         rt.grid(row=0, column=0, sticky="ew")
         rt.columnconfigure(0, weight=1)
         ttk.Label(rt, text="STATS YOU WANT", style="Muted.TLabel").grid(row=0, column=0, sticky="w")
+        tipped(rt, ttk.Button, "Clears the stats, your item, the base price and the routes on this page. It asks first. Your build, orb prices and settings stay.",
+               text="Start over", command=self._g_reset).grid(row=0, column=1, sticky="e", padx=(0, 6))
         pi = ttk.Button(rt, text="Paste item", command=self._g_paste_item)
-        pi.grid(row=0, column=1, sticky="e", padx=(0, 6))
+        pi.grid(row=0, column=2, sticky="e", padx=(0, 6))
         Tooltip(pi, "Copy an item (Ctrl+Alt+C in the game, or an item someone posted) and click this: its item "
                     "type, base, item level and stats become the goal, so the planner shows how to craft one like "
                     "it. Stat lines alone work too, for the item type you have chosen.")
         ttk.Button(rt, text="Choose stats...", style="Accent.TButton",
-                   command=lambda: self.open_picker("guide")).grid(row=0, column=2, sticky="e")
+                   command=lambda: self.open_picker("guide")).grid(row=0, column=3, sticky="e")
         self.g_goal_box = ttk.Frame(right, style="Card.TFrame")
         self.g_goal_box.grid(row=1, column=0, sticky="ew", pady=(8, 0))
         self.g_goal_box.columnconfigure(1, weight=1)
@@ -11952,6 +11954,11 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         self.g_status = tk.Label(go, text="", bg=CARD, fg=MUTED, font=("Segoe UI", 9), anchor="w", justify="left",
                                  wraplength=grown(700))
         self.g_status.grid(row=0, column=1, sticky="w", padx=(14, 0))
+        self.g_need = ttk.Frame(go, style="Card.TFrame")               # beside "My item, but none was read": a button for each way out
+        ttk.Button(self.g_need, text="Read it from the clipboard", command=self._g_need_read).pack(side="left")
+        ttk.Button(self.g_need, text="White bases I buy", command=self._g_need_white).pack(side="left", padx=(6, 0))
+        self.g_need.grid(row=1, column=1, sticky="w", padx=(14, 0), pady=(8, 0))
+        self.g_need.grid_remove()
 
         rh = tk.Frame(root, bg=BG)
         rh.grid(row=3, column=0, sticky="ew", pady=(4, 6))
@@ -12594,6 +12601,79 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             msg += " " + " ".join(warn)
         self.g_status.config(text=msg + " Then Find routes.", fg=ORANGE if warn else GREEN)
 
+    def _g_need_say(self, text=""):
+        """Find routes needs the player's own item: what is wrong, with the two buttons. "" takes both away again (any other message stays)."""
+        if text:
+            self.g_status.config(text=text, fg=RED)
+            self.g_need.grid()
+        elif self.__dict__.get("_g_need_on"):
+            self.g_status.config(text="", fg=MUTED)
+            self.g_need.grid_remove()
+        self._g_need_on = bool(text)
+
+    def _g_need_text(self):
+        text = self.vars["g_item_text"].get()
+        info = AX.analyze_item(text, self.affixes, self.pool, self.extra) if text else None
+        cls = (info or {}).get("item_class")
+        way = f"copy it in the game ({copy_name()}) and click \"Read it from the clipboard\". Starting from scratch? Pick \"White bases I buy\"."
+        if cls:
+            return f"The item you read is for {cls}, but your stats are for {self.vars['g_class'].get()}. For another item, " + way
+        return "You picked \"My item\", but no item has been read yet: " + way
+
+    def _g_need_read(self):
+        """Read the copied item; when it fits, go on with Find routes."""
+        self._g_read_item()
+        note = self.g_start_lbl.cget("text")
+        if self._g_start_item(self._g_pool()[2]) is not None and self._g_copied():
+            self._g_need_say()
+            self._g_find()
+        else:
+            self._g_need_say(self._g_need_text() if self._g_copied() else note)
+
+    def _g_copied(self):
+        """Is it an item that is on the clipboard now?"""
+        return self.vars["g_item_text"].get() == (self._clip_get() or None)
+
+    def _g_need_white(self):
+        self.vars["g_start"].set("white")
+        self._save_config(quiet=True)
+        self._g_changed()
+        self._g_find()
+
+    # what Start over sets back: this page's plan. Not the build, the prices or how he likes to plan (omens without a price, which route is shown)
+    G_PLAN = ("g_class", "g_base", "g_rune", "g_ilvl", "g_targets", "g_any_need", "g_start", "g_item_text", "g_part", "g_part_price", "g_base_price", "g_base_auto")
+
+    def _g_reset(self):
+        """Start over: an empty plan. Asks first when there is something to lose."""
+        if self._g_rows() or self.vars["g_item_text"].get():
+            from tkinter import messagebox
+            if not messagebox.askyesno("Start over", "This clears the stats, your item, the base price and the routes on this page. Your build, orb prices and settings stay.\n\n"
+                                                     "Start over?", parent=self):
+                return
+        self._g_stop()
+        for k in self.G_PLAN:
+            self.vars[k].set(DEFAULTS[k])
+        self.g_start_lbl.config(text="")
+        self.pb_sel = None
+        self._save_config(quiet=True)
+        self._g_changed()
+        if self.pb:
+            self._pb_show()
+        self.g_status.config(text="Ready for a new item: click \"Choose stats...\" or \"Paste item\".", fg=MUTED)
+
+    def _g_stop(self):
+        """Leave a search that is still running: what it finds isn't shown."""
+        self._g_seq = getattr(self, "_g_seq", 0) + 1
+        if self.__dict__.get("_g_retry"):                                # it was waiting for the prices
+            self.after_cancel(self._g_retry)
+            self._g_retry = None
+        self.g_find_btn.state(["!disabled"])
+
+    def _g_asked(self):
+        """What the routes are for. Something else by the time they are found: they belong to the plan from before."""
+        own = self.vars["g_start"].get() == "item"
+        return [str(self.vars[k].get()) for k in ("g_class", "g_base", "g_rune", "g_ilvl", "g_targets", "g_any_need")] + [own, own and self.vars["g_item_text"].get()]
+
     def _g_changed(self):
         self.g_routes = None
         self._g_show_goal()
@@ -12602,6 +12682,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
     def _g_show_goal(self):
         if not hasattr(self, "g_goal_box"):
             return
+        self._g_need_say()
         for w in self.g_goal_box.winfo_children():
             w.destroy()
         cls, base, pool, ilvl = self._g_pool()
@@ -12908,6 +12989,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         threading.Thread(target=work, daemon=True).start()
 
     def _g_find(self):
+        self._g_need_say()
         cls, base, pool, ilvl = self._g_pool()
         if not pool:
             self.g_status.config(text="Choose an item type and stats first.", fg=RED)
@@ -12916,7 +12998,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         if not goal.wants:
             self.g_status.config(text="Choose the stats you want first.", fg=RED)
             return
-        own = self._g_start_item(pool) if self.vars["g_start"].get() == "item" else None
+        start = own = self._g_start_item(pool) if self.vars["g_start"].get() == "item" else None
+        if own is None and self.vars["g_start"].get() == "item":
+            return self._g_need_say(self._g_need_text())
         slots = (own or {}).get("slots") or pool.slots    # your own jewel can hold one more (Potent Liquid Contempt)
         for side, cap in slots.items():
             n_must = sum(1 for nd, ws in goal.groups if nd == len(ws) for w in ws if w.side == side)
@@ -12941,15 +13025,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         if not pr_:
             self.g_status.config(text="Loading prices first...", fg=MUTED)
             self._g_load_prices()
-            self.after(4000, self._g_find_retry)
+            self._g_retry = self.after(4000, self._g_find_retry)
             return
-        start = None
-        if self.vars["g_start"].get() == "item":
-            start = self._g_start_item(pool)
-            if start is None:
-                self.g_status.config(text="Read your item from the clipboard first (it has to be the same item "
-                                          "type as your stats).", fg=RED)
-                return
         all_omens = bool(self.vars["g_all_omens"].get())
         omen_prices = [p for k, p in self._g_prices().items() if k.startswith("omen")]
         med_omen = sorted(omen_prices)[len(omen_prices) // 2] if omen_prices else None
@@ -13000,9 +13077,11 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         self.g_find_btn.state(["disabled"])
         self.g_status.config(text="Working out routes...", fg=MUTED)
         self._g_seq = getattr(self, "_g_seq", 0) + 1
-        seq = self._g_seq
+        seq, asked = self._g_seq, self._g_asked()
 
         def prog(i, n):
+            if seq != self._g_seq:
+                raise RuntimeError("stopped")                            # Start over, or another league: nobody waits for this one
             self.after(0, lambda: seq == self._g_seq and self.g_status.config(
                 text=f"Trying routes... {int(100 * i / max(1, n))}%", fg=MUTED))
 
@@ -13017,6 +13096,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 bx, px, note = self._g_trade_bases(cls, base, ilvl, pool, hard0 if look_part else None,
                                                    want_base=look_base, need=None if later else GD.needed_ilvl(goal, pool),
                                                    goal=None if later else goal)
+                if seq != self._g_seq:
+                    return
                 if later:
                     notes.append(f"Item level {ilvl} or higher: the {later} is crafted on it.")
                 if note:
@@ -13063,6 +13144,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                     if lo:
                         R["lowil"], R["lowil_info"] = lo, alt
                 R["goal"], R["pool"], R["cls"], R["base"], R["ilvl"], R["own"], R["plan"] = goal, pool, cls, base, ilvl, start is not None, plan_sig
+                R["asked"] = asked
                 R["notes"], R["base_unknown"], R["base_div"], R["base_few"] = notes, base_unknown, base_div, self._g_base_few if look_base else 0
                 self.after(0, lambda: self._g_found(seq, R))
             except Exception as e:
@@ -13165,6 +13247,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         return self._g_ess
 
     def _g_find_retry(self):
+        self._g_retry = None
         if self._g_prices():
             self._g_find()
         else:
@@ -13200,6 +13283,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         if seq != getattr(self, "_g_seq", 0):
             return
         self.g_find_btn.state(["!disabled"])
+        if R.get("asked", self._g_asked()) != self._g_asked():
+            self.g_status.config(text="You changed the plan while it was looking: click Find routes again.", fg=ORANGE)
+            return
         self.g_routes = R
         try:
             self._pb_store_planner(R)
