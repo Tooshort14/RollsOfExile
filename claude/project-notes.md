@@ -1395,6 +1395,9 @@ gives one answer on top ("Craft it, then sell it", "Sell it now, or gamble", "Se
 - Appraise prices = the three cheapest sellers (`AP.quick_price`). `GD.fill_up`: the cheap try, Exalted Orbs into the open slots, nothing repaired, sold either way.
 - One or two as clean as yours for sale is no market price, but it's named with its price (`out["clean"]`), the link shows it, and no way is advised that brings less (`AP.ask_first`). The same when the item's own
   base sells for more. Real case, 27 Dec 2026: Spirit + Trap Skills not fractured, full ones 12 Exalted, on its own base 184 Exalted, the only clean one 16 Divine; the page advised to fill it with orbs.
+- **Check of all changed numbers before 0.26.0** (27 Dec 2026), fixed with tests: Appraise took the rates from before the prices it had just loaded (11.9 Chaos on a new install); mirrored and sanctified items got crafting
+  advice; a fracture on a dead stat wasn't counted (`dead`); a refused search said "nobody sells one"; green profit beside "Unknown"; "1 in 2" for 40% (`AP.odds`); its own quality on jewellery (`TR.own_quality`).
+  My shop counts mods, not lines (`mod_count`), and compares rares and magic items corrupted with corrupted, like the other pages.
 - The site's own lists: api/trade2/data/stats (36 pseudo lines) and data/filters. Not used yet: weapon damage (`pdps`, `edps`) instead of a weapon's base.
 
 **Security check** (26 Dec 2026, the owner asked; fixes in 0.24.2, all in tests/smoke_security.py):

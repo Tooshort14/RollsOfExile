@@ -218,8 +218,7 @@ def build_query(text, index, pct=90, category_weapon=False, own_base=False):
         marks = {l.strip() for l in (text or "").splitlines()}
         own = {"corrupted": bool(marks & {"Corrupted", "Twice Corrupted"}), "mirrored": "Mirrored" in marks, "sanctified": "Sanctified" in marks}
         q["query"].setdefault("filters", {}).setdefault("misc_filters", {"filters": {}})["filters"].update({k: {"option": str(v).lower()} for k, v in own.items()})       # corrupted with corrupted
-        own = _QUALITY.search(text or "")
-        q = quality_at_most(q, info.get("item_class"), own.group(1) if own else 0)
+        q = quality_at_most(q, info.get("item_class"), own_quality(text))
         if info.get("blocks") and (info.get("rarity") or "").lower() == "rare" and not own_base:
             q = a_base(q, info.get("item_class"), len(info["blocks"]))
     return q, used, skipped
@@ -298,7 +297,10 @@ def fractures(query, n, sure=True):
     nothing at all (tried on the site, 27 Dec 2026)."""
     q = json.loads(json.dumps(query))
     if n:
-        q["query"]["stats"][0]["filters"].append({"id": FRACTURES, "disabled": False, "value": {"min": n, "max": n} if sure else {"min": 1}})
+        group = q["query"]["stats"][0]
+        group["filters"] = [f for f in group["filters"] if f["id"] != FRACTURES]          # another number asked before doesn't stay
+        q["query"].get("filters", {}).get("misc_filters", {}).get("filters", {}).pop("fractured_item", None)
+        group["filters"].append({"id": FRACTURES, "disabled": False, "value": {"min": n, "max": n} if sure else {"min": 1}})
     else:
         q["query"].setdefault("filters", {}).setdefault("misc_filters", {"filters": {}})["filters"]["fractured_item"] = {"option": "false"}
     return q
@@ -306,6 +308,12 @@ def fractures(query, n, sure=True):
 
 EMPTY_ANY = "pseudo.pseudo_number_of_empty_affix_mods"
 _QUALITY = re.compile(r"^Quality(?: \([^)]*\))?:\s*\+?(\d+)%", re.M)
+
+
+def own_quality(text):
+    """The quality in % on a copied item, 0 without."""
+    own = _QUALITY.search(text or "")
+    return int(own.group(1)) if own else 0
 
 
 def quality_at_most(query, cls, own):

@@ -460,6 +460,48 @@ check(len(out["finishes"]) < 5 and "Not every way to finish it was checked" in s
 # to the planner: any one of them, not all
 i_ = next(i for i, f in enumerate(amu(lambda q: 20)[0]["finishes"]) if f.get("any")); a.vars["g_any_need"].set(3); a._ap_to_planner(a.ap_last, i_)
 rows = json.loads(a.vars["g_targets"].get()); check([r["group"] for r in rows] == ["Must have"] * 2 + ["Any of"] * 2 and int(a.vars["g_any_need"].get()) == 1, rows)
+# --- found by the check before 0.26.0 ---
+misc_ = lambda q: q["query"]["filters"]["misc_filters"]["filters"]
+qual_ = lambda q: q["query"]["filters"]["type_filters"]["filters"]["quality"]
+# the first Appraise after the install loads the prices itself: it goes by the rates that came with them, not by the ones from before
+real_load, before_ = a._g_load_prices, {k: a.vars[k].get() for k in ("orb_prices", "chaos_per_div", "ex_per_chaos")}
+a.vars["orb_prices"].set("{}"); a.vars["chaos_per_div"].set("11.9"); a.vars["ex_per_chaos"].set("33.4")
+
+
+def load_(then=None): a.vars["orb_prices"].set(before_["orb_prices"] or json.dumps({"exalted orb": .004})); a.vars["chaos_per_div"].set("50"); a.vars["ex_per_chaos"].set("5"); then("")
+
+
+a._g_load_prices = load_; out, said, log = amu(lambda q: 20); a._g_load_prices = real_load
+check((out["job"]["cpd"], out["job"]["epc"]) == (50.0, 5.0), ("the rates that were just loaded", out["job"]["cpd"], out["job"]["epc"]))
+for k, v in before_.items(): a.vars[k].set(v)
+# mirrored and sanctified ones can't be crafted either
+save_ = amulet
+for mark_ in ("Mirrored", "Sanctified", "Corrupted"):
+    a._g_trade = Market(lambda q: 20); a.ap_last = None; a._ap_start(save_ + "\n--------\n" + mark_ + "\n")
+    check(not a._g_trade.log and a.ap_last is None and "can't be crafted" in str([c for c in a.ap_hint.method_calls][-1]), (mark_, len(a._g_trade.log)))
+# a second fracture on a stat nobody wants counts, too, and it's said
+sf_ = next(f for f in af_ if f.side == "suffix" and nm_(f)[1].endswith("to Strength")); nm5, tx5 = a.extra.names[sf_.tiers[-1][0]][:2]
+amulet = save_.replace("--------\nFractured Item", f"{{ Fractured Suffix Modifier \"{nm5}\" (Tier: {len(sf_.tiers)}) }}\n" + re_.sub(r"\((-?[\d.]+)-(-?[\d.]+)\)", r"\1", tx5) + "\n--------\nFractured Item")
+out, said, log = amu(lambda q: 20)
+check(out["dead"] == 1 and all(num_(q, FRONE) == {"min": 2, "max": 2} for q in log if "fractured.a0" in stat_ids(q)) and "nobody looks for" in said, (out.get("dead"), [num_(q, FRONE) for q in log], said))
+# its own quality on jewellery, not none
+amulet = save_.replace("--------\n", "--------\nQuality (Defence Modifiers): +20% (augmented)\n--------\n", 1); out, said, log = amu(lambda q: 20)
+check(log and all(qual_(q) == {"max": 20} for q in log), [qual_(q) for q in log]); amulet = save_
+
+
+# a search the site refuses says nothing about the market
+class Refuses(Market):
+    def items(self, *x, **k): raise m.TR.TooComplex()
+    def listings(self, *x, **k): raise m.TR.TooComplex()
+
+
+Market = Refuses; out, said, log = amu(lambda q: 20); Market = market_
+check("nobody sells" not in said and "refused" in said and "These prices are of items" not in said and not out["finishes"], said)
+# no profit in green beside "Unknown"
+Market = OneClean; OneClean.dear = 8; out, said, log = amu(lambda q: 20); Market = market_
+gains_ = re_.findall(r"\| (\+[\d.]+ (?:div|ex))\b", said); good_ = [f for f in out["finishes"] if f["verdict"][0] in ("worth", "gamble")]
+check(len(gains_) == len(good_) < len(out["finishes"]) and all(f["sell"] > 8 for f in good_), (gains_, [(f["sell"], f["verdict"]) for f in out["finishes"]]))
+check([AP.odds(p) for p in (.07, .2, .3, .4, .67, 1)] == ["1 in 14", "1 in 5", "30%", "40%", "67%", "100%"], [AP.odds(p) for p in (.07, .2, .3, .4, .67, 1)])
 a.__dict__.pop("_g_trade", None); m.GD.guide = real_guide
 (m.GD.best_routes, m.TR.TradeClient, m.TR.load_stats, m.threading.Thread, m.AX.fetch_leagues) = orig
 # a real route on it, with the real planner and its real steps (orb prices made up)

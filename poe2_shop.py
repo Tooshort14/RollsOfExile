@@ -88,6 +88,13 @@ def _stat_filters(item, pct):
     return out
 
 
+def mod_count(item):
+    """How many mods it has. The site adds up what several mods give on one line and names them all there; a mod with two lines is named on both."""
+    lines = [m for key in ("fracturedMods", "explicitMods", "desecratedMods") for m in item.get(key) or [] if isinstance(m, dict)]
+    named = [[(x.get("name"), str(x.get("tier") or "")) for x in m.get("mods") or [] if isinstance(x, dict) and x.get("name")] for m in lines]
+    return max(len(set().union(*named)) if named and all(named) else len(lines), 0)
+
+
 def compare_queries(row, pct=85):
     """[(label, query)] to find listings like this one, best match first. [] = not compared (currency etc.)."""
     it, rar = row["item"], (row["rarity"] or "").lower()
@@ -113,7 +120,9 @@ def compare_queries(row, pct=85):
         own = next((int(v) for p in it.get("properties") or [] if str(p.get("name") or "").startswith("Quality") for v in re.findall(r"\d+", str(p.get("values") or ""))[:1]), 0)
         whole = TR.quality_at_most(TR.fractures(TR.by_kind({"query": q}, cls, row["base"]), len(frac)), cls, own)
         if rar == "rare":
-            whole = TR.a_base(whole, cls, len(stats))
+            whole = TR.a_base(whole, cls, mod_count(it))
+        marks = {"corrupted": it.get("corrupted"), "mirrored": it.get("mirrored") or it.get("duplicated"), "sanctified": it.get("sanctified")}
+        whole["query"].setdefault("filters", {}).setdefault("misc_filters", {"filters": {}})["filters"].update({k: {"option": "true" if v else "false"} for k, v in marks.items()})
         q = whole["query"]
         rest, frac = [f for f in stats if f not in frac], frac + [f for f in q["stats"][0]["filters"] if f not in stats]
         must = len([f for f in stats if f not in rest])

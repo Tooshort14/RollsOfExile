@@ -43,6 +43,15 @@ check(f["type"] == "Lead Trap" and f["status"]["option"] == "securable", f)
 check(f["stats"][0]["filters"][0] == {"id": "explicit.stat_1509134228", "disabled": False, "value": {"min": 18}},
       f["stats"][0]["filters"][0])
 check(f["stats"][0]["filters"][2]["value"]["min"] == 11, "two-number mod uses the average")   # (1+25)/2*0.85
+# four mods that share lines are four mods, not a clean base with three; corrupted only against corrupted
+MERGED = dict(RARE, name="X", typeLine="Vile Robe", baseType="Vile Robe", corrupted=True, explicitMods=[
+    {"description": "150% increased Energy Shield", "hash": "stat.explicit.stat_4015621042", "mods": [{"name": "A", "tier": "P1"}, {"name": "B", "tier": "P3"}]},
+    {"description": "+200 to maximum Life", "hash": "stat.explicit.stat_3299347043", "mods": [{"name": "C", "tier": "P1"}, {"name": "B", "tier": "P3"}]},
+    {"description": "+40% to Fire Resistance", "hash": "stat.explicit.stat_3372524247", "mods": [{"name": "D", "tier": "S1"}]}])
+mq_ = lambda it: SH.compare_queries(SH.row_of(listing("m", "Me#1", 3, "divine", it)))[0][1]["query"]
+check("empty_affix" not in json.dumps(mq_(MERGED)) and "empty_affix" in json.dumps(mq_(dict(MERGED, explicitMods=MERGED["explicitMods"][2:]))), "four mods on three lines")
+mf_ = lambda it: {k: v["option"] for k, v in mq_(it)["filters"]["misc_filters"]["filters"].items() if k != "fractured_item"}
+check(mf_(MERGED) == {"corrupted": "true", "mirrored": "false", "sanctified": "false"} and mf_(dict(MERGED, corrupted=False, duplicated=True)) == {"corrupted": "false", "mirrored": "true", "sanctified": "false"}, mf_(MERGED))
 check([lbl for lbl, _ in q] == ["all its stats", "2 of its 3 stats", "1 of its 3 stats"], [l for l, _ in q])
 u = SH.compare_queries(SH.row_of(listing("u", "Me#1", 1, "divine", UNIQUE)))
 check(u[0][0] == "rolled like yours" and u[1][1]["query"]["name"] == "The Eternal Spark", u)

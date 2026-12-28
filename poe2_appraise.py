@@ -122,8 +122,9 @@ def hint(info, side_of=None):
     rarity = (info.get("rarity") or "").lower()
     if rarity == "unique":
         return {"level": "no", "wanted": [], "text": "A unique: its stats can't be crafted."}
-    if info.get("corrupted"):
-        return {"level": "no", "wanted": [], "text": "Corrupted: it can't be crafted any more."}
+    for mark in ("corrupted", "mirrored", "sanctified"):
+        if info.get(mark):
+            return {"level": "no", "wanted": [], "text": f"{mark.capitalize()}: it can't be crafted any more."}
     if info.get("unidentified"):
         return {"level": "no", "wanted": [], "text": "Unidentified: identify it first to see its stats."}
     got = []
@@ -279,6 +280,11 @@ def fill_verdict(r, value, money=str):
     if need > value * (1 - MARGIN):
         return "unknown", f"it only pays if a full one without luck still sells for {money(need)}, and clean ones usually sell better than full ones"
     return ("worth" if r["p"] >= 0.9 else "gamble"), "without a hit you lose the orbs and a clean base, but not what's on it"
+
+
+def odds(p):
+    """A chance in words: "1 in 14", and above a quarter "40%", because 1 in 2.5 isn't 1 in 2."""
+    return f"{p:.0%}" if p > .25 else f"1 in {max(1, round(1 / max(p, .001)))}"
 
 
 def ask_first(v, brings, own, why):
