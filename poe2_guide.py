@@ -1356,6 +1356,7 @@ class Result:
         self.trans = {}            # (step, next step) -> count
         self.rm = {}               # removal step -> [unwanted mods it could hit, mods it could hit] (summed)
         self.cost_unknown = set()
+        self.start = None          # the player's own item (or several), None: white bases
 
     @property
     def p(self):
@@ -1438,6 +1439,7 @@ def simulate(policy, runs=400, seed=1, price=None, base_price=0.0, start=None, m
         return pc[name]
 
     goal = policy.goal
+    res.start = start
     total = 0
     starts = itertools.cycle(start if isinstance(start, list) else [start])
     for _ in range(runs):
@@ -2518,14 +2520,20 @@ def guide(res, base_name, ilvl, start_label=None):
     if pol.cls in ("Rings", "Amulets"):
         done_lines.append(("note", "Rings and amulets: Catalysts (Breach) add quality that boosts one kind of mod "
                                    "(life, a damage type, defences...). Use the kind that matches your stats."))
+    raised = plus4_kind(pol)
+    if raised and any((it.get("crafted") for it in (res.start if isinstance(res.start, list) else [res.start]) if it)):       # a crafted stat is on it: the quality one (then it can be +4 already) or another
+        raised = ""
+    if raised and any(s in CRAFTED for s in used):
+        done_lines.append(("note", f"The +3 to {raised} Skills can't become +4 on this route: that takes an {P4.ESSENCE}, and an item can only have one crafted stat. A route without essences and Alloys leaves "
+                                   "room for it."))
+        raised = ""
     done_lines.append(("note", "Last of all, optionally: Omen of Sanctification + a Divine Orb multiplies every mod's "
                                "numbers by a random 78% to 122% and locks the item for good. Divine first, then "
                                "sanctify; never before you're done crafting."))
     steps.append({"id": "done", "title": "Done. Optional: a Divine Orb for better numbers", "lines": done_lines,
                   "uses": {}})
-    raised = plus4_kind(pol)
     if raised:                             # after "done": the other steps point to that one by its number
-        steps.append({"id": "plus4", "title": f"Optional: make the +3 to {raised} Skills a +4", "uses": {P4.SAFE: 1, P4.ESSENCE: 1, P4.CATALYST[raised]: P4.NEED // P4.PER}, "lines": P4.at_the_end(raised, [w.label for w in pol.goal.wants if w.side == "prefix"])})
+        steps.append({"id": "plus4", "title": f"Optional: make the +3 to {raised} Skills a +4", "uses": {P4.SAFE: 1, P4.ESSENCE: 1, P4.CATALYST[raised]: P4.NEED // P4.PER}, "lines": P4.at_the_end(raised, sum(min(n, sum(w.side == "prefix" for w in ws)) for n, ws in pol.goal.groups))})
     k = 0
     for st in steps:
         if st["id"] == "intro":
@@ -2534,6 +2542,9 @@ def guide(res, base_name, ilvl, start_label=None):
         k += 1
         st["n"] = k
     return steps
+
+
+CRAFTED = ("essence", "pess_prefix", "pess_suffix", "abyss_prefix", "abyss_suffix")          # the steps that put a crafted stat on the item
 
 
 def plus4_kind(pol):

@@ -547,6 +547,25 @@ check("Make it +4 to Level of all Spell Skills" in said and "Make it +4, then se
 Four.dear = 4; out, said, log = amu(lambda q: 20); way = next(f for f in out["finishes"] if f.get("plus4")); check(way["verdict"][0] == "no" and "Make it +4, then" not in said, ("costs more than it brings", way["verdict"]))
 Four.dear = 5; out, said, log = amu(lambda q: 20); way = next(f for f in out["finishes"] if f.get("plus4")); check(way["verdict"][0] == "gamble" and "little is left over" in way["verdict"][1], way["verdict"])
 Four.dear, Four.few4 = 12, 1; out, said, log = amu(lambda q: 20); way = next(f for f in out["finishes"] if f.get("plus4")); check(way["verdict"][0] == "unknown", way["verdict"]); Four.few4 = 6
+# its own price came from amulets without its best stat: yours may sell for more, so it's no sure thing
+out, said, log = amu(lambda q: 20 if num_(q, "explicit.sp") is None else 0); way = next(f for f in out["finishes"] if f.get("plus4"))
+check(out["missing"] and way["verdict"][0] != "worth" and "without your" in way["verdict"][1] and "Sell it now, or make it +4" in said, (out["missing"], way["verdict"], said))
+
+
+class FourClean(Four):
+    """few like it, and the only clean one is dear"""
+    def listings(self, q, lg, n=10):
+        k, rows = super().listings(q, lg, n)
+        return (1, [({"amount": 16, "currency": "divine"}, "c0")]) if EMPT & set(stat_ids(q)) else (k, rows)
+    def items(self, q, lg, n=20): return 3, super().items(q, lg, n)[1][:3]
+
+
+Market = FourClean; out, said, log = amu(lambda q: 4); way = next(f for f in out["finishes"] if f.get("plus4")); Market = Four
+check(out["clean"] and out["error"] and way["verdict"][0] == "unknown" and "clean one" in way["verdict"][1], ("a clean one asks more than +4 brings, also when the rest isn't asked", out["clean"], out["error"], way["verdict"]))
+# no room for the question: said, not left out
+out, said, log = amu(lambda q: 20, left=9); check(any(f.get("plus4") for f in out["finishes"]) or "making it +4 wasn't checked" in said, said)
+out, said, log = amu(lambda q: 20, left=3); check(not any(f.get("plus4") for f in out["finishes"]) and "making it +4 wasn't checked" in said, said)
+check(any(n_ == "Sibilant Catalyst" for n_, _k in way["uses"]), "old catalyst prices are said like those of the orbs")
 # nothing else to learn from the market: this way is there all the same
 out, said, log = amu(lambda q: 1 if "explicit.sp" in stat_ids(q) else 0); check(any(f.get("plus4") for f in out["finishes"]) and "Make it +4 to Level" in said, (out["error"], said))
 # none on a Trap amulet: no catalyst fits
@@ -554,6 +573,12 @@ amulet = save_; out, said, log = amu(lambda q: 20); check(not any(f.get("plus4")
 # a missing catalyst price: unknown, never cheap
 a.vars["orb_prices"].set(json.dumps({k: v for k, v in json.loads(a.vars["orb_prices"].get()).items() if k != "sibilant catalyst"})); amulet = spell3; out, said, log = amu(lambda q: 20)
 way = next(f for f in out["finishes"] if f.get("plus4")); check(way["verdict"][0] == "unknown" and way["cost"] is None and "Sibilant Catalyst" in way["verdict"][1], way)
+Four.dear = .9; out, said, log = amu(lambda q: 20); way = next(f for f in out["finishes"] if f.get("plus4")); check(way["verdict"][0] == "no", ("less than it sells for now: no, whatever the catalysts cost", way["verdict"])); Four.dear = 12
+# the Stash scanner asks the same questions: +4 against +4, its fractures, its quality
+amulet = spell3.replace("+3 to Level", "+4 to Level").replace("--------\n", "--------\nQuality (Caster Modifiers): +35% (augmented)\n--------\n", 1).replace("--------\nFractured Item", MAXQ + "--------\nFractured Item")
+info_ = AX.analyze_item(amulet, a.affixes, a.pool, a.extra); a._g_trade = sc_ = Market(lambda q: 20); sc_.patient = lambda *x, **k: sc_; got_ = []
+a._ap_work(a._ap_plan(info_, amulet)[1], json.loads(a.vars["orb_prices"].get()), show=got_.append)
+check(sc_.log and all(num_(q, "explicit.sp") == {"min": 4} and "fractured.q20" in stat_ids(q) and num_(q, FRONE) == {"min": 2, "max": 2} and qual_(q) is None for q in sc_.log), [(num_(q, "explicit.sp"), num_(q, FRONE), qual_(q)) for q in sc_.log])
 SELL.update(sells_); Market, amulet, m.TR.load_stats = market_, save_, load_before; a.vars["orb_prices"].set(before4)
 a.__dict__.pop("_g_trade", None); m.GD.guide = real_guide
 (m.GD.best_routes, m.TR.TradeClient, m.TR.load_stats, m.threading.Thread, m.AX.fetch_leagues) = orig

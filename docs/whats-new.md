@@ -1,3 +1,14 @@
+### New in 0.26.1
+
+**+3 amulets can become +4**
+- **Make it +4:** Appraise knows the trick now for +3 to Level of all Melee, Spell or Minion Skills: Essence of the Breach, then the right catalysts. It says what it costs, what a +4 one sells for, whether it pays, and how to keep your +3 safe.
+- **Craft planner:** the same as a last, optional step when you plan such an amulet.
+- An amulet that shows +4 is priced against other +4 ones, no longer against +3 ones.
+
+**Good to know**
+- Appraise says it right under its answer: it's a suggestion, not a promise. Check the trade site before you spend a lot.
+- Craft planner: one line showed a stat's type ("life") instead of the stat.
+
 ### New in 0.26.0
 
 **Good item, no idea what to do with it?**
@@ -25,14 +36,4 @@
 **In every language**
 - **Search regex:** with large text and a small window the names of the stats were squeezed out of sight. Now they keep their room, and hovering a stat shows its numbers.
 
-### New in 0.24.2
-
-**You have 0.23.0 or older, and the app is in a folder with signs like ( ) & % or letters like ü or 한 in its path?** Then download this version by hand this one time: the old updater closes the app there and can't open it again.
-
-**Safer, in both editions** (from a check of the whole app; nobody was harmed by any of this)
-- **Updates:** a version without its checksum isn't installed.
-- **Pasted codes and build files:** one that unpacks to something huge is refused. It could freeze the app.
-- **Damage check:** Path of Building's code can only calculate now. It can't reach files or programs on your PC.
-- **Windows' own PowerShell** is used for notifications, never a file of that name beside the app.
-
-What 0.24.1 and older versions brought: see the Releases page on GitHub.
+What 0.24.2 and older versions brought: see the Releases page on GitHub.

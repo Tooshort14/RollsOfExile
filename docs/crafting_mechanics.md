@@ -167,8 +167,10 @@ raises the chance isn't published; the guide treats it as unknown and doesn't co
 - Quality works on skill levels too, rounded down: +3 at 20% stays +3 (3.6), at 34% or more it's +4 (4.02). Jewellery stops at 20%, so it takes Essence
   of the Breach (+20% maximum quality, a fractured crafted prefix, takes a random mod off) and catalysts of the matching type: Reaver for Melee
   (attack), Sibilant for Spells (caster). Sources: poe2db.tw Essence of the Breach and Catalysts, poe2fun.com melee amulet guide, read 27 Dec 2026.
-  Open: how much quality one catalyst gives, the type for Minion, Trap and Projectile, how to protect the +3 from the essence.
-  The planner doesn't know this yet, and Appraise calls that fractured prefix a stat nobody looks for.
+  Tried on the trade site, 27 Dec 2026: every +4 amulet for sale has that fractured prefix (5,464 Melee from 12 Divine, 8,335 Spell from 5, 4,399 Minion
+  from 40 Chaos), with 34% to 40% quality; the site counts them as +4. Minion takes the Necrotic Catalyst. Projectile and Trap: none, those mods have no
+  type in the game's data, so no catalyst fits. The +3 is a suffix: with a prefix on the amulet, Omen of Sinistral Crystallisation keeps it safe.
+  Open: one catalyst seems to give 1% on a rare (34, 35, 36 and 39% are common), not confirmed in the game.
 
 ## League: Reforging (Conquerors of Wraeclast, 1.0)
 Forgemark a mod → the Reforging Bench turns it into a random *fractured* mod from the normal pool (Greater

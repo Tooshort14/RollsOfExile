@@ -41,7 +41,7 @@ def max_quality(mod):
 
 
 def plan(info, text, price, wanted=lambda mod: False):
-    """What it takes to make this amulet +4, or None when it can't be done or already is: {"kind", "steps": [{"id", "uses": {name: n}, "cost"}], "cost", "unknown": [names without a price],
+    """What it takes to make this amulet +4, or None when it can't be done or already is: {"kind", "steps": [{"id", "uses": {name: n}, "cost"}], "cost", "known": the part of it that has a price, "unknown": [names without a price],
     "risk": chance that a prefix worth keeping goes, "at_risk": [those mods]}. info: poe2_affixes.analyze_item(); price(name) -> Divine Orbs or None; wanted(mod): is it worth something."""
     if info.get("item_class") != "Amulets" or (info.get("rarity") or "").lower() != "rare" or any(info.get(k) for k in ("corrupted", "mirrored", "sanctified", "unidentified")):
         return None
@@ -70,20 +70,19 @@ def plan(info, text, price, wanted=lambda mod: False):
     unknown = sorted({k for s in steps for k in s["uses"] if price(k) is None})
     for s in steps:
         s["cost"] = None if any(price(k) is None for k in s["uses"]) else sum(n * price(k) for k, n in s["uses"].items())
-    return {"kind": kind, "steps": steps, "cost": None if unknown else sum(s["cost"] for s in steps), "unknown": unknown, "risk": risk, "at_risk": at_risk}
+    return {"kind": kind, "steps": steps, "cost": None if unknown else sum(s["cost"] for s in steps), "known": sum(n * (price(k) or 0.0) for s in steps for k, n in s["uses"].items()), "unknown": unknown, "risk": risk, "at_risk": at_risk}
 
 
 def at_the_end(kind, prefixes):
-    """The lines for the Craft planner's last step: [(kind of line, text)] (poe2_guide.guide). prefixes: the prefixes the player wants on the finished amulet."""
+    """The lines for the Craft planner's last step: [(kind of line, text)] (poe2_guide.guide). prefixes: how many prefixes the player wants on the finished amulet."""
     out = [("how", f"How: right-click the {SAFE}, then use an {ESSENCE}: it swaps one prefix for +20% maximum quality. Then use {CATALYST[kind]}s until the amulet says +4, at {NEED}% "
                    f"quality. That's about {NEED} of them if one gives {PER}%, which isn't confirmed.")]
     if not prefixes:
         out.append(("keep", "The +3 is safe: it's a suffix, and the omen only lets a prefix go. The amulet needs a prefix it can take: any one will do."))
     else:
-        n = len(prefixes)
-        took = f"{n} of {n + 1} times" if n < 3 else "every time"
-        out.append(("miss", f"Do it early, as soon as the +3 is on and before your prefixes are: at the end the essence takes one of them off {took}."
-                    + (" It needs a prefix slot, too, and your three stats fill them all." if n >= 3 else "")))
+        went = ("At the end the essence takes one of your prefixes off every time, because your stats fill all three slots." if prefixes >= 3 else
+                f"At the end the essence takes one of your prefixes off {prefixes} of {prefixes + 1} times, and always when there's no other prefix on the amulet.")
+        out.append(("miss", "Do it early, as soon as the +3 is on and before your prefixes are. " + went))
     out.append(("note", "Only when the amulet really has +3, the best tier. The quality stat can't be removed, and it's the one crafted stat an item can have: no Perfect Essence or Alloy after it."))
     out.append(("note", "Compare first: +4 amulets are often for sale for little more than the catalysts cost. Appraise does that for an amulet you copy."))
     return out
