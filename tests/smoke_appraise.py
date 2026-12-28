@@ -386,7 +386,7 @@ for q in log:                                                  # the owner: a fr
           ("type" in q["query"] or q["query"]["filters"]["type_filters"]["filters"]["category"] == {"option": "accessory.amulet"}) and q["query"]["filters"]["misc_filters"]["filters"]["mirrored"] == {"option": "false"}, q)
 check(not EMPT & set(stat_ids(log[0])) and num_(log[1], m.TR.EMPTY["prefix"]) == num_(log[1], m.TR.EMPTY["suffix"]) == {"min": 2} and out["open"] and [("type" in q["query"]) for q in log[:4]] == [False, False, False, True],
       ("the good ones, then ones as clean as this one, then full ones, then its own base", [stat_ids(q) for q in log[:4]]))
-check("as many open slots as yours" in said and "On a Bloodstone Amulet:" in said and json.dumps(log[1]["query"]["stats"][0]["filters"][2]["id"])[1:-1] in m.urllib_unquote(out["as_is_url"]), ("the link shows the same search", out["as_is_url"]))
+check("as many open slots as yours" in said and "On its own base (Bloodstone Amulet):" in said and json.dumps(log[1]["query"]["stats"][0]["filters"][2]["id"])[1:-1] in m.urllib_unquote(out["as_is_url"]), ("the link shows the same search", out["as_is_url"]))
 one_ = next(f for f in out["finishes"] if f.get("any")); fill_ = next(f for f in out["finishes"] if f.get("fill"))
 check({f.family for f in one_["add"]} == {f.family for f in af_ if nm_(f)[1].split(" ", 1)[-1] in ("to maximum Life", "to maximum Energy Shield") and "/" not in nm_(f)[1]} and one_["sell"] == 7.0,
       ("any one of life and energy shield, at the price of the lower one", [f.family for f in one_["add"]], one_["sell"]))

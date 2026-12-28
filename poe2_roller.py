@@ -9012,7 +9012,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                                           else ("no", "the crafting costs far more than it sells for"), out["missing"] or fin.get("missing") or [])
             closer = [(out["clean"]["low"], "it brings less than the asking price of a clean one like yours")] if out["clean"] else []
             if value is not None and out.get("on_base") and out["on_base"]["sellers"] >= AP.MIN_SELLERS and out["on_base"]["low"] > value:
-                closer.append((out["on_base"]["low"], f"it brings less than one like yours on {job['base']} already sells for"))
+                closer.append((out["on_base"]["low"], "it brings less than one like yours already sells for on its own base"))
             own_price, why = max(closer, default=(None, ""))
             for fin in fins:
                 brings = value + fin["fill"]["gain"] if fin.get("fill") else fin["sell"] - fin["cost"] + (value or 0.0) if None not in (fin["sell"], fin["cost"]) else None
@@ -9147,7 +9147,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         elif ob and value is not None and ob["sellers"] >= AP.MIN_SELLERS and ob["low"] > value * (1 + AP.MARGIN):
             text(card, "On its own base it sells for more, so start near that price.", ACCENT, ("Segoe UI Semibold", 10))
         if ob and value is not None:
-            text(card, f"That's {self._ap_kind(job)}{' with as many open slots as yours' if out.get('open') else ''}. On a {job['base']}: {money(ob['low'])} · {ob['sellers']} seller{'s' if ob['sellers'] != 1 else ''}.", MUTED, ("Segoe UI", 9))
+            text(card, f"That's {self._ap_kind(job)}{' with as many open slots as yours' if out.get('open') else ''}. On its own base ({job['base']}): {money(ob['low'])} · {ob['sellers']} seller{'s' if ob['sellers'] != 1 else ''}.", MUTED, ("Segoe UI", 9))
         if out.get("missing"):
             text(card, f"Too few like yours are for sale. These prices are of items without your {' and '.join(out['missing'])}, so yours should bring more.", ORANGE, ("Segoe UI", 9))
         elif value is not None and out.get("weak") and job["rarity"] == "rare":
