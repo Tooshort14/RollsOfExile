@@ -149,7 +149,10 @@ check([len(p) for p in AP.plans(cnt, len(L), {"prefix": 1, "suffix": 0})] == [1]
 check(AP.scopes([1, 1], [False, True]) == [{}, {"loose": True}, {"only": 1}, {"plain": True}, {"only": 0}], ("T2, then the fractured one alone, then both but not fractured, then the other one", AP.scopes([1, 1], [False, True])))
 check(AP.scopes([1], [False]) == [{}, {"loose": True}] and AP.scopes([2, 2], [False, False]) == [{}, {"only": 0}, {"only": 1}], "one stat: nothing to leave out; T2 already")
 check(AP.quick_price([(8.0, "a"), (.4, "b"), (3.0, "c"), (11.0, "d"), (2.0, "b"), (None, "e")]) == {"low": (.4 + 3 + 8) / 3, "sellers": 4} and AP.quick_price([(None, "a")]) is None, "the three cheapest sellers, one price each")
-check([AP.fill_verdict({"gain": g, "p": p})[0] for g, p in ((1.0, .2), (1.0, .95), (-.1, .5))] == ["gamble", "worth", "no"], "the cheap try")
+FL_ = lambda p, sell, gain=1.0: {"gain": gain, "p": p, "sell": sell, "cost": .06}
+check(abs(AP.fill_floor(FL_(.111, 35.3), 15.0) - 12.53) < .01, AP.fill_floor(FL_(.111, 35.3), 15.0))
+check([AP.fill_verdict(FL_(*x), 15.0)[0] for x in ((.111, 35.3), (.3, 35.3), (.95, 35.3), (.5, 9.0, -.1))] == ["unknown", "gamble", "worth", "no"], "the owner's amulet, 1 in 9: only if a junk-filled one still brings 12.5 of its 15 Divine, so it's not advised")
+check("clean ones usually sell better" in AP.fill_verdict(FL_(.111, 35.3), 15.0)[1], "and it says why")
 # judged by items that have only one of its stats: nothing is sure, and "no" isn't either
 check(AP.rough(("worth", "x"), ["to Spirit"])[0] == "gamble" and AP.rough(("no", "x"), ["to Spirit"])[0] == "unknown" and "to Spirit" in AP.rough(("no", "x"), ["to Spirit"])[1], "rough")
 check(AP.rough(("worth", "x"), []) == ("worth", "x"), "nothing left out: as it is")

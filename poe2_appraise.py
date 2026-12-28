@@ -262,11 +262,23 @@ def fill_hits(fins, value):
     return [(f["add"][0], f["sell"]) for f in fins if len(f["add"]) == 1 and not f.get("any") and f["sell"] is not None and f["sellers"] >= MIN_SELLERS and f["sell"] > value]
 
 
-def fill_verdict(r):
-    """The verdict for poe2_guide.fill_up()."""
+MARGIN = 0.25                 # a clean base full of junk has to be allowed to lose this much before the cheap try is advised: nobody knows how much it loses
+
+
+def fill_floor(r, value):
+    """What one without a hit still has to sell for, so that filling the open slots pays on average (r: poe2_guide.fill_up)."""
+    return (value + r["cost"] - r["p"] * r["sell"]) / (1 - r["p"]) if r["p"] < 1 else 0.0
+
+
+def fill_verdict(r, value, money=str):
+    """The verdict for poe2_guide.fill_up(). A clean base sells for more than a full one, because there's nothing to take off first (the owner, 27 Dec 2026), and junk in the open slots
+    ends that. So it's only advised when it still pays with a loss of MARGIN."""
     if r["gain"] <= 0:
         return "no", "the orbs cost more than it brings on average"
-    return ("worth" if r["p"] >= 0.9 else "gamble"), "without a hit you lose only the orbs: what's on it stays"
+    need = fill_floor(r, value)
+    if need > value * (1 - MARGIN):
+        return "unknown", f"it only pays if a full one without luck still sells for {money(need)}, and clean ones usually sell better than full ones"
+    return ("worth" if r["p"] >= 0.9 else "gamble"), "without a hit you lose the orbs and a clean base, but not what's on it"
 
 
 def scopes(tiers, fractured):

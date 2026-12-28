@@ -8978,7 +8978,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                     try:
                         _n, got, url = ask("listings", dict(scope, plain=True), add, rarity="rare")
                         s4 = summary(got)
-                        if s4 and s4["sellers"] >= AP.MIN_SELLERS:
+                        if s4 and s4["sellers"] >= AP.MIN_SELLERS and s4["low"] > (value or 0):          # less than the item brings now says nothing about it
                             s3, fin["url"], fin["listed"] = s4, url, True
                             fin["missing"] = ["fractured " + label(f) for (f, _t), fr in zip(keep, frac) if fr]
                     except (ValueError, TR.RateLimited):
@@ -8996,7 +8996,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 fins.append({"add": [f for f, _s in hits], "hits": hits, "fill": fill, "sell": fill["sell"], "sellers": min(f["sellers"] for f in fins if f["add"][0] in [h for h, _s in hits] and len(f["add"]) == 1),
                              "url": "", "listed": True, "value": value, "cost": value + fill["cost"], "bad": value + fill["most"], "full": min(value, full) if full is not None else value, "p": fill["p"], "uses": [], "unknown": [],
                              "missing": sorted({x for f in fins if len(f["add"]) == 1 and f["add"][0] in [h for h, _s in hits] for x in f.get("missing") or ()}), "verdict": ("", "")})
-                fins[-1]["verdict"] = AP.rough(AP.fill_verdict(fill), out["missing"] or fins[-1]["missing"])
+                fins[-1]["verdict"] = AP.rough(AP.fill_verdict(fill, value, self._g_money), out["missing"] or fins[-1]["missing"])
             # 4. what the crafting costs. Not asked for one that sells for no more than yours does now
             for i, fin in enumerate(fins):
                 if fin.get("fill"):
@@ -9118,7 +9118,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             fl = best["fill"]
             text(card, f"Put up to {fl['slots']} {fl['orb']}{'s' if fl['slots'] != 1 else ''} on it, one at a time. Stop as soon as a good stat lands, then sell it.", font=("Segoe UI Semibold", 11))
             text(card, f"About 1 in {max(1, round(1 / max(fl['p'], .001)))} items gets one and then sells for {money(fl['sell'])}. All the orbs together cost {money(fl['most'])}. "
-                       f"No luck? You've lost only the orbs, and it still sells for {money(best['full'])} or so.")
+                       f"No luck? Then it's full and sells for less than a clean one. It pays as long as it still brings {money(max(0.0, AP.fill_floor(fl, value)))}.")
         elif kind in ("craft", "gamble"):
             spend = max(0.0, best["cost"] - (best.get("value") or 0.0))
             most = f"up to {money(max(0.0, best['bad'] - (best.get('value') or 0.0)))} with bad luck (9 in 10 cost less)" if best.get("bad") is not None else "far more with bad luck"
@@ -9183,7 +9183,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                      (f"{money(fin['sell'])}\n{fin['sellers']} seller{'s' if fin['sellers'] != 1 else ''}" if fin["sell"] is not None else "unknown", TEXT)]
             if fin.get("fill"):
                 cells[2] = (f"{money(fin['sell'])}\n1 in {max(1, round(1 / max(fin['p'], .001)))} hits", TEXT)
-            known = sure and fin["sell"] is not None and fin["sellers"] >= AP.MIN_SELLERS and not fin["unknown"]
+            known = sure and fin["sell"] is not None and fin["sellers"] >= AP.MIN_SELLERS and not fin["unknown"] and not (fin.get("fill") and key == "unknown")
             gain = fin["fill"]["gain"] if fin.get("fill") else fin["sell"] - cost if known else None
             cells.append((("+" if gain > 0 else "-") + money(abs(gain)).replace("≈ ", "") if known else "unknown" if key != "no" else "", GREEN if known and gain > 0 else RED if known else MUTED))
             for c, (t, fg) in enumerate(cells, 1):
@@ -9256,7 +9256,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         text("  ·  ".join(f"{self._ap_name(f)} (sells for {money(sell)})" for f, sell in sorted(fin["hits"], key=lambda h: -h[1])), GREEN, small, pady=(1, 0), left=22)
         text("Hold Alt over the item to see the tier.", MUTED, small, pady=(1, 0), left=22)
         text("3.  Yes: stop and sell it.  No: use the next orb, until the item is full.", font=bold, pady=(10, 0))
-        text(f"Full and none of them? Sell it as it is, for {money(fin['full'])} or so. Don't spend more on it.", ORANGE, small, pady=(12, 0))
+        text(f"Full and none of them? Sell it as it is. It's no clean base any more, so expect less than {money(fin['value'])}. Don't spend more on it.", ORANGE, small, pady=(12, 0))
         text("Another good stat landed on the way? Copy the item and appraise it again: it may be worth selling right there.", MUTED, small)
 
     def _ap_to_planner(self, out, n):
