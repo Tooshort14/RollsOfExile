@@ -687,8 +687,9 @@ PB_HELP = ("Takes a Path of Building 2 code or a pobb.in link, nothing else. Whe
            "•  Mobalytics, Maxroll, poe.ninja and other build sites aren't read directly: open the build there and look "
            "for \"Copy PoB\", \"Export to Path of Building\" or a pobb.in link. If it sends the build into Path of "
            "Building 2, click Generate there and copy that code.\n"
-           "•  Mobalytics guides with several stages: use Load build file instead (every stage at once).\n"
-           "•  No PoB code in the guide? Copy its stat lines and use Paste item below.")
+           "•  A guide with several stages: copy the next stage's code, then click Add as another stage. Or Load build file: "
+           "every Mobalytics stage at once, but only the gear, so Upgrades has no progress numbers for them.\n"
+           "•  No PoB code in the guide? Copy its stat lines and use Paste item on the Craft planner.")
 BUILD_FILE_HELP = ("Mobalytics: open the guide, find Build Planner Export and click Download Build File. It saves a "
                    ".zip with every stage of the guide (one file per variant: Act 1, Early maps, Endgame...). Click "
                    "Load build file and pick that .zip, usually in your Downloads folder.\n\n"
@@ -4342,6 +4343,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
               "2.  Start, pick your character, then import both: Passive Tree and Jewels, and Items and Skills.\n"
               "3.  Save it (Ctrl+S). Then click Open my file here and pick that file.\n"
               "Got new gear? Import and save again: this page notices by itself.")
+    UP_GUIDE_HOW = ("Paste code or link: a new guide, from the clipboard.\nAdd as another stage: one more stage beside it. Pick the one you follow in the list.\n"
+                    "Load build file: a new guide with every stage of a Mobalytics .zip.\n\nIt's the same build as My build on the Craft planner. A stage you added can be taken "
+                    "off there.\n\n" + PB_HELP + "\n\n" + BUILD_FILE_HELP)
     UP_NEEDS_TIP = ("Every suggestion and every search keeps these. They fill in by themselves: resistances up to your build's own maximum, attributes for your "
                     "gear and gems, Spirit for what you keep up.\n\nType your own number to ask for more (or less): 82 for Fire Resistance if your build wants more "
                     "than the usual 75%, or some to spare for curses and maps that take resistances away. The highest anyone can reach is 90%. Empty the box to go "
@@ -4385,12 +4389,24 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         c, f = self._card(two, "THE GUIDE YOU FOLLOW")
         c.grid(row=0, column=0, sticky="nsew", padx=(0, 6))
         self.up_gname, self.up_gnote = self._up_name(f)
+        self.up_gnote.grid(row=3)
+        self.up_stage_row = ttk.Frame(f, style="Card.TFrame")                          # which stage counts: always there with a guide
+        self.up_stage_row.grid(row=2, column=0, sticky="ew", pady=(6, 4))
+        ttk.Label(self.up_stage_row, text="Stage").pack(side="left")
+        self.up_stage_box = ttk.Combobox(self.up_stage_row, state="readonly", width=8)
+        ttk.Button(self.up_stage_row, text="Add as another stage", command=lambda: self._pb_add("up")).pack(side="right", padx=(6, 0))
+        self.up_stage_box.pack(side="left", padx=(8, 0), fill="x", expand=True)
+        self.up_stage_box.bind("<<ComboboxSelected>>", lambda e: (self._up_say(self.up_gsay, ""), self._pb_stage(self.up_stage_box.get())))
         b = ttk.Frame(f, style="Card.TFrame")
-        b.grid(row=3, column=0, sticky="w", pady=(10, 0))
-        tipped(b, ttk.Button, "The guide's Path of Building 2 code or pobb.in link: copy it, then click here. It's the same build as My build on the Craft planner.\n\n" + PB_HELP,
-               text="Paste code or link", command=self._up_paste_guide).pack(side="left")
-        self.up_stage_box = ttk.Combobox(b, state="readonly", width=20)
-        self.up_stage_box.bind("<<ComboboxSelected>>", lambda e: self._pb_stage(self.up_stage_box.get()))
+        b.grid(row=4, column=0, sticky="w", pady=(10, 0))
+        ttk.Button(b, text="Paste code or link", command=self._up_paste_guide).pack(side="left")
+        ttk.Button(b, text="Load build file", command=self._up_load_guide).pack(side="left", padx=(6, 0))
+        InfoIcon(b, self.UP_GUIDE_HOW).pack(side="left", padx=(8, 0))
+        self.up_gsay = tk.Label(f, text="", bg=CARD, fg=MUTED, font=("Segoe UI", 9), anchor="w", justify="left", wraplength=grown(420))      # what a click did; the line above says what is loaded
+        self.up_gsay.grid(row=5, column=0, sticky="ew", pady=(8, 0))
+        wraps_in(self.up_gsay)
+        self.up_gsay.grid_remove()
+        self.up_name_row = self._pb_name_form(f, 12, narrow=True)
         c, f = self._card(two, "YOUR CHARACTER")
         c.grid(row=0, column=1, sticky="nsew", padx=(6, 0))
         self.up_oname, self.up_onote = self._up_name(f)
@@ -4595,9 +4611,14 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
 
     def _up_paste_guide(self):
         def load(code):
-            if not self._pb_load(code, quiet=True):
-                self._up_say(self.up_gnote, "That isn't a Path of Building 2 code or pobb.in link.", RED)
-        self._pb_read_clip(load, self.up_gnote)
+            good = self._pb_load(code, quiet=True)
+            self._up_say(self.up_gsay, "" if good else "That isn't a Path of Building 2 code or pobb.in link.", RED)
+        self._pb_read_clip(load, self.up_gsay)
+
+    def _up_load_guide(self):
+        path = self._pb_ask_file()
+        if path and self._pb_load_path(path, note=self.up_gsay):
+            self._up_say(self.up_gsay, "")
 
     def _up_paste_mine(self):
         self._pb_read_clip(lambda code: self._up_mine(code), self.up_onote)
@@ -4687,20 +4708,19 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         st, pb = self._up_stage(), getattr(self, "pb", None)
         split, b = self.vars["own_split"].get(), getattr(self, "build", None)
         if pb and st is not None:
-            level = f", level {pb.level}" if pb.level else ""
+            level = getattr(st, "level", 0) or pb.level                                    # a stage from a code of its own has its own level
+            level = f", level {level}" if level else ""
             self.up_gname.config(text=f"{pb.cls or 'Your guide'}{level}")
-            self._up_say(self.up_gnote, f"Stage: {st.title}." + ("" if st.code else " From a build file: its gear, but no numbers. Paste its Path of Building code to see your progress."))
             titles = [x.title for x in pb.stages]
+            self._up_say(self.up_gnote, "From a build file: its gear, but no numbers. For your progress, copy this stage's Path of Building code and click Add as another stage." if not st.code else
+                         "Only one stage loaded. Has your guide more? Copy the next one's code and click Add as another stage." if len(titles) == 1 else "")
             self.up_stage_box.config(values=titles)
             self.up_stage_box.set(st.title)
-            if len(titles) > 1:
-                self.up_stage_box.pack(side="left", padx=(8, 0))
-            else:
-                self.up_stage_box.pack_forget()
+            self.up_stage_row.grid()
         else:
             self.up_gname.config(text="Not loaded yet")
             self._up_say(self.up_gnote, "Paste the code or pobb.in link of the build you follow. Without one you still see what helps your own character most.")
-            self.up_stage_box.pack_forget()
+            self.up_stage_row.grid_remove()
         if split and b is not None and self._own():
             self.up_oname.config(text=f"{b.cls or 'Character'}, level {b.level}")
             path = self.vars["own_file"].get()
@@ -4711,8 +4731,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                     text, col = f"{name}, saved {self._up_ago(time.time() - os.stat(path).st_mtime)}. Save it again and this page updates.", GREEN
                 except OSError:
                     text, col = f"{name} isn't there any more. Your character stays as it was read last.", ORANGE
-            if st is not None and pb.cls and b.cls and pb.cls != b.cls and st.code:
-                text, col = text + f" Your guide is a {pb.cls}, you are a {b.cls}: is it the right one?", ORANGE
+            guide = (getattr(st, "cls", "") or ("" if isinstance(pb, PC.PlannerBuild) else pb.cls)) if st is not None else ""      # a build file only has the guide's name
+            if guide and b.cls and guide != b.cls and st.code:
+                text, col = text + f" Your guide is a {guide}, you are a {b.cls}: is it the right one?", ORANGE
             self._up_say(self.up_onote, text, col)
         else:
             self.up_oname.config(text="Not loaded yet")
@@ -12008,6 +12029,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
     PB_RARITY = {"rare": "#e9d58a", "unique": "#d4884a", "relic": "#82ad6a", "magic": "#8888ff"}
     PB_TILE = "#191c22"
     PB_TILE_SEL = "#1f1d19"
+    pb_pending, pb_name_at = None, "pb"                                # a pasted stage's code that waits for its name, and the page that asks for it
 
     def _build_pb_card(self, root, row):
         self.BOX_W = grown(App.BOX_W)                                  # the item box grows with the text in it
@@ -12033,14 +12055,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         self.pb_note = tk.Label(f, text=PB_HELP, bg=CARD, fg=MUTED, font=("Segoe UI", 9), anchor="w", justify="left",
                                 wraplength=grown(760))
         self.pb_note.grid(row=2, column=0, columnspan=2, sticky="w")
-        self.pb_pending = None
-        self.pb_name = tk.StringVar(value="")
-        self.pb_name_row = ttk.Frame(f, style="Card.TFrame")         # shown while a pasted stage waits for a name
-        ttk.Label(self.pb_name_row, text="Name this stage").pack(side="left")
-        ttk.Entry(self.pb_name_row, textvariable=self.pb_name, width=28).pack(side="left", padx=(10, 0))
-        ttk.Button(self.pb_name_row, text="Add stage", style="Accent.TButton",
-                   command=self._pb_add_confirm).pack(side="left", padx=(8, 0))
-        ttk.Button(self.pb_name_row, text="Cancel", command=self._pb_add_cancel).pack(side="left", padx=(6, 0))
+        self.pb_name_row = self._pb_name_form(f, 28)
         self.pb_tabs = tk.Frame(f, bg=CARD)
         self.pb_tabs.grid(row=3, column=0, columnspan=2, sticky="ew", pady=(10, 0))
         self.pb_tabs_row = tk.Frame(f, bg=CARD)
@@ -12076,6 +12091,20 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         self.pb_save_body.grid(row=2, column=0, sticky="ew", pady=(6, 0))
         self.pb_save.grid_remove()
 
+    def _pb_name_form(self, f, wide, narrow=False):
+        """What asks a pasted stage's name, shown while one waits. My build and the Upgrades page each have one. narrow: the buttons go under the box."""
+        if "pb_name" not in self.__dict__:
+            self.pb_name = tk.StringVar(value="")
+        row = ttk.Frame(f, style="Card.TFrame")
+        row.columnconfigure(1, weight=1)
+        ttk.Label(row, text="Name this stage").grid(row=0, column=0)
+        ttk.Entry(row, textvariable=self.pb_name, width=wide).grid(row=0, column=1, sticky="ew", padx=(10, 0))
+        b = ttk.Frame(row, style="Card.TFrame")
+        b.grid(row=int(narrow), column=0 if narrow else 2, columnspan=2 if narrow else 1, sticky="w", pady=(8 * narrow, 0), padx=(8 * (not narrow), 0))
+        ttk.Button(b, text="Add stage", style="Accent.TButton", command=self._pb_add_confirm).pack(side="left")
+        ttk.Button(b, text="Cancel", command=self._pb_add_cancel).pack(side="left", padx=(6, 0))
+        return row
+
     def _pb_thread(self, fn):
         threading.Thread(target=fn, daemon=True).start()
 
@@ -12092,9 +12121,6 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             return []
 
     def _pb_load(self, code, quiet=False, keep_extra=False):
-        if not keep_extra:
-            self.vars["pb_extra"].set("[]")
-            self.vars["pb_file"].set("")
         try:
             b = PC.PobBuild(code)
         except Exception as e:
@@ -12105,6 +12131,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             if not quiet:
                 self.pb_note.config(text="That build has no items.", fg=RED)
             return False
+        if not keep_extra:                               # only now: a wrong paste forgets nothing
+            self.vars["pb_extra"].set("[]")
+            self.vars["pb_file"].set("")
         self._pb_from = {}                               # stage title -> index in pb_extra (added stages)
         for j, e in enumerate(self._pb_extra()):         # stages added from more codes
             try:
@@ -12152,17 +12181,17 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         if path:
             self._pb_load_path(path)
 
-    def _pb_load_path(self, path, quiet=False, keep_extra=False):
+    def _pb_load_path(self, path, quiet=False, keep_extra=False, note=None):
+        note = note or self.pb_note
         try:
             b = PC.load_build_file(path)
         except Exception as e:
             if not quiet:
-                self.pb_note.config(text=f"Couldn't read {os.path.basename(path)} ({type(e).__name__}). Pick the .zip "
-                                         "from Mobalytics' Download Build File, or a .build file.", fg=RED)
+                self._up_say(note, f"Couldn't read {os.path.basename(path)} ({type(e).__name__}). Pick the .zip from Mobalytics' Download Build File, or a .build file.", RED)
             return False
         if not b.stages:
             if not quiet:
-                self.pb_note.config(text="That build file has no gear in it.", fg=RED)
+                self._up_say(note, "That build file has no gear in it.", RED)
             return False
         if not keep_extra:
             self.vars["pb_extra"].set("[]")
@@ -12197,16 +12226,16 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         note = note or self.pb_note
         text = (self._clip_get() or "").strip()
         if not text:
-            note.config(text="The clipboard is empty: copy the build's code or pobb.in link first.", fg=RED)
+            self._up_say(note, "The clipboard is empty: copy the build's code or pobb.in link first.", RED)
             return
         url, why = PC.build_link(text)
         if why:
-            note.config(text=why, fg=RED)
+            self._up_say(note, why, RED)
             return
         if not url:
             then(text)
             return
-        note.config(text="Reading the build from pobb.in...", fg=MUTED)
+        self._up_say(note, "Reading the build from pobb.in...")
 
         def work():
             try:
@@ -12214,23 +12243,29 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 self.after(0, lambda: then(code))
             except Exception as e:
                 msg = f"Couldn't read that link ({type(e).__name__}). Paste the build's code instead."
-                self.after(0, lambda: note.config(text=msg, fg=RED))
+                self.after(0, lambda: self._up_say(note, msg, RED))
         self._pb_thread(work)
 
-    def _pb_add(self):
-        """Another stage from another code: read it, then ask its name (the row under the buttons)."""
+    def _pb_add(self, page="pb"):
+        """Another stage from another code: read it, then ask its name (the row under the buttons). page: where he clicked, "pb" (My build) or "up" (Upgrades)."""
         if not self.pb:
             self._pb_paste()
             return
-        self._pb_read_clip(self._pb_add_code)
+        self._pb_add_cancel()
+        self._pb_read_clip(lambda code: self._pb_add_code(code, page), self._pb_place(page)[0])
 
-    def _pb_add_code(self, code):
+    def _pb_place(self, page):
+        """(where a page says what happened, its row for the name)"""
+        return (self.up_gsay, self.up_name_row) if page == "up" else (self.pb_note, self.pb_name_row)
+
+    def _pb_add_code(self, code, page="pb"):
+        note, row = self._pb_place(page)
         try:
             other = PC.PobBuild(code)
         except Exception:
             other = None
         if not other or not other.stages:
-            self.pb_note.config(text="That isn't a Path of Building code with items. " + PB_HELP, fg=RED)
+            self._up_say(note, "That isn't a Path of Building code with items." + (" " + PB_HELP if page == "pb" else ""), RED)
             return
         used = {s.title for s in self.pb.stages}
         own = other.stages[0].title if len(other.stages) == 1 else ""
@@ -12242,13 +12277,14 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             suggest = f"Stage {len(self.pb.stages) + 1}"
         self.pb_pending = code
         self.pb_name.set(suggest)
-        self.pb_name_row.grid(row=6, column=0, columnspan=2, sticky="w", pady=(10, 0))
-        self.pb_note.config(text=f"Read: {other.cls or 'a build'}, level {other.level}, {len(other.stages)} "
-                                 f"stage{'s' if len(other.stages) != 1 else ''}. Name it, then Add stage.", fg=MUTED)
+        self.pb_name_at = page
+        row.grid(row=6, column=0, columnspan=2 if page == "pb" else 1, sticky="w" if page == "pb" else "ew", pady=(10, 0))
+        self._up_say(note, f"Read: {other.cls or 'a build'}, level {other.level}, {len(other.stages)} stage{'s' if len(other.stages) != 1 else ''}. Name it, then Add stage.")
 
     def _pb_add_confirm(self):
         code, self.pb_pending = self.pb_pending, None
-        self.pb_name_row.grid_remove()
+        note, row = self._pb_place(self.pb_name_at)
+        row.grid_remove()
         if not code or not self.pb:
             return
         title = (self.pb_name.get() or "").strip()
@@ -12261,13 +12297,18 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             self.vars["pb_stage"].set(added[0])
         self.pb_sel, self._pb_cache = None, {}
         self._save_config(quiet=True)
-        self.pb_note.config(text=f"Added {', '.join(added)}.", fg=GREEN)
+        self._up_say(note, f"Added {', '.join(added)}.", GREEN)
         self._pb_show()
 
     def _pb_add_cancel(self):
+        if self.pb_pending is None:
+            return
         self.pb_pending = None
-        self.pb_name_row.grid_remove()
-        self.pb_note.config(text="", fg=MUTED)
+        note, row = self._pb_place(self.pb_name_at)
+        row.grid_remove()
+        note.config(text="", fg=MUTED)
+        if note is self.up_gsay:
+            note.grid_remove()
 
     def _pb_added_titles(self):
         """{stage title: index in pb_extra} for the stages added from more codes."""

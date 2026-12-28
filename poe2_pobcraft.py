@@ -244,6 +244,7 @@ class PobBuild:
                 t, n = f"{base} ({n})", n + 1
             names.add(t)
             self.stages.append(Stage(t, st.items, st.code, st.own))
+            self.stages[-1].cls, self.stages[-1].level = other.cls, other.level                                # a build file's own name isn't a class
             added.append(t)
         return added
 
