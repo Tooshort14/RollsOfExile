@@ -8992,9 +8992,12 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         med_omen = omen[len(omen) // 2] if omen else None
         line_of = lambda f, t: PC.tier_lines(f, t, job["ilvl"], names, "low")[0]
         label = self._ap_name
+        mod_of = {((mm.get("kind") or "").lower(), mm.get("family")): mm for mm in job["info"].get("mods", [])}
+        own_line = lambda f, t: AP.boosted(mod_of.get((f.side, f.family)) or {}, line_of(f, t))
+        breach = [mm["lines"][0].split(" (")[0] + " (fractured)" for mm in job["info"].get("mods", []) if AP.has_max_quality(mm)][:1]        # held against others that have it: they're worth more
         locked = {(mm.get("kind") or "").lower() + (mm.get("family") or "") for mm in job["info"].get("mods", []) if "fractured" in (mm.get("flags") or "").lower()}
         frac = [f.side + f.family in locked for f, _t in keep]
-        dead = max(0, sum("fractured" in (mm.get("flags") or "").lower() for mm in job["info"].get("mods", [])) - sum(frac))        # fractures on stats nobody looks for: they can't be taken off
+        dead = max(0, sum("fractured" in (mm.get("flags") or "").lower() and not AP.has_max_quality(mm) for mm in job["info"].get("mods", [])) - sum(frac))        # fractures on stats nobody looks for: they can't be taken off
         quality = TR.own_quality(job["text"])
 
         def price(nm):
@@ -9012,13 +9015,13 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         def ask(what, scope, add=(), rarity=None, sort="asc"):
             """(how many there are, rows, link) for the item with these stats more. what: the client's "items" or "listings"."""
             mine = [(f, max(t, AP.TOP) if scope.get("loose") else t, fr) for i, ((f, t), fr) in enumerate(zip(keep, frac)) if scope.get("only", i) == i]
-            q, skipped = self._ap_query(job, [line_of(f, t) + (" (fractured)" if fr and not scope.get("plain") else "") for f, t, fr in mine] + [line_of(f, AP.TOP) for f in add],
+            q, skipped = self._ap_query(job, [own_line(f, t) + (" (fractured)" if fr and not scope.get("plain") else "") for f, t, fr in mine] + breach + [line_of(f, AP.TOP) for f in add],
                                         rarity=rarity, sort=sort, own_base=bool(scope.get("base")))
             if skipped:
                 raise ValueError("the trade site can't search for " + skipped[0])
             q = TR.quality_at_most(q, job["cls"], quality)
-            if dead and not scope.get("plain"):
-                q = TR.fractures(q, dead + sum(fr for _f, _t, fr in mine))
+            if (dead or breach) and not scope.get("plain"):
+                q = TR.fractures(q, dead + len(breach) + sum(fr for _f, _t, fr in mine))
             if scope.get("open"):                        # as clean as this one: nothing to take off first
                 q = TR.with_room(q, job["room"])
             try:
@@ -9029,7 +9032,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             return total, rows, TR.search_url(q, lg)
 
         refused, no_search = [], "the trade site refused this search"
-        out = {"job": job, "error": "", "counts": [], "n": 0, "as_is": None, "as_is_why": "not asked", "finishes": [], "ways": 0, "scope": {}, "missing": [], "deep": True, "clean": None, "dead": dead}
+        out = {"job": job, "error": "", "counts": [], "n": 0, "as_is": None, "as_is_why": "not asked", "finishes": [], "ways": 0, "scope": {}, "missing": [], "deep": True, "clean": None, "dead": dead, "breach": bool(breach)}
         try:
             low_priority_thread()
             client = self.__dict__.get("_g_trade") or TR.TradeClient(APP_VERSION)
@@ -9289,6 +9292,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             text(card, "On its own base it sells for more, so start near that price.", ACCENT, ("Segoe UI Semibold", 10))
         if ob and value is not None:
             text(card, f"That's {self._ap_kind(job)}{' with as many open slots as yours' if out.get('open') else ''}. On its own base ({job['base']}): {money(ob['low'])} · {ob['sellers']} seller{'s' if ob['sellers'] != 1 else ''}.", MUTED, ("Segoe UI", 9))
+        if out.get("breach") and value is not None:
+            text(card, f"These are prices of {AP.noun(job['cls'])} with +20% to maximum quality, too.", MUTED, ("Segoe UI", 9))
         if out.get("dead"):
             text(card, f"Yours has {'a fractured stat' if out['dead'] == 1 else str(out['dead']) + ' fractured stats'} nobody looks for. It can't be taken off, so these prices are of items with as many fractures.", ORANGE, ("Segoe UI", 9))
         if out.get("missing") and value is not None:

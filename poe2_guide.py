@@ -2880,7 +2880,7 @@ def item_from_analysis(info, pool):
             item["desmods"].add(t[1])
         if "fractured" in flags:
             item["locked"].add(t[1])
-        if "crafted" in flags:
+        if "crafted" in flags or any("to Maximum Quality" in l for l in row.get("lines") or []):        # Essence of the Breach: fractured and crafted, but the copied text only says fractured
             item["crafted"].add(t[1])
     return item
 

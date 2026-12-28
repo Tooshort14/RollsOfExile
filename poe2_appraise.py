@@ -89,6 +89,18 @@ def wanted_label(cls, text):
     return None
 
 
+def has_max_quality(mod):
+    """Essence of the Breach's "+20% to Maximum Quality": fractured, but not a dead stat. It lets catalysts go to 40%, and from 34% on a +3 to Melee, Spell or Minion Skills shows as +4
+    (tried on the trade site, 27 Dec 2026)."""
+    return any(re.search(r"to Maximum Quality", l) for l in mod.get("lines") or [])
+
+
+def boosted(mod, line):
+    """The search line of a "+3 to Level of all ..." with the number the item shows: +4 when quality makes it one. Other stats keep their tier's lowest roll."""
+    seen, low = (re.match(r"\+(\d+)(?=[ (]).*to Level of all ", l) for l in ((mod.get("lines") or [""])[0], line))
+    return f"+{seen.group(1)}" + line[low.end(1):] if seen and low and int(seen.group(1)) > int(low.group(1)) else line
+
+
 def noun(cls):
     return NOUN.get(cls, (cls or "items").lower())
 

@@ -505,6 +505,20 @@ Market = OneClean; OneClean.dear = 8; out, said, log = amu(lambda q: 20); Market
 gains_ = re_.findall(r"\| (\+[\d.]+ (?:div|ex))\b", said); good_ = [f for f in out["finishes"] if f["verdict"][0] in ("worth", "gamble")]
 check(len(gains_) == len(good_) < len(out["finishes"]) and all(f["sell"] > 8 for f in good_), (gains_, [(f["sell"], f["verdict"]) for f in out["finishes"]]))
 check([AP.odds(p) for p in (.07, .2, .3, .4, .67, 1)] == ["1 in 14", "1 in 5", "30%", "40%", "67%", "100%"], [AP.odds(p) for p in (.07, .2, .3, .4, .67, 1)])
+# Essence of the Breach and catalysts: +3 at 34% quality or more is +4 (every +4 amulet on the site had the fractured "+20% to Maximum Quality", 27 Dec 2026). Held against +4 ones, and
+# that fracture isn't one "nobody looks for"
+known_, load_before = None, m.TR.load_stats
+m.TR.load_stats = lambda *x, **k: (lambda d: {"entries": d["entries"] + [{"id": f"{k_}.q20", "text": "#% to Maximum Quality", "type": k_} for k_ in ("explicit", "fractured")]})(load_before(*x, **k))
+MAXQ = '{ Fractured Prefix Modifier "Breachlord\'s" (Tier: 1) — Quality }\n+20% to Maximum Quality (fractured)\n'
+plus4 = save_.replace("+3 to Level", "+4 to Level").replace("--------\n", "--------\nQuality (Caster Modifiers): +35% (augmented)\n--------\n", 1).replace("--------\nFractured Item", MAXQ + "--------\nFractured Item")
+amulet = plus4; out, said, log = amu(lambda q: 20)
+check(log and all(num_(q, "explicit.a1") == {"min": 4} for q in log), ("+4 against +4", [num_(q, "explicit.a1") for q in log]))
+check(all("fractured.q20" in stat_ids(q) and num_(q, FRONE) == {"min": 2, "max": 2} and qual_(q) is None for q in log), [stat_ids(q) for q in log][:2])
+check(out["dead"] == 0 and "nobody looks for" not in said and "maximum quality, too" in said, (out["dead"], said))
+amulet = plus4.replace("+4 to Level", "+3 to Level").replace("+35%", "+20%"); out, said, log = amu(lambda q: 20)
+check(all(num_(q, "explicit.a1") == {"min": 3} and "fractured.q20" in stat_ids(q) for q in log), "not boosted that far yet: +3, but it can become +4")
+amulet = save_; out, said, log = amu(lambda q: 20); check(all("fractured.q20" not in stat_ids(q) and num_(q, "explicit.a1") == {"min": 3} for q in log) and "maximum quality, too" not in said, "an ordinary one is asked for as before")
+m.TR.load_stats = load_before
 a.__dict__.pop("_g_trade", None); m.GD.guide = real_guide
 (m.GD.best_routes, m.TR.TradeClient, m.TR.load_stats, m.threading.Thread, m.AX.fetch_leagues) = orig
 # a real route on it, with the real planner and its real steps (orb prices made up)
