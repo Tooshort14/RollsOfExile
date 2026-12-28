@@ -1398,6 +1398,7 @@ gives one answer on top ("Craft it, then sell it", "Sell it now, or gamble", "Se
 - **Check of all changed numbers before 0.26.0** (27 Dec 2026), fixed with tests: Appraise took the rates from before the prices it had just loaded (11.9 Chaos on a new install); mirrored and sanctified items got crafting
   advice; a fracture on a dead stat wasn't counted (`dead`); a refused search said "nobody sells one"; green profit beside "Unknown"; "1 in 2" for 40% (`AP.odds`); its own quality on jewellery (`TR.own_quality`).
   My shop counts mods, not lines (`mod_count`), and compares rares and magic items corrupted with corrupted, like the other pages.
+- Under the headline of Appraise stands "A suggestion, not a promise" (the owner, 27 Dec 2026, after 0.26.0: nobody has crafted and sold an item by its advice yet). In the README too.
 - Custom route on a fractured base (`TR.with_fracture`): the finished item always has that fracture; "any 2 of 3" is asked of the other stats only. Before, it also found items without it.
 - 3,100 random items through Appraise with a made-up market (27 Dec 2026): no crash, no advice below the item's own price.
 - The site's own lists: api/trade2/data/stats (36 pseudo lines) and data/filters. Not used yet: weapon damage (`pdps`, `edps`) instead of a weapon's base.

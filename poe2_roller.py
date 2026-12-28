@@ -9259,6 +9259,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         card.grid(row=0, column=0, sticky="ew")
         tk.Label(card, text="WHAT TO DO", bg=CARD, fg=ACCENT, font=("Segoe UI Semibold", 9)).pack(anchor="w")
         tk.Label(card, text="Try a few orbs, then sell it" if best and best.get("fill") and kind in ("craft", "gamble") else self.AP_TITLE[kind], bg=CARD, fg=col, font=("Segoe UI Semibold", 18)).pack(anchor="w")
+        text(card, "A suggestion, not a promise: prices are what sellers ask, and luck decides the rest. Before you spend a lot, check the trade site yourself."
+             + (" Only spend what you can afford to lose." if kind in ("craft", "gamble") else ""), ORANGE, ("Segoe UI", 9), (0, 4))
         err = (out["error"] or "").replace("Unknown: ", "")
         err = err[:1].upper() + err[1:]
         sell = money(best["sell"]) if best and best["sell"] is not None else "?"

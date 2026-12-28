@@ -86,6 +86,8 @@ themselves; they are identical (same SHA-256). New downloads: take the RollsOfEx
 - **Appraise**: got something good and don't know what to do with it? Copy it, and the app says it in one line: sell it as it is, or add this
   stat first and then sell it. With what the crafting costs (average and bad luck), what a finished one sells for, every step, and when to stop
   (all estimates). After a hit on Chaos spam, **What now?** does it with one click.
+  It's a suggestion, not a promise: prices are what sellers ask, and luck decides the rest. Check the trade site before you spend a lot, and only
+  spend what you can afford to lose.
 - **Vaal**: what a Vaal Orb can do to an item, with every corruption enchantment it can add and the chance of each.
 - **Build**: paste your Path of Building 2 code. Copy an item, and it says how much damage and survivability you would
   gain or lose with it (worked out by Path of Building's own engine, which comes with the app). The little arrow shows

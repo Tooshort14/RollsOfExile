@@ -448,6 +448,9 @@ check(len(i6["mods"]) == 6 and sum(AP.rare_room(i6).values()) == 0 and AP.weak(i
 check("swap out its 4 weaker stats" in AP.hint(i6)["text"], AP.hint(i6))
 save_ = amulet; amulet = amulet6; out, said, log = amu(lambda q: 20); amulet = save_
 check(not out["error"] and len(out["finishes"]) >= 5 and "Craft it, then sell it" in said, (out["error"], said))
+# right under the headline, every time: it's advice, not a promise (the owner, 27 Dec 2026). The part about losing it only where something is spent
+check("Craft it, then sell it | A suggestion, not a promise: " in said and "Only spend what you can afford to lose." in said, said)
+none_ = amu(lambda q: 0)[1]; check("A suggestion, not a promise: " in none_ and "afford to lose" not in none_, none_)
 check("Yours has 4 weak stats that a crafter has to take off first" in said, said)
 # the button after a hit: on an item it can appraise, never on a waystone or after a stop
 v_ = a.views["chaos"]; seen_ = lambda: v_["now_btn"].method_calls[-1][0]
