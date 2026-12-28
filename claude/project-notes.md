@@ -1415,3 +1415,5 @@ gives one answer on top ("Craft it, then sell it", "Sell it now, or gamble", "Se
 - The Stash scanner needs half a second for each cell, also for the empty ones.
 - In 0.24.1: "What's new" shows headings, bold words and dots instead of GitHub's ###, ** and - (`UP.notes_lines`). Players see it from the update after that one on: the
   window belongs to the version they have.
+- One or two as clean as yours for sale is no market price, but it's named with its price (`out["clean"]`), the link shows it, and no way is advised that brings less (`AP.ask_first`). The same when the item's own
+  base sells for more. Real case, 27 Dec 2026: Spirit + Trap Skills not fractured, full ones 12 Exalted, on its own base 184 Exalted, the only clean one 16 Divine; the page advised to fill it with orbs.

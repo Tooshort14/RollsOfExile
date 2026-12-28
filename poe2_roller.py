@@ -9010,9 +9010,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 self._ap_craft(job, fin, price, value)
                 fin["verdict"] = AP.rough(AP.verdict(fin["cost"], fin["bad"], fin["sell"], fin["sellers"], fin["unknown"], own=value is not None, listed=fin["listed"]) if not fin.get("far")
                                           else ("no", "the crafting costs far more than it sells for"), out["missing"] or fin.get("missing") or [])
-            closer = [(out["clean"]["low"], "ones with as many open slots as yours ask more than that")] if out["clean"] else []
+            closer = [(out["clean"]["low"], "it brings less than the asking price of a clean one like yours")] if out["clean"] else []
             if value is not None and out.get("on_base") and out["on_base"]["sellers"] >= AP.MIN_SELLERS and out["on_base"]["low"] > value:
-                closer.append((out["on_base"]["low"], f"on {job['base']} it already sells for more than that"))
+                closer.append((out["on_base"]["low"], f"it brings less than one like yours on {job['base']} already sells for"))
             own_price, why = max(closer, default=(None, ""))
             for fin in fins:
                 brings = value + fin["fill"]["gain"] if fin.get("fill") else fin["sell"] - fin["cost"] + (value or 0.0) if None not in (fin["sell"], fin["cost"]) else None
@@ -9139,8 +9139,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         else:
             text(card, err or (best["verdict"][1][:1].upper() + best["verdict"][1][1:] + "." if best else "Nobody knows what it's worth."))
             text(card, "Want to sell it? Put it up at a high price and lower it a little every day until somebody buys it.", MUTED, ("Segoe UI", 9))
-        text(card, f"Sell it as it is: {as_is}", font=("Segoe UI Semibold", 10), pady=(8, 0))
         ob, clean = out.get("on_base"), out.get("clean")
+        text(card, f"{'Fuller ones with the same stats sell for' if clean else 'Sell it as it is'}: {as_is}", font=("Segoe UI Semibold", 10), pady=(8, 0))
         if clean:
             text(card, f"Only {clean['sellers']} with as many open slots as yours {'is' if clean['sellers'] == 1 else 'are'} for sale, for {money(clean['low'])}. That's no market price yet, but clean ones sell better: "
                        "start near that price and lower it a little every day until somebody buys it.", ACCENT, ("Segoe UI Semibold", 10))
