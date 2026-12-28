@@ -1405,7 +1405,7 @@ gives one answer on top ("Craft it, then sell it", "Sell it now, or gamble", "Se
   Tests: smoke_stages (window_stages.py). Tried on the owner's PC (28 Dec, a test copy in poestuff\claude_test, Safe) with the two real .build files of a Mobalytics guide, a stage from a code beside them, a wrong paste and a restart. Korean texts are missing.
 - **Found on that PC run and fixed (28 Dec 2026; not released yet):** "Buy it instead" for a build's item works for about a minute (it does the craft again): now the button says so (`_g_buy_word`, `_pb_now`).
   Drawing the routes again made the page jump 400 pixels: `_hold_page`. Finding routes again put a new "Checked" time on an old buy price: `t_buy`. A base's own line showed "[Resistances|Cold Resistance]":
-  `load_base_stats` cleans it (which also lets `defences` read such lines). "Buy bases on the trade site" opened the right search in his Chrome: white, item level 65+, cheapest first, 5,085 matches.
+  `load_base_stats` cleans it. "Buy bases on the trade site" opened the right search in his Chrome: white, item level 65+, cheapest first, 5,085 matches.
 - **Short craft steps (28 Dec 2026, a player found them wordy and uneven, the owner's yes; 0.27.1):** a step says want / use / miss, one stat per line with the lowest roll that
   counts, on every step where a stat can land (`listed`, `asks`, prefixes first). Titles are the currency only (`short_act`; `_act_text` stays for sentences). Line kinds "how" and "basics"
   (`BASICS`: click instructions, general background, the "Read this first" card) show only with "Explain the basics" (`g_basics`, off, not touched by Start over). Warnings are never one of those
