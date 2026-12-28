@@ -162,8 +162,13 @@ lightning / chaos resistance; can't make two of the same type (1.0 notes).
 
 ## Catalysts
 Quality of one type on a ring or amulet (another type replaces it). The quality boosts matching mods, and an
-Omen of Catalysing Exaltation spends it on the next Exalted Orb to raise the chance of that mod type. The size of
-the boost isn't published; the guide treats it as unknown and doesn't count on it.
+Omen of Catalysing Exaltation spends it on the next Exalted Orb to raise the chance of that mod type. How much that
+raises the chance isn't published; the guide treats it as unknown and doesn't count on it.
+- Quality works on skill levels too, rounded down: +3 at 20% stays +3 (3.6), at 34% or more it's +4 (4.02). Jewellery stops at 20%, so it takes Essence
+  of the Breach (+20% maximum quality, a fractured crafted prefix, takes a random mod off) and catalysts of the matching type: Reaver for Melee
+  (attack), Sibilant for Spells (caster). Sources: poe2db.tw Essence of the Breach and Catalysts, poe2fun.com melee amulet guide, read 27 Dec 2026.
+  Open: how much quality one catalyst gives, the type for Minion, Trap and Projectile, how to protect the +3 from the essence.
+  The planner doesn't know this yet, and Appraise calls that fractured prefix a stat nobody looks for.
 
 ## League: Reforging (Conquerors of Wraeclast, 1.0)
 Forgemark a mod → the Reforging Bench turns it into a random *fractured* mod from the normal pool (Greater
