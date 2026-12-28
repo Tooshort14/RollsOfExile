@@ -578,6 +578,7 @@ DEFAULTS = {
     "g_base_auto": "",               # the price the trade lookup filled in last (looked up again each time)
     "g_part_price": "",              # part-done base price (Exalted Orbs)
     "g_all_omens": False,            # use omens even without a market price
+    "g_basics": False,               # Craft planner: also explain how to use each currency
     "g_route": "cheapest",
     "vaal_cls": "Rings", "vaal_base": "", "vaal_unique": "", "vaal_omen": False,
     "sale_alert": True,              # alert (sound / notification / Discord) when someone wants to buy
@@ -13135,7 +13136,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                     # the best routes again, from a magic base that already has the hardest stat (not a new search)
                     R["part"] = GD.recheck(R, goal, pool, cls, price=price, base_price=part[1], essences=ess,
                                            start=part[0], start_repeat=True, allowed=allowed)
-                    R["part_label"], R["part_div"] = part[2], part[1]
+                    R["part_label"], R["part_div"], R["part_q"] = part[2], part[1], self.__dict__.get("_g_part_q")
                 alt = getattr(self, "_g_alt_base", None) if look_base else None
                 if alt:
                     self.after(0, lambda: seq == self._g_seq and self.g_status.config(
@@ -13171,6 +13172,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         to_ex = lambda ps: [c * epc for c in (TR.to_chaos(p, cpd, epc, orb_prices) for p in ps) if c is not None]
         bx = px = None
         note, known, fail = "", False, ""          # known: every question that the white base's price needs was answered
+        self._g_part_q = None         # the search for magic bases with the hardest stat
         self._g_alt_base = None       # (item level, white price ex, [(stat, x rarer)]): cheaper lower-level bases
         self._g_base_few = 0          # the white base's price is from only one or two sellers: how many
         if not epc:                    # without the rate every price would come out as 0 ex: free. Unknown instead.
@@ -13228,7 +13230,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                         _n, ps = client.prices(q, league)
                         s_ = TR.price_summary(to_ex(ps))
                         if s_:
-                            px = s_["low"]
+                            px, self._g_part_q = s_["low"], q
                             if s_["n"] < TR.MIN_SELLERS:
                                 note = (note + " " if note else "") + (
                                     f"Magic {base} with {'; '.join(TR.tier_line(text))}: only "
@@ -13651,6 +13653,16 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             return self._g_ex_to_div(R["lowil_info"][1])
         return None if R.get("base_unknown") else R.get("base_div", 0.0)
 
+    def _g_lines(self, st):
+        """The lines of a step to show: how to click and what the words mean only with "Explain the basics"."""
+        return [x for x in st["lines"] if x[0] not in GD.BASICS or self.vars["g_basics"].get()]
+
+    def _g_buy_base(self, st):
+        """Opens the trade site in the browser with the bases of step 1: white and at the item level it names, or the magic ones with the stat, cheapest first."""
+        R = self.g_routes
+        q = R.get("part_q") if self.__dict__.get("_g_part_view") else None
+        self._open_url(TR.search_url(q or TR.base_query(R["base"], st["ilvl"]), (self.vars["league"].get() or "").strip()))
+
     def _g_show_steps(self, res):
         R = self.g_routes
         box = self.g_steps
@@ -13665,8 +13677,13 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         hd.grid(row=0, column=0, sticky="ew", pady=(0, 6))
         tk.Label(hd, text="STEPS", bg=BG, fg=ACCENT, font=("Segoe UI Semibold", 9)).pack(side="left")
         ttk.Button(hd, text="Start live helper", style="Accent.TButton", command=self._g_helper).pack(side="right")
-        colors = {"keep": GREEN, "miss": ORANGE, "note": MUTED, "option": BLUE, "how": TEXT}
+        ttk.Checkbutton(hd, text="Explain the basics", variable=self.vars["g_basics"], style="Bg.TCheckbutton",
+                        command=lambda: (self._save_config(quiet=True), self._g_show_routes())).pack(side="right", padx=(0, 14))
+        colors = {"want": GREEN, "keep": GREEN, "miss": ORANGE, "note": MUTED, "option": BLUE, "how": TEXT, "when": TEXT, "next": TEXT}
         for i, st in enumerate(steps):
+            shown = self._g_lines(st)
+            if st["id"] == "intro" and not shown:
+                continue
             fix = st["title"].startswith("After a miss")
             card = tk.Frame(left, bg=CARD, highlightthickness=1, highlightbackground=BORDER)
             card.grid(row=i + 1, column=0, sticky="ew", pady=3)
@@ -13684,11 +13701,20 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             self._fit_wrap(t)
             lines = tk.Frame(card, bg=CARD)
             lines.grid(row=1, column=1, sticky="ew", pady=(0, 10))
-            for kind, text in st["lines"]:
+            for kind, text in shown:
+                if kind in ("prefix", "suffix"):               # one stat that counts
+                    row = tk.Frame(lines, bg=CARD)
+                    row.pack(anchor="w", fill="x", pady=1)
+                    affix_tag(row, kind.title()).pack(side="left", anchor="n")
+                    ll = tk.Label(row, text=text, bg=CARD, fg=TEXT, font=("Segoe UI", 9), anchor="w", justify="left", wraplength=grown(440))
+                    ll.pack(side="left", fill="x", expand=True, padx=(4, 0))
+                    continue
                 ll = tk.Label(lines, text=text.strip(), bg=CARD, fg=colors.get(kind, MUTED), font=("Segoe UI", 9),
                               anchor="w", justify="left", wraplength=grown(520))
-                ll.pack(anchor="w", fill="x", padx=(14 if text.startswith("   ") else 0, 0))
-                self._fit_wrap(ll, pad=18 if text.startswith("   ") else 4)
+                ll.pack(anchor="w", fill="x")
+                self._fit_wrap(ll)
+            if st["id"] == "buy":
+                ttk.Button(lines, text="Buy bases on the trade site", command=lambda s=st: self._g_buy_base(s)).pack(anchor="w", pady=(6, 0))
             uses = [(n, v) for n, v in st["uses"].items() if v >= 0.05]
             ut = "\n".join(f"≈ {v:,.1f} {self._g_short(n)}" if v < 10 else f"≈ {v:,.0f} {self._g_short(n)}"
                            for n, v in uses)
@@ -20673,8 +20699,15 @@ class GuideHelper(tk.Toplevel):
                 what = "removes a mod you don't want" if removal else "lands a stat you want"
                 tk.Label(self.next_box, text=f"Chance it {what}: {GD.one_in(adv['chance'])}", bg=CARD, fg=ORANGE if adv["risk"] else GREEN,
                          font=("Segoe UI", 10)).pack(anchor="w")
+                if adv["want"]:
+                    tk.Label(self.next_box, text="Any one of these:" if len(adv["want"]) > 1 else "You want:", bg=CARD, fg=GREEN, font=("Segoe UI", 10)).pack(anchor="w", pady=(4, 0))
+                for w in adv["want"]:
+                    row = tk.Frame(self.next_box, bg=CARD)
+                    row.pack(anchor="w", fill="x", pady=1)
+                    affix_tag(row, w.side.title()).pack(side="left", anchor="n")
+                    tk.Label(row, text=GD.asks(self.policy.pool, w), bg=CARD, fg=TEXT, font=("Segoe UI", 10), wraplength=grown(400), justify="left", anchor="w").pack(side="left", padx=(4, 0))
                 if adv["risk"]:
-                    tk.Label(self.next_box, text=f"Careful: it picks at random, so it can take a stat you want: {' or '.join(adv['risk'])}.", bg=CARD, fg=ORANGE,
+                    tk.Label(self.next_box, text=f"Careful: it picks at random, so it can take a stat you want: {' or '.join(GD.plain(x) for x in adv['risk'])}.", bg=CARD, fg=ORANGE,
                              font=("Segoe UI", 10), wraplength=grown(480), justify="left").pack(anchor="w", pady=(2, 0))
             if cur not in ("done",):
                 tk.Label(self.next_box, text=f"Then press {copy_name() if SAFE else HOTKEYS['check'].upper()} on the item again.", bg=CARD, fg=MUTED,
@@ -20695,11 +20728,11 @@ class GuideHelper(tk.Toplevel):
             row.pack(fill="x", pady=1)
             tk.Label(row, text="▶" if here else "○", bg=CARD, fg=ACCENT if here else MUTED,
                      font=("Segoe UI", 9), width=2).pack(side="left")
+            if here:                                   # first, or a long step runs into it
+                tk.Label(row, text="you are here", bg=CARD, fg=ACCENT, font=("Segoe UI", 9)).pack(side="right", anchor="n")
             tk.Label(row, text=f"{st['n']}  {st['title']}", bg=CARD, fg=TEXT if here else MUTED,
-                     font=("Segoe UI Semibold" if here else "Segoe UI", 9), wraplength=grown(440), justify="left",
+                     font=("Segoe UI Semibold" if here else "Segoe UI", 9), wraplength=grown(330 if here else 440), justify="left",
                      anchor="w").pack(side="left")
-            if here:
-                tk.Label(row, text="you are here", bg=CARD, fg=ACCENT, font=("Segoe UI", 9)).pack(side="right")
 
 
 class StatPicker(tk.Toplevel):

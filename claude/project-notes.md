@@ -1398,6 +1398,12 @@ gives one answer on top ("Craft it, then sell it", "Sell it now, or gamble", "Se
 - **Check of all changed numbers before 0.26.0** (27 Dec 2026), fixed with tests: Appraise took the rates from before the prices it had just loaded (11.9 Chaos on a new install); mirrored and sanctified items got crafting
   advice; a fracture on a dead stat wasn't counted (`dead`); a refused search said "nobody sells one"; green profit beside "Unknown"; "1 in 2" for 40% (`AP.odds`); its own quality on jewellery (`TR.own_quality`).
   My shop counts mods, not lines (`mod_count`), and compares rares and magic items corrupted with corrupted, like the other pages.
+- **Short craft steps (28 Dec 2026, a player found them wordy and uneven, the owner's yes; not released yet):** a step says want / use / miss, one stat per line with the lowest roll that
+  counts, on every step where a stat can land (`listed`, `asks`, prefixes first). Titles are the currency only (`short_act`; `_act_text` stays for sentences). Line kinds "how" and "basics"
+  (`BASICS`: click instructions, general background, the "Read this first" card) show only with "Explain the basics" (`g_basics`, off, not touched by Start over). Warnings are never one of those
+  kinds. A "Then" line never uses the same words for two steps; reforge = all lines full, one swap = only the needed side full. Odds, costs and routes are as before.
+  "Buy bases on the trade site" on step 1 opens the search (`_g_buy_base`: base, item level, normal, not corrupted, cheapest first; for a part-done route the magic ones with that stat): a link only,
+  the app makes no request. The live helper lists the missing stats this use can land (`advise()["want"]`). Test: smoke_steps. Not tried: in the game, the button on the owner's PC, Korean texts.
 - **From a crafting video (28 Dec 2026, the owner's yes to all four; 0.27.0):** Void Flux's tiers from poe2db's table (`flux_result`; it was too low for 5 of 8); two essences on an item with
   Astrid's Creativity ("crafts" on the item, `crafted_on`); "Buy it instead" for every plan (`_g_buy_check`, `TR.plan_query`: one search on a click, kept until the plan changes or the app closes; items with a
   fractured stat are left out, the owner's rule of 27 Dec); quality, sockets and runes in the last step (`quality_orb`). `tests/smoke_plan_extras.py`. Tried on the site in the owner's Chrome: 38 staves with

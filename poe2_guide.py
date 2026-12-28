@@ -2096,9 +2096,62 @@ def signature(res):
     return tuple(sorted(n for n in res.uses if res.uses[n] / max(1, res.done) > 0.02))
 
 
+BASICS = ("how", "basics")          # the lines of a step that only show with "Explain the basics"
+
+
+def plain(label):
+    """'+#% to Fire Resistance' -> 'Fire Resistance', '#% increased Armour' -> 'increased Armour'."""
+    out = []
+    for x in (label or "").split(" / "):
+        x = re.sub(r"^Adds # to # ", "added ", x.strip())
+        out.append(re.sub(r"^[+-]?[#\d.]+%? (to (?=\S))?", "", x).strip() or x)
+    return " / ".join(out)
+
+
+def lowest(pool, w):
+    """The lowest roll of a wanted stat that still counts, the way the game writes it: '+36% to Fire Resistance'."""
+    ms = [m for m in (pool.by_id.get(i, pool.des_by_id.get(i, (None, None)))[1] for i in w.ids) if m]
+    if not ms:
+        return plain(w.label)
+    t = pool.text(min(ms, key=lambda m: m[2]))
+    return re.sub(r"\((-?[\d.]+)\s*[-–]\s*(-?[\d.]+)\)", r"\1", t).replace("\n", " / ")
+
+
+def asks(pool, w):
+    """One line for a list of what counts: the lowest roll, and its tier where the app's number is the one the game shows (all tiers roll there)."""
+    lad = [m for m in pool.base.get(w.side, []) if m[0] == w.family]
+    n = sum(1 for m in lad if m[1] in w.ids)
+    t = lowest(pool, w)
+    if not n or len(lad) < 2:
+        return t
+    if n >= len(lad):
+        return f"{t}  ·  any tier"
+    return t + (" or more" if pool.ilvl < 82 else "  ·  T1" if n == 1 else f"  ·  T{n} or better")
+
+
+def short_act(policy, step):
+    """The title of a step for somebody who knows the orbs: 'Omen of Dextral Exaltation + Greater Exalted Orb' (_act_text says it in a sentence)."""
+    o = policy.o
+    t = _act_text(policy, step)
+    if step in ("trans", "aug", "magic_annul", "regal", "exalt", "annul", "chaos", "whittle", "fracture") or step.startswith(("exalt_", "annul_", "chaos_", "pess_", "abyss_", "eo_", "des", "light", "room")):
+        t = re.sub(r" on each base$| to fill the other side$| to add an? \w+$", "", t)
+        miss = t.startswith("After a miss: ")
+        t = re.sub(r"^After a miss: ", "", t)
+        t = re.sub(r"\s*\(only while.*?\)", "", t)
+        t = re.sub(r"^[Aa]ctivate (.*?), then use (?:an? )?(.*)$", lambda m: m[1].replace(" and ", " + ") + " + " + m[2], t)
+        t = re.sub(r"^[Uu]se (?:an? )?", "", t)
+        return ("After a miss: " if miss else "") + t
+    if step == "essence":
+        return o["essence"] if policy.ess else o.get("bonus") or t
+    if step == "flux":
+        return "Arcane Flux on a junk resistance"
+    return t
+
+
 def guide(res, base_name, ilvl, start_label=None):
     """The written steps for a route: [{"n", "id", "title", "lines": [(kind, text)], "uses": {name: n}}].
-    kind: "keep" (green), "miss" (orange), "option" (blue: another way, e.g. an essence) or "note" (grey)."""
+    kind: "want" (what this step is for) and one "prefix"/"suffix" line for each stat that counts, "keep" (green), "miss" (orange), "when" and "next" (when to use it, where to
+    go then), "option" (blue: another way, e.g. an essence), "note" (grey), and for somebody new to crafting "how" and "basics" (BASICS)."""
     pol = res.policy
     if pol is not None and getattr(pol, "pool", None) is not None:
         ilvl = min(ilvl, pol.pool.ilvl)       # a route worked out on lower item level bases
@@ -2107,17 +2160,15 @@ def guide(res, base_name, ilvl, start_label=None):
     steps = [{"id": "intro", "title": "Read this first", "lines": intro_lines(pol, base_name), "uses": {}}]
     if res.uses.get(BASE):
         need = needed_ilvl(pol.goal, pol.pool) if pol else ilvl
-        low = [("note", f"Item level {need} or higher is enough: every tier you accept can still roll there, and "
-                        f"those bases often cost far less than item level {ilvl} ones.")] if need < ilvl else []
+        low = [("note", f"Item level {need} is enough for the tiers you accept, and often far cheaper than {ilvl}.")] if need < ilvl else []
         if start_label:
             title = f"Buy magic {base_name} bases that already have {start_label} (item level {ilvl} or higher)"
-            low = [("note", f"A part-done base: someone already rolled {start_label} on it, so you skip that step. "
-                            "Search the trade site for a magic base with that stat and nothing you'd need to remove."),
-                   ("note", "The steps below start from that magic base.")]
+            low = [("note", "With nothing else on it that you'd have to remove. The steps below start from it."),
+                   ("basics", "A part-done base: someone already rolled that stat, so you skip that step.")]
         else:
             title = f"Buy white {base_name} bases, item level {min(need, ilvl)} or higher"
-            low = low + [("note", "Normal rarity. A failed base can't be wiped in PoE2: put it aside.")]
-        steps.append({"id": "buy", "title": title, "lines": low,
+            low = low + [("basics", "White is normal rarity. A failed base can't be wiped in PoE2: put it aside.")]
+        steps.append({"id": "buy", "title": title, "lines": low, "ilvl": min(need, ilvl),
                       "uses": {BASE: res.per_item(BASE)}})
     ids_main = [s for s in used if not s.startswith(("magic_annul", "annul", "chaos", "pess_", "whittle", "light"))]
     fixes = [s for s in used if s not in ids_main]
@@ -2140,380 +2191,233 @@ def guide(res, base_name, ilvl, start_label=None):
                 tot += c
         return out, tot
 
-    def short(step):
-        if step == "done":
-            return "done"
-        t = _act_text(pol, step)
-        t = re.sub(r"^After a miss: ", "", t)
-        t = re.sub(r"\s*\(only while.*?\)", "", t)
-        t = re.sub(r"^[Aa]ctivate (.*?), then use (?:an? )?(.*)$", r"\2 with \1", t)
-        return (t[0].lower() + t[1:]) if t.startswith(("Use ", "Reveal ", "Last ")) else (t or step)
+    def then_line(step, skip=()):
+        """Where to go after this step: 'Then: slot open: step 5 · side full of junk: step 6'. skip: steps the text above it already named."""
+        nx, tot = nexts(step)
+        if step == "forge":                                                     # one try only, and it seldom lands: say where a hit leads even if the planner's runs had none
+            nx.setdefault("done", 0)
+        parts, seen = [], set()
+        for b, c in sorted(nx.items(), key=lambda kv: (kv[0] != "done", -kv[1])):
+            where = ("again" if b == step else "new base" if b in ("stuck", "restart") else f"step {num[b]}" if b in num else None)
+            if not tot or (c / tot < 0.01 and b != "done") or where is None or b in skip or where in seen:
+                continue
+            seen.add(where)
+            said = cond(b, step)
+            same = next((p for p in parts if p[0] == said), None)
+            if same:                                                            # the same words never lead to two places: "full of junk: step 8 or 9"
+                same[1].append(where)
+            else:
+                parts.append((said, [where]))
+        if not parts:
+            return None
+        to = lambda ws: ws[0] + "".join(" or " + w.replace("step ", "") for w in ws[1:])
+        return "Then: " + (to(parts[0][1]) if len(parts) == 1 else " · ".join(f"{cd}: {to(ws)}" for cd, ws in parts)) + "."
 
     def cond(b, step):
-        """What has to be true on the item for the craft to go on with step b after `step`."""
+        """What is true on the item when the craft goes on with step b after `step`, in a few words."""
+        side = b.rsplit("_", 1)[-1] if b.endswith(("_prefix", "_suffix")) else ""
         if b == "done":
-            return "every stat you want is on"
+            return "all stats on"
         if b == step:
-            if step.startswith(("chaos", "whittle")):
-                return "your stat didn't land (junk swapped for junk)"
-            if step.startswith(("exalt", "room")):
-                return "a stat is still missing and there's still room"
-            if step.startswith(("annul", "pess")):
-                return "junk still blocks a stat you need"
-            return "the stat is still missing"
+            return ("not yet" if step.startswith(("chaos", "whittle")) else (f"a {side} missing and room for it" if side else "one missing and room for it") if step.startswith(("exalt", "room")) else
+                    "junk still in the way" if step.startswith(("annul", "pess")) else "still missing")
         if b in ("stuck", "restart"):
-            return "the item can't get there any more"
-        if b.startswith(("exalt", "room")) or b == "lock":
-            return "a stat is still missing and the item has room for it"
-        if b.startswith(("annul", "chaos", "whittle", "pess")):
-            return "a stat is still missing but its side is full of junk"
+            return "it can't get there any more"
         if b.startswith("des"):
-            ws = [w.label for w in pol.dw] or ["the last stat"]
-            return f"{' / '.join(ws)} is still missing and its side has room"
-        if b == "reveal":
-            return "the bone is on (it always is)"
-        if b == "light":
-            return "you took junk at the Well of Souls and need that slot"
-        if b.startswith("eo_"):
-            return "the essence-only stat is still missing"
-        if b.startswith("abyss"):
-            return "the last stat's side is full"
-        if b in ("aug", "regal", "essence"):
-            return "the magic item is ready"
-        if b == "forge":
-            return "the item is full and some lines are junk"
-        if b == "fracture":
-            return "4 or more lines are on and at least half are your stats"
-        if b == "flux":
-            return "a resistance you want is missing and the item has a junk resistance of another element"
-        if b == "blood":
-            return "a junk suffix is on and nothing is fractured yet"
-        if b == "upgrade":
-            return "every stat is on and some are one tier short"
-        return "that's where the item is"
+            return f"{' or '.join(plain(w.label) for w in pol.dw) or 'the last stat'} missing and room for it"
+        for start, words in (("exalt", f"a {side} missing and room for it" if side else "one missing and room for it"), ("room", "room for one more"), ("lock", "only one missing"),
+                             ("whittle", "full, and the lowest-level mod is junk"),
+                             (("annul", "chaos", "pess"), f"{side}es full, with junk" if side else "only the side you need is full" if "forge" in num else "full, with junk"),
+                             ("reveal", "the bone is on"), ("light", "junk from the Well in the way"), ("eo_", "the essence's stat missing"), ("abyss", "the last stat's side full"),
+                             (("aug", "regal", "essence"), "ready"), ("forge", f"all {full} lines full, with junk"), ("fracture", "4 or more lines, half of them yours"), ("flux", "a resistance of the wrong element"),
+                             ("blood", "a junk suffix on"), ("upgrade", "all on, some one tier short")):
+            if b.startswith(start):
+                return words
+        return "otherwise"
 
-    def then_line(step):
-        """Where to go after this step, as rules a player can follow: 'Next: every stat you want is on -> step 9
-        (done). A stat is still missing and the item has room -> step 5 (Exalted Orb).'"""
-        nx, tot = nexts(step)
-        if not tot:
-            return None
-        by_cond, order = {}, []
-        for b, c in sorted(nx.items(), key=lambda kv: (kv[0] != "done", -kv[1])):
-            if c / tot < 0.01:
-                continue
-            where = ("this step again" if b == step else "start a new base" if b in ("stuck", "restart") else
-                     f"step {num['done']} (done)" if b == "done" else
-                     f"step {num[b]} ({short(b)})" if b in num else None)
-            if where is None:
-                continue
-            cd = cond(b, step)
-            if cd not in by_cond:
-                by_cond[cd] = []
-                order.append(cd)
-            if where not in by_cond[cd]:
-                by_cond[cd].append(where)
-        if not order:
-            return None
-        out = "Next: " + " ".join(f"If {cd} → {' or '.join(by_cond[cd])}." for cd in order)
-        per = res.steps.get(step, [0, 0])[0] / res.done if res.done else 0
-        if nx.get(step, 0) / tot >= 0.3 and per >= 2:
-            out += f" Expect about {round(per)} uses of this step per finished item."
+    def listed(ws, head, to=None):
+        """The whole list of what counts: a heading, then one line for each stat. to: {label: where it leads}."""
+        return [("want", head)] + [(w.side, asks(pol.pool, w) + (f"  →  {to[w.label]}" if to and w.label in to else "")) for w in sorted(ws, key=lambda w: w.side)]
+
+    def odds_of(s, keep):
+        """Two lines at most for a step that takes a stat off: how often it's junk, and what else can go."""
+        rm = res.rm.get(s)
+        out = []
+        if rm and rm[1]:
+            out.append(("note", f"Takes junk about {round(100 * rm[0] / rm[1])}% of the time (on the items the planner crafted)."))
+        if keep and not (rm and rm[1] and rm[0] >= 0.99 * rm[1]):
+            out.append(("miss", "Careful: it picks at random, so it can take a stat you want, too:"))
+            out += [(w.side, asks(pol.pool, w)) for w in keep]
         return out
-
-    def keep_line(side=None):
-        ws = [w for w in pol.goal.wants if not side or w.side == side]
-        if not ws:
-            return None
-        where = f"on the {side} side" if side else "on the item"
-        return f"Keep {where}: {', '.join(w.label for w in ws)}. Anything else there is junk it may take."
-
-    def missing_on(side):
-        return [w.label for w in pol._rollable(pol.goal.wants) if (not side or w.side == side)]
 
     for s in ids_main + fixes:
         hit = res.hit_rate(s)
-        lines = []
+        lines, skip = [], ()
         nx, tot = nexts(s)
         fwd = [b for b in nx if _rank(b) > _rank(s) and b not in fixes]
-        back = [b for b in nx if b in fixes or _rank(b) <= _rank(s)]
+        sd = s.split("_")[1] if "_" in s and s != "magic_annul" else ""
+        rolls = [w for w in pol._rollable(pol.goal.wants) if (not sd or w.side == sd) and w.label != start_label]
+        slot = f"a {sd}" if sd else "a slot"
+        side = f"{sd}es" if sd else "the item is"
         if s == "trans" and not pol._rollable(pol.goal.wants):
-            lines.append(("keep", "Any result is fine: every stat you want comes from an essence later."))
+            lines.append(("keep", "Any result is fine: your stats come from an essence later."))
         elif s == "trans":
-            lines.append(("keep", f"Keep a base that shows a stat you want ({one_in(hit)}):"))
-            if pol.o.get("seed") == "hard" and pol.hard:
-                hs = pol.hard.side
-                lines.append(("note", f"   On the {hs} side only {pol.hard.label} counts: it's the hardest stat, so "
-                                      f"it has to come first"))
             br = {t: lb for t, lb in trans_branches(pol).items() if t in num}
-            for target, labels in br.items():
-                if len(br) == 1:
-                    # every stat leads to the same step: still say which stats and where (no hanging colon)
-                    shown = ", ".join(labels[:4]) + (" or another" if len(labels) > 4 else "")
-                    lines.append(("keep", f"   {shown}: go to {go(target)}"))
-                elif len(labels) < len(pol.goal.wants):
-                    shown = ", ".join(labels[:3]) + (" or another" if len(labels) > 3 else "")
-                    lines.append(("keep", f"   {shown}: go to {go(target)}"))
-            lines.append(("miss", "Otherwise put it aside and do the next base"))
+            to = {lb: go(t) for t, lbs in br.items() for lb in lbs}
+            lines += listed([w for w in rolls if w.label in to] or rolls, f"Want ({one_in(hit)}), any one of these:", to if len(br) > 1 else None)
+            if pol.o.get("seed") == "hard" and pol.hard:
+                lines.append(("note", f"As a {pol.hard.side} only {plain(pol.hard.label)} counts: the hardest stat comes first."))
+            lines.append(("miss", "Miss: next base."))
         elif s == "aug":
-            lines.append(("keep", f"Hit ({one_in(hit)}): go to {go(min(fwd, key=_rank)) if fwd else 'the next step'}"))
-            if pol.o["magic"] == "annul":
-                lines.append(("miss", f"Miss: go to {go('magic_annul')}"))
-            else:
-                lines.append(("miss", "Miss: put it aside and start a new base"))
+            ws = [w for w in rolls if not (pol.ess and w is pol.ess[2])]
+            both = len({w.side for w in ws}) > 1
+            lines += listed(ws, f"Want ({one_in(hit)}), one of these" + (" on the open side:" if both else " on its open side:"))
+            lines.append(("miss", f"Miss: {go('magic_annul')}." if pol.o["magic"] == "annul" else "Miss: new base."))
         elif s == "magic_annul":
-            lines.append(("note", "Half the time it removes the bad mod: do the Augmentation again. "
-                                  "If it removes your good mod, start a new base."))
+            lines.append(("miss", f"1 in 2: takes the junk ({go('aug')} again) or your good stat (new base)."))
         elif s == "essence" and pol.ess:
-            lines.append(("keep", f"Guaranteed: that's your {pol.ess[2].label}, no luck needed. It goes on the "
-                                  f"{pol.ess[0]} side."))
-            lines.append(("note", "Essence mods are crafted mods, and an item takes only one: no second essence can "
-                                  "go on this item later (unless a socketed augment allows two crafted mods)."))
+            lines += listed([pol.ess[2]], "For sure:")
+            lines.append(("note", "An item takes one essence stat: no other essence after this."))
+            lines.append(("basics", "Unless a socketed rune (Astrid's Creativity) allows two."))
         elif s == "essence" and pol.bonus:
             like = next((w for _n, _r, _e, w in similar_essences(pol.goal, pol.pool, pol.cls, pol.essences)
                          if _n == pol.o.get("bonus")), None)
-            lines.append(("keep", f"A guaranteed extra on the {pol.bonus[0]} side: not one of your picks, but the same "
-                                  f"kind as your {like.label if like else 'stats'}. A Regal Orb would add a random mod "
-                                  f"instead."))
+            lines.append(("keep", f"A sure extra {pol.bonus[0]}, close to your {plain(like.label) if like else 'stats'}. A Regal Orb would add a random one."))
         elif s == "regal":
-            lines.append(("note", "The item becomes rare. Keep it whatever it adds."))
-            n_opts = 0
-            for name, text, w, tier in near_essences(pol.goal, pol.pool, pol.cls, pol.essences):
-                asked = "T1 only" if len(w.ids) == 1 else f"T1 to T{len(w.ids)}"
-                regal = orb("Regal", pol.o["rtier"])
-                p_hit = pol.pool.chance(w.side, RARE_MIN[pol.o["rtier"]], w.ids)
-                lines.append(("option", f"Choice: use {article(name)} to get {text.replace('—', '-')} for sure (T{tier} "
-                                        f"here), or gamble the {regal} for a better roll ({asked}: {one_in(p_hit)} "
-                                        f"when the {w.side} side is the open one). Going with the essence? Set "
-                                        f"{w.label} to '{ {2: 'T1 or T2', 3: 'T1 to T3'}.get(tier, 'Any tier') }' and "
-                                        f"the planner "
-                                        f"builds the route around it."))
-                n_opts += 1
-            for name, row, eq, like in similar_essences(pol.goal, pol.pool, pol.cls, pol.essences):
+            lines += listed(rolls, "Hope for one of these, but keep it either way:") if rolls else [("note", "Any result is fine.")]
+            near = near_essences(pol.goal, pol.pool, pol.cls, pol.essences)
+            if near:
+                lines.append(("option", "Or for sure at a lower tier (accept that tier in your stats to plan with it): "
+                              + ", ".join(f"{plain(w.label)} T{tier}: {name}" for name, _t, w, tier in near) + "."))
+            like = []
+            for name, row, _eq, _w in similar_essences(pol.goal, pol.pool, pol.cls, pol.essences):
                 pb = Policy(pol.goal, pol.pool, {"bonus": name}, pol.essences, pol.cls)
                 room = pb.bonus is not None and pb.bonus_room([])
-                text = row[5].replace("—", "-")
-                lines.append(("option", f"Choice: use {article(name)} to get {text} for sure (not one of your "
-                                        f"picks, but the same kind as your {like.label}), or gamble the "
-                                        f"{orb('Regal', pol.o['rtier'])} for a random mod that could be one of your "
-                                        f"stats." +
-                                        (f" Your stats leave a {row[0]} free for it." if room else
-                                         f" Careful: your stats need every {row[0]} slot, so it would push one "
-                                         f"of them out.")))
-                n_opts += 1
+                like.append(f"{name} ({row[5].replace('—', '-')}" + ("" if room else f"; takes a {row[0]} your stats need") + ")")
+            if like:
+                lines.append(("option", "Or a sure extra that is close, but not one of your picks: " + ", ".join(like) + "."))
             counting, _pf = essence_options(pol.goal, pol.cls, pol.essences, pol.pool)
             if counting:
                 w0 = next(w for _r, _e, w in essence_matches(pol.goal, pol.pool, pol.cls, pol.essences, counting[0])
                           if w is not None)
-                lines.append(("option", f"Or: {article(counting[0])} guarantees your {w0.label} here instead of "
-                                        f"the Regal Orb's random mod. The 'With an essence' route shows that plan."))
+                lines.append(("option", f"Or {plain(w0.label)} for sure: {counting[0]} (the 'With an essence' route)."))
             elif pol.eo_pess or pol.dw:
-                later = [f"{pe[4]} ({w.label})" for w, pe in pol.eo_pess.items()]
-                later += [f"the Well of Souls ({w.label})" for w in pol.dw]
-                lines.append(("note", f"The stat orbs can't roll comes later: {' and '.join(later)}."))
+                later = [f"{plain(w.label)} ({pe[4]})" for w, pe in pol.eo_pess.items()]
+                later += [f"{plain(w.label)} (Well of Souls)" for w in pol.dw]
+                lines.append(("note", f"Comes later, no orb gives it: {', '.join(later)}."))
             else:
-                lines.append(("note", "Nothing can guarantee one of your stats at this step: a Regal Orb adds a "
-                                      "random mod." + (" The essence options above are the only way to make it "
-                                                       "predictable." if n_opts else "")))
-        elif s.startswith("exalt") or s == "lock":
-            if s == "lock":
-                lines.append(("keep", f"Good preview ({one_in(hit)}): use that Exalted Orb, you're done"))
-                lines.append(("miss", f"Bad preview: use a {DIVINE} instead (the item stays as it is, the preview "
-                                      f"is used up) and lock it again"))
-            else:
-                where = [b for b in fwd if b != "done"]
-                if "_" in s:
-                    for txt in perfect_options(pol, s.split("_")[1]):
-                        lines.append(("option", txt))
-                sd = s.split("_")[1] if "_" in s else ""
-                targets = [w.label for w in pol._rollable(pol.goal.wants) if (not sd or w.side == sd)
-                           and w.label != start_label]
-                if targets:
-                    what = targets[0] if len(targets) == 1 else "one of " + ", ".join(targets)
-                    lines.append(("keep", f"Hit ({one_in(hit)}): {what} lands."))
-                if pol.bw:
-                    lines.append(("note", "It also gives the Bloodmark a suffix to replace when the item has no "
-                                          "junk suffix yet."))
-                fx = [b for b in nx if b in fixes]
-                room = f"the {sd} side" if sd else "the item"
-                if fx:
-                    lines.append(("miss", f"Miss (a mod you don't want): while {room} still has room, use this step "
-                                          f"again. When it's full and a stat is still missing, go to "
-                                          f"{go(min(fx, key=_rank))} to clear the junk."))
-                else:
-                    lines.append(("miss", f"Miss: while {room} still has room, use this step again."))
+                lines.append(("basics", "A Regal Orb adds a random mod: nothing can promise one of your stats here except an essence."))
+        elif s.startswith("exalt"):
+            lines += listed(rolls, f"Want ({one_in(hit)}), any one of these:")
+            fx = [b for b in nx if b in fixes or b == "forge"]
+            lines.append(("miss", f"Miss: again while {slot} is open." + (f" No room left: {go(fx[0])}." if len(fx) == 1 else "")))
+            skip = (s, *fx) if len(fx) == 1 else (s,)                           # more than one way on: the last line says which one when
+            if sd:
+                lines += [("option", txt) for txt in perfect_options(pol, sd)]
+            if pol.bw:
+                lines.append(("note", "It also gives the Bloodmark a suffix to replace."))
+        elif s == "lock":
+            lines += listed(rolls, f"Look for ({one_in(hit)}):")
+            lines.append(("keep", "In the preview? Use that Exalted Orb: done."))
+            lines.append(("miss", f"Not in it? Use a {DIVINE} instead (it uses up the preview, the item stays the same) and lock it again."))
+            skip = tuple(nx)
         elif s.startswith("des"):
-            sd = s.split("_")[1] if "_" in s else ""
-            targets = [w for w in pol.goal.wants if (not sd or w.side == sd) and (w in pol.dw or w.ids &
-                                                                                   pol.reveal_ids(w.side))]
-            names = ", ".join(w.label for w in targets[:3]) or "your stat"
-            if pol.dw:
-                lines.append(("keep", f"It adds a hidden desecrated {sd or 'mod'}: the Well of Souls is the only "
-                                      f"place {', '.join(w.label for w in pol.dw)} comes from."))
-            elif pol.o["des"] == "block":
-                lines.append(("keep", f"It adds a hidden desecrated {sd or 'mod'} while that side still has room: "
-                                      f"take {names} if the Well offers it, else a blocker (next step)."))
-            else:
-                lines.append(("keep", f"For the last stat only ({names}): leave that slot open, the Well of Souls "
-                                      f"offers three and you pick."))
+            ws = [w for w in pol.goal.wants if (not sd or w.side == sd) and (w in pol.dw or w.ids & pol.reveal_ids(w.side))]
+            lines += listed(pol.dw or ws, "Only the Well of Souls gives this:" if pol.dw else "At the Well, hope for:" if pol.o["des"] == "block" else "For your last stat, so leave its slot open:")
+            if pol.o["des"] == "block" and not pol.dw:
+                lines.append(("note", "Not offered? Then take a blocker (next step)."))
             if sd:
                 other = "suffix" if sd == "prefix" else "prefix"
-                lines.append(("note", f"The Necromancy omen makes it a {sd}; skip it when no {other} is open (it "
-                                      f"can only go there anyway)."))
-            lines.append(("note", f"Never on an item with {full} mods: the bone would remove a random one."))
+                lines.append(("note", f"The Necromancy omen makes it a {sd}. No {other} open? Then skip the omen."))
+            lines.append(("miss", f"Careful: never on an item with {full} mods, the bone would take a random one off."))
         elif s == "reveal":
             des_sides = {x.split("_")[1] for x in used if x.startswith("des_")}
             if "des" in used:
                 des_sides |= {"prefix", "suffix"}
             for sd in ("prefix", "suffix"):
-                if sd not in des_sides:
-                    continue
-                ws = [w for w in pol.goal.wants if w.side == sd and (w.ids & pol.reveal_ids(sd))]
+                ws = [w for w in pol.goal.wants if w.side == sd and (w.ids & pol.reveal_ids(sd))] if sd in des_sides else []
                 if not ws:
                     continue
-                ids = set().union(*[w.ids for w in ws])
-                p, blk = reveal_odds(pol, sd, ids)
-                each = []
-                for w in ws[:4]:
-                    pw, _b = reveal_odds(pol, sd, set(w.ids), runs=300)
-                    each.append(f"{w.label} about {max(1, round(pw * 100))}%")
-                lines.append(("keep", f"Take a stat you still need if it's offered on the {sd}: " + ", ".join(each) +
-                                      " of reveals (estimates)" + (", counting the Echoes reroll." if pol.o["echoes"]
-                                                                   else ".")))
-                if pol.o["echoes"]:
-                    lines.append(("note", "None offered? Use the Echoes reroll: you get three new options, and the "
-                                          "first three are gone."))
+                _p, blk = reveal_odds(pol, sd, set().union(*[w.ids for w in ws]))
+                lines.append(("want", f"Take one of these {sd}es if you still need it (how often it's offered, estimates" + (", with the reroll):" if pol.o["echoes"] else "):")))
+                for w in ws:
+                    lines.append((sd, f"{asks(pol.pool, w)}  ·  about {max(1, round(reveal_odds(pol, sd, set(w.ids), runs=300)[0] * 100))}%"))
                 dead = any(w.side == sd for w in pol.dw) and not pol.o["light"]
                 if blk is not None and not dead:
-                    lines.append(("miss", f"Not offered: take {pol.pool.text(blk)}. It blocks its mod group, so the "
-                                          f"next Exalted Orb can't roll it" + (" (Light takes it off later)."
-                                                                               if pol.o["light"] else ".")))
+                    lines.append(("miss", f"Not offered? Take {pol.pool.text(blk)}: the next Exalted Orb can't roll that kind then." + (" Omen of Light takes it off later." if pol.o["light"] else "")))
+            if pol.o["echoes"]:
+                lines.append(("note", "Nothing you want? Press Reroll once: three new options, the first three are gone."))
             if pol.dw and not pol.o["light"]:
-                lines.append(("miss", f"{', '.join(w.label for w in pol.dw)} not offered: this item can't get it "
-                                      f"any more (only Omen of Light could take the desecrated mod off, and this route "
-                                      f"doesn't pay for it). Keep the item as it is and start a new base."))
-            lines.append(("note", "Odds are estimates: the game doesn't publish the Well of Souls rules. Known: on "
-                                  "item level 65+ at least one option is a Well-only mod when the item type has one "
-                                  "for that side (sometimes two or three); the others are the item's normal mods."))
+                lines.append(("miss", f"No {' or '.join(plain(w.label) for w in pol.dw)}? This item can't get it any more: keep it as it is, new base."))
+            lines.append(("basics", "The game doesn't publish the Well of Souls rules. Known: on item level 65 or higher at least one option is a Well-only mod when the item type has one for that side."))
         elif s == "fracture":
-            lines.append(("note", "When: the item has 4 or more lines (the desecrated one doesn't count) and at "
-                                  "least half of them are your stats."))
-            lines.append(("keep", f"It locks one of them at random, for good: you want it to land on one of "
-                                  f"your stats ({one_in(hit) if hit else 'often'} it does, from the planner's runs)."))
-            lines.append(("miss", "It locked junk: that slot is gone for good. The planner counts that risk; on "
-                                  "an expensive base, think twice."))
+            lines.append(("when", "When: 4 or more lines (the desecrated one doesn't count), at least half of them yours."))
+            lines += listed(pol.goal.wants, f"Locks one line at random, for good. Want ({one_in(hit) if hit else 'often'}):")
+            lines.append(("miss", "Junk locked: that slot is lost for good. Think twice on an expensive base."))
         elif s == "forge":
             mn = FORGE_MIN[pol.o["forge"]]
-            lines.append(("note", f"When: the item is full ({full} lines), some are junk and nothing on it is "
-                                  "fractured."))
-            lines.append(("keep", "Mark every junk line at once: each becomes a new random line"
-                                  + (f" of level {mn}+" if mn else "") + ", and every new line is fractured (locked for "
-                                  "good, even if it's junk). An item can be reforged only once."))
+            lines.append(("when", f"When: the item is full ({full} lines), some are junk, nothing is fractured."))
+            lines += listed(rolls, "Every junk line becomes a new random one" + (f" of level {mn} or higher" if mn else "") + ". Want:")
+            lines.append(("miss", "Careful: every new line is locked for good, junk too. An item can be reforged only once."))
         elif s == "flux":
-            fams = sorted({w.family for w in pol.goal.wants if w.family in FLUX})
-            names = ", ".join(f"{FLUX[f]} for {f.replace('Resistance', ' Resistance')}" for f in fams)
-            lines.append(("note", "When: a resistance you want is missing, and the item has a resistance of another "
-                                  "element that you don't need."))
-            lines.append(("keep", f"{names}: it turns a resistance of another element into yours, at the same tier."))
-            lines.append(("note", "It picks one of the other-element resistances at random. If it takes one you "
-                                  "wanted, that one is now missing: use the Flux for that element next (it can take "
-                                  "the junk one). The odds and cost count this."))
+            lines.append(("when", "When: a resistance you want is missing, and one of another element is junk."))
+            for w in pol.goal.wants:
+                if w.family in FLUX:
+                    lines.append((w.side, f"{asks(pol.pool, w)}  →  {FLUX[w.family]}"))
+            lines.append(("miss", "Careful: it takes one of the other elements at random. Was it one you want? Then use that element's Flux next."))
         elif s == "blood":
             v = pol.vial
-            w = pol.bw[0] if pol.bw else None
-            lines.append(("note", "When: the item is rare, has a suffix you don't want, and nothing on it is "
-                                  "fractured yet. Do it early, while the item is cheap."))
-            if v and w:
-                lines.append(("keep", f"The junk suffix becomes a random Bloodforged mod from {v[1]}'s list for "
-                                      f"this item type: {w.label} {one_in(v[2])} (they're equally likely). The new mod "
-                                      f"is fractured."))
-            lines.append(("miss", "Another Bloodforged mod: it's fractured and can't be removed, so this item can't "
-                                  "finish. Start a new base."))
+            lines.append(("when", "When: rare, with a junk suffix, nothing fractured yet. Do it early."))
+            if v and pol.bw:
+                lines += listed(pol.bw[:1], f"The junk suffix becomes a random one from {v[1]}'s list, locked for good. Want ({one_in(v[2])}):")
+            lines.append(("miss", "Another one: it can't be removed, so new base."))
+            skip = tuple(b for b in nx if b in ("restart", "stuck"))
         elif s == "upgrade":
-            lines.append(("note", "When: every stat you want is on the item, but some are one tier below what you "
-                                  "accept (items up to item level 35, Acts 1 and 2)."))
-            lines.append(("keep", "Each marked stat goes up exactly one tier, and is fractured (locked for good) "
-                                  "after the reforge. Nothing else on the item changes."))
+            lines.append(("when", "When: all your stats are on, but some are one tier short (item level 35 or lower)."))
+            lines.append(("keep", "Each marked stat goes up one tier and is locked for good. Nothing else changes."))
         elif s == "light":
-            lines.append(("note", "When: the junk you took at the Well of Souls holds the slot a stat still needs."))
-            lines.append(("keep", "It removes only the desecrated mod, never your other stats, so you can desecrate "
-                                  "again."))
-            tl = then_line(s)
-            if tl:
-                lines.append(("miss", tl))
+            lines.append(("when", "When: junk from the Well of Souls holds a slot you need."))
+            lines.append(("keep", "Takes off only the desecrated mod, so you can desecrate again."))
         elif s.startswith("abyss_"):
-            sd = s.split("_")[1]
-            lines.append(("note", f"It swaps a random {sd} for Mark of the Abyssal Lord. The next bone replaces the "
-                                  f"Mark, so you can desecrate a full item without losing a good mod."))
+            lines.append(("note", f"Swaps a random {sd} for Mark of the Abyssal Lord. The next bone replaces the Mark."))
+            lines += odds_of(s, [w for w in pol.goal.wants if w.side == sd])
         elif s.startswith("eo_"):
-            sd = s.split("_")[1]
             for w, pe in pol.eo_pess.items():
-                if w.side != sd:
-                    continue
-                what = pe[3].replace("—", "-")
-                if pol.o["omens"]:
-                    lines.append(("keep", f"Guaranteed: {pe[4]} puts {what} (your {w.label}) on the item in place of "
-                                          f"a {sd}. With the omen it only takes a {sd}: use it while a {sd} you don't "
-                                          f"want is there."))
-                else:
-                    lines.append(("keep", f"Guaranteed: {pe[4]} puts {what} (your {w.label}) on the item in place of "
-                                          f"a random mod. Use it while no mod you want is on the item, or be ready to "
-                                          f"add one again."))
-            keep = [w.label for w in pol.goal.wants if w not in pol.eo_pess and (w.side == sd or not pol.o["omens"])]
-            if keep:
-                rm = res.rm.get(s)
-                odds = f" Here it takes junk about {round(100 * rm[0] / rm[1])}% of the time on the items the planner crafted." if rm and rm[1] else ""
-                lines.append(("miss", f"Careful: what goes is picked at random, so it can take a stat you want too ({', '.join(keep)}). The more junk {sd}es "
-                                      f"are on, the safer.{odds}" if pol.o["omens"] else
-                              f"Careful: what goes is picked at random, so it can take a stat you want too ({', '.join(keep)}).{odds}"))
-            lines.append(("note", "No orb can roll this stat: only this essence gives it. Then go on with the next "
-                                  "step."))
+                if w.side == sd:
+                    lines.append(("want", f"For sure, from {pe[4]}, in place of a random {sd if pol.o['omens'] else 'mod'}:"))
+                    lines.append((sd, pe[3].replace("—", "-")))
+            keep = [w for w in pol.goal.wants if w not in pol.eo_pess and (w.side == sd or not pol.o["omens"])]
+            lines.append(("when", f"When: a junk {sd} is on it. The more junk {sd}es, the safer." if pol.o["omens"] else "When: as few of your stats are on it as possible."))
+            lines += odds_of(s, keep)
         elif s.startswith("room"):
-            sd = s.split("_")[1] if "_" in s else "mod"
-            eo = ", ".join(w.label for w in pol.eo_pess if sd == "mod" or w.side == sd)
-            lines.append(("note", f"Only when the essence for {eo} has nothing to replace: any {sd} will do, the "
-                                  f"essence replaces it next. A plain Exalted Orb is enough here."))
+            eo = ", ".join(plain(w.label) for w in pol.eo_pess if not sd or w.side == sd)
+            lines.append(("when", f"When: the essence for {eo} has nothing to replace. Any {sd or 'mod'} will do."))
         elif s == "whittle" or s.startswith(("pess", "annul", "chaos")):
-            sd = s.split("_")[1] if "_" in s else ""
-            room = f"the {sd} side" if sd else "the item"
-            need_l = ", ".join(missing_on(sd)) or "a stat"
+            lines.append(("when", f"When: {'no room left' if not sd else f'no room for a {sd}'}, a stat you want is missing" +
+                          (", and the lowest-level mod is junk (Alt shows the levels)." if s == "whittle" else " and junk is in the way.") +
+                          (f" All {full} lines full: {go('forge')} instead." if "forge" in num and "fracture" not in num and not (pol.dw or pol.eo or pol.bw) else "")))
+            keep = [w for w in pol.goal.wants if not sd or w.side == sd]
             if s == "whittle":
-                lines.append(("note", f"When: {room} is full, a stat you want is still missing, and the "
-                                      f"lowest-level mod on the item is junk (hold Alt in the game to see mod levels)."))
-                lines.append(("keep", "It swaps exactly that lowest-level mod for a new random mod."))
+                lines += listed(rolls, f"Swaps the lowest-level mod, never another one. Want ({one_in(hit)} per orb):")
             elif s.startswith("pess") and pol.pess:
-                lines.append(("note", f"When: {room} is full and holds junk while {pol.pess[2].label} is missing."))
-                lines.append(("keep", f"It removes one random {sd or 'mod'} and adds {pol.pess[2].label} for sure."))
+                lines += listed([pol.pess[2]], f"For sure, in place of a random {sd or 'mod'}:")
+                lines += odds_of(s, [w for w in keep if w is not pol.pess[2]])
+            elif s.startswith("chaos"):
+                lines += listed(rolls, f"Swaps a random {sd or 'mod'} for a new one. Want ({one_in(hit)} per orb):")
+                rm = res.rm.get(s)
+                if rm and rm[1]:
+                    lines.append(("note", f"Takes junk about {round(100 * rm[0] / rm[1])}% of the time (on the items the planner crafted)."))
+                if not (rm and rm[1] and rm[0] >= 0.99 * rm[1]):
+                    lines.append(("miss", "Careful: it picks at random, so it can take one of these off, too."))
             else:
-                lines.append(("note", f"When: {room} is full and a stat you want ({need_l}) still has no slot, "
-                                      f"because a mod you don't want holds it."))
-                kl = keep_line(sd or None)
-                if kl:
-                    lines.append(("keep", kl))
-            rm = res.rm.get(s)
-            if s.startswith("chaos") or s == "whittle":
-                ms_ = missing_on(sd)
-                tgt = (ms_[0] if len(ms_) == 1 else " or ".join(ms_) + " (whichever is still missing)") if ms_ \
-                    else "your stat"
-                lines.append(("keep", f"Keep using it until {tgt} lands ({one_in(hit)} per Chaos Orb)."))
-            if rm and rm[1]:
-                junk = round(100 * rm[0] / rm[1])
-                txt = f"Odds: it takes junk about {junk}% of the time on the items the planner crafted"
-                if s.startswith("chaos") or s == "whittle":
-                    txt += f", and the new mod is one you want {one_in(hit)}"
-                lines.append(("note", txt + "."))
-            if s.startswith(("annul", "chaos")) and not (rm and rm[1] and rm[0] >= 0.99 * rm[1]):
-                lines.append(("note", "Took a stat you wanted? The step that adds it gets it back (see Next)."))
-            tl = then_line(s)
-            if tl:
-                lines.append(("miss", tl))
+                lines += odds_of(s, keep)
         hw = howto(pol, s)
         if hw:
             lines.insert(0, ("how", "How: " + hw))
-        if s not in ("trans", "aug", "magic_annul") and not any(t.startswith("Next:") for _k, t in lines):
-            tl = then_line(s)
+        if s not in ("trans", "aug", "magic_annul"):
+            tl = then_line(s, skip)
             if tl:
-                lines.append(("note", tl))
+                lines.append(("next", tl))
         uses = {}
         st_uses = res.steps.get(s, [0, 0])[0] / res.done if res.done else 0
         names = pol.cost_names(_sample_act(pol, s))
@@ -2522,36 +2426,24 @@ def guide(res, base_name, ilvl, start_label=None):
         if s == "lock":
             uses[LOCK] = res.per_item(LOCK)
             uses[DIVINE] = res.per_item(DIVINE)
-        steps.append({"id": s, "title": _act_text(pol, s), "lines": lines, "uses": uses})
-    have = []
-    for side in ("prefix", "suffix"):
-        ws = [w.label for w in pol.goal.wants if w.side == side]
-        if ws:
-            have.append(f"{side}es: {', '.join(ws)}")
-    done_lines = [("keep", "Every stat you asked for is on the item: " + "; ".join(have) + ".")]
-    if any(n < len(ws) for n, ws in pol.goal.groups):
-        done_lines = [("keep", "The item has the stats you asked for (for an 'Any of' group: as many as you set).")]
-    done_lines.append(("note", "Other slots can hold anything. A Divine Orb rerolls the numbers if they're low; stop "
-                               "here otherwise (a Vaal Orb corrupts the item and stops all crafting)."))
+        steps.append({"id": s, "title": short_act(pol, s), "lines": lines, "uses": uses})
+    done_lines = [("keep", "All your stats are on it." if all(n >= len(ws) for n, ws in pol.goal.groups) else
+                   "It has the stats you asked for (of an 'Any of' group: as many as you set).")]
+    done_lines.append(("note", f"Low numbers? A {DIVINE} rerolls them. No Vaal Orb: it corrupts the item and ends all crafting."))
     if pol.cls in ("Rings", "Amulets"):
-        done_lines.append(("note", "Rings and amulets: Catalysts (Breach) add quality that boosts one kind of mod "
-                                   "(life, a damage type, defences...). Use the kind that matches your stats."))
+        done_lines.append(("note", "Catalysts (Breach) add quality that boosts one kind of stat: use the kind that matches yours."))
     raised = plus4_kind(pol)
     if raised and any((it.get("crafted") for it in (res.start if isinstance(res.start, list) else [res.start]) if it)):       # a crafted stat is on it: the quality one (then it can be +4 already) or another
         raised = ""
     if raised and any(s in CRAFTED for s in used):
-        done_lines.append(("note", f"The +3 to {raised} Skills can't become +4 on this route: that takes an {P4.ESSENCE}, and an item can only have one crafted stat. A route without essences and Alloys leaves "
-                                   "room for it."))
+        done_lines.append(("note", f"The +3 to {raised} Skills can't become +4 on this route: that takes an {P4.ESSENCE}, and an item takes only one essence stat. A route without essences and Alloys "
+                                   "leaves room for it."))
         raised = ""
     finish = quality_orb(pol.cls)
     if finish:
-        done_lines.append(("note", f"Is it a keeper? Now the finishing touches: {finish}s for up to 20% quality, an Artificer's Orb for a socket, then runes or Soul Cores in "
-                                   f"it. They come last: quality takes as many on a white item as on this one, and on a base that fails they are lost."))
-    done_lines.append(("note", "Last of all, optionally: Omen of Sanctification + a Divine Orb multiplies every mod's "
-                               "numbers by a random 78% to 122% and locks the item for good. Divine first, then "
-                               "sanctify; never before you're done crafting."))
-    steps.append({"id": "done", "title": "Done. Optional: a Divine Orb for better numbers", "lines": done_lines,
-                  "uses": {}})
+        done_lines.append(("note", f"Keeping it? {finish}s to 20% quality, an Artificer's Orb for a socket, then runes or Soul Cores. Do these last: on a base that fails they're lost."))
+    done_lines.append(("note", "Very last, optional: Omen of Sanctification + a Divine Orb multiplies every number by a random 78% to 122% and locks the item for good."))
+    steps.append({"id": "done", "title": "Done", "lines": done_lines, "uses": {}})
     if raised:                             # after "done": the other steps point to that one by its number
         steps.append({"id": "plus4", "title": f"Optional: make the +3 to {raised} Skills a +4", "uses": {P4.SAFE: 1, P4.ESSENCE: 1, P4.CATALYST[raised]: P4.NEED // P4.PER}, "lines": P4.at_the_end(raised, sum(min(n, sum(w.side == "prefix" for w in ws)) for n, ws in pol.goal.groups))})
     k = 0
@@ -2677,7 +2569,7 @@ def intro_lines(pol, base_name):
         ("note", "Not sure where you are? Press 'Start live helper', then Ctrl+Alt+C on your item in the game: it "
                  "tells you which step you're on and what to use."),
     ]
-    return out
+    return [("basics", t) for _k, t in out]
 
 
 def reveal_odds(pol, side, want_ids, runs=600, seed=5):
@@ -2724,23 +2616,18 @@ def perfect_options(pol, side):
             like = None if mine else next((w for w in pol.goal.wants if w.side == side and similar(fam, w.family)), None)
             if not (mine or like):
                 continue
-            omen = OMEN["cryst_" + side]
-            what = row[5].replace("—", "-")
-            if want is not None:
-                out.append(f"Option: {omen} + {article(name)} replaces a random {side} with {what}: your "
-                           f"{mine.label}, guaranteed (it can also remove a {side} you want).")
-            elif mine:
+            what = row[5].replace("—", "-").replace("\n", " / ")
+            if want is None and mine:
                 lad = sorted([m for m in pol.pool.base[side] if m[0] == mine.family], key=lambda m: -m[2])
                 tier = next((i + 1 for i, m in enumerate(lad) if eq and m[1] == eq[1]), None)
-                asked = "T1 only" if len(mine.ids) == 1 else f"T1 to T{len(mine.ids)}"
-                out.append(f"Option: {omen} + {article(name)} replaces a random {side} with {what}: your "
-                           f"{mine.label} stat" + (f" at T{tier}" if tier else "") + f" (you asked for {asked}), "
-                           f"guaranteed (it can also remove a {side} you want).")
-            else:
-                out.append(f"Option: {omen} + {article(name)} replaces a random {side} with {what}: the same kind "
-                           f"as your {like.label}, not one of your picks.")
+                what += f", only T{tier}" if tier else ""
+            elif want is None:
+                what += f", close to your {plain(like.label)}"
+            out.append(f"{name} ({what})")
             break
-    return out[:3]
+    if not out:
+        return []
+    return [f"Or for sure, with {OMEN['cryst_' + side]}: {', or '.join(out[:3])}. It takes a random {side} off, so it can be one you want."]
 
 
 def essence_routes(goal, pool, cls, price=None, base_price=0.0, essences=None, omens_ok=True, allowed=None,
@@ -2950,11 +2837,14 @@ def advise(policy, item):
     chance = the chance the next use lands a wanted stat (adds) or removes an unwanted mod (removals)."""
     step, act, why = policy.next_action(item)
     out = {"step": step, "action": act, "why": why, "names": policy.cost_names(act) if act else [],
-           "progress": policy.goal.progress(item["mods"]), "chance": None, "risk": []}          # risk: stats you want that this use can take off
+           "progress": policy.goal.progress(item["mods"]), "chance": None, "want": [], "risk": []}          # risk: stats you want that this use can take off
     if not act:
         return out
     k = act["use"]
     g = policy.goal
+    if k in ("Transmutation", "Augmentation", "Regal", "Exalted", "Chaos"):          # want: the stats still missing that this use can land
+        room = {act["side"]} if act.get("side") else {"prefix", "suffix"} if k in ("Chaos", "Regal") else set(open_sides(item, policy.pool))
+        out["want"] = sorted((w for w in policy._rollable(g.missing(item["mods"])) if w.side in room), key=lambda w: w.side)
     if k in ("Annulment", "Chaos", "PerfectEssence"):
         free = _removable(item, act, policy.pool)
         if free:

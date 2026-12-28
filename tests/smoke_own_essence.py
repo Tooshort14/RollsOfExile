@@ -124,8 +124,8 @@ def words(**o):
     res = G.simulate(G._pol(goal, pool, cls, ESS, **o), runs=60, seed=1, price=lambda x: 0.01, start=read([normal(crit, "T2")]), start_repeat=False)
     st = next(s for s in G.guide(res, base, 82) if s["id"].startswith("eo_")); return " ".join(str(x) for x in st["lines"])
 t = words(rtier="Perfect", omens=True, fix="annul")
-check("at random" in t and "#% increased Critical Hit Chance" in t and "can take" in t and re.search(r"junk about \d+% of the time", t), t)
-t = words(rtier="Perfect", omens=False, fix="annul"); check("can take" in t and "#% increased Critical Hit Chance" in t, t)
+check("at random" in t and "increased Critical Hit Chance" in t and "can take" in t and re.search(r"junk about \d+% of the time", t), t)
+t = words(rtier="Perfect", omens=False, fix="annul"); check("can take" in t and "increased Critical Hit Chance" in t, t)
 only = G.Goal([(1, [gem])]); res = G.simulate(G._pol(only, pool, cls, ESS, rtier="Perfect", omens=True, fix="annul"), runs=20, seed=1, price=lambda x: 0.01)
 st = [s for s in G.guide(res, base, 82) if s["id"].startswith("eo_")]; check(st and "can take" not in str(st[0]["lines"]), "nothing else you want on that side: no warning")
 # ---- the live helper: the chance is about what this use can really take, and what else it can take is named

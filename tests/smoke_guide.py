@@ -93,13 +93,13 @@ S2 = G.Sim(pool, random.Random(2)); S2.apply(mgf, act)
 check(gl.met(mgf["mods"]), "essence + resistance = done")
 re_ = G.simulate(pe, runs=40, price=lambda n: 0.01)
 txt = [s for s in G.guide(re_, base, ilvl) if s["id"] == "essence"][0]
-check("maximum Life" in txt["title"] and txt["lines"][0][0] == "how" and "Guaranteed" in txt["lines"][1][1], txt)
+check(txt["title"] == "Greater Essence of the Body" and txt["lines"][0][0] == "how" and txt["lines"][1] == ("want", "For sure:") and "Life" in txt["lines"][2][1], txt)
 pr = G.Policy(G.Goal([(3, [G.make_want(pool, "prefix", "IncreasedLife", 2, "Life"), G.make_want(pool, "suffix", "FireResistance", 2, "Fire"),
                             G.make_want(pool, "suffix", "ColdResistance", 2, "Cold")])]),
               pool, dict(mtier="Greater"), ess, cls)
 rr = G.simulate(pr, runs=40, price=lambda n: 0.01)
 reg = [s for s in G.guide(rr, base, ilvl) if s["id"] == "regal"]
-check(reg and any("Greater Essence of the Body" in t and "T3 here" in t for _k, t in reg[0]["lines"]), reg)
+check(reg and any("Greater Essence of the Body" in t and "T3" in t and "accept that tier" in t for _k, t in reg[0]["lines"]), reg)
 
 # similar stats and the essence plans
 check(G.similar("LocalEnergyShield", "LocalEnergyShieldPercent") and not G.similar("FireResistance", "ColdResistance"),
@@ -131,9 +131,9 @@ check(ER == sorted(ER, key=lambda e: e["res"].mean_cost()), "cheapest essence pl
 rr3 = G.simulate(G.Policy(three, vp, dict(mtier="Greater"), ess, "Body Armours"), runs=40, price=lambda n: 0.01)
 reg3 = [x for x in G.guide(rr3, "Vile Robe", 82) if x["id"] == "regal"]
 lns = [t for _k, t in reg3[0]["lines"]] if reg3 else []
-check(any(t.startswith("Choice: use a Greater Essence of Insulation") and "gamble the Regal Orb" in t for t in lns), lns)
+check(any(t.startswith("Or for sure at a lower tier") and "Fire T3: Greater Essence of Insulation" in t for t in lns), lns)
 check(any("Greater Essence of Enhancement" in t and "not one of your picks" in t for t in lns), lns)
-check(any(t.startswith("Nothing can guarantee") for t in lns), "warning line")
+check(any("nothing can promise one of your stats here" in t for t in lns), "warning line")
 po = G.perfect_options(G.Policy(G.Goal([(1, [G.make_want(vp, "prefix", "IncreasedLife", 2, "Life")])]), vp, {}, ess, "Body Armours"), "prefix")
 check(any("Perfect Essence of the Body" in t and "Omen of Sinistral Crystallisation" in t for t in po), po)
 
