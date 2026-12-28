@@ -1402,13 +1402,16 @@ gives one answer on top ("Craft it, then sell it", "Sell it now, or gamble", "Se
   same code as My build (`_pb_add("up")`, `_pb_place` says which page's line and name form answer, `_pb_name_form`). What a click did stands in its own line (`up_gsay`): the watcher of his own
   file redraws `up_gnote` every 3 s and wiped errors. Fixed with it: a wrong paste forgot the added stages (`_pb_load` cleared `pb_extra` before it could read the code); a build file's name was
   taken for a class ("is it the right one?"); the heading showed the first stage's level (`Stage.level`, `.cls` from `add`). A build file still has gear only, no numbers.
-  Tests: smoke_stages (window_stages.py). Not tried with a real Mobalytics guide; Korean texts are missing.
+  Tests: smoke_stages (window_stages.py). Tried on the owner's PC (28 Dec, a test copy in poestuff\claude_test, Safe) with the two real .build files of a Mobalytics guide, a stage from a code beside them, a wrong paste and a restart. Korean texts are missing.
+- **Found on that PC run and fixed (28 Dec 2026; not released yet):** "Buy it instead" for a build's item works for about a minute (it does the craft again): now the button says so (`_g_buy_word`, `_pb_now`).
+  Drawing the routes again made the page jump 400 pixels: `_hold_page`. Finding routes again put a new "Checked" time on an old buy price: `t_buy`. A base's own line showed "[Resistances|Cold Resistance]":
+  `load_base_stats` cleans it (which also lets `defences` read such lines). "Buy bases on the trade site" opened the right search in his Chrome: white, item level 65+, cheapest first, 5,085 matches.
 - **Short craft steps (28 Dec 2026, a player found them wordy and uneven, the owner's yes; 0.27.1):** a step says want / use / miss, one stat per line with the lowest roll that
   counts, on every step where a stat can land (`listed`, `asks`, prefixes first). Titles are the currency only (`short_act`; `_act_text` stays for sentences). Line kinds "how" and "basics"
   (`BASICS`: click instructions, general background, the "Read this first" card) show only with "Explain the basics" (`g_basics`, off, not touched by Start over). Warnings are never one of those
   kinds. A "Then" line never uses the same words for two steps; reforge = all lines full, one swap = only the needed side full. Odds, costs and routes are as before.
   "Buy bases on the trade site" on step 1 opens the search (`_g_buy_base`: base, item level, normal, not corrupted, cheapest first; for a part-done route the magic ones with that stat): a link only,
-  the app makes no request. The live helper lists the missing stats this use can land (`advise()["want"]`). Test: smoke_steps. Not tried: in the game, the button on the owner's PC, Korean texts.
+  the app makes no request. The live helper lists the missing stats this use can land (`advise()["want"]`). Test: smoke_steps. Not tried: in the game, Korean texts.
 - **From a crafting video (28 Dec 2026, the owner's yes to all four; 0.27.0):** Void Flux's tiers from poe2db's table (`flux_result`; it was too low for 5 of 8); two essences on an item with
   Astrid's Creativity ("crafts" on the item, `crafted_on`); "Buy it instead" for every plan (`_g_buy_check`, `TR.plan_query`: one search on a click, kept until the plan changes or the app closes; items with a
   fractured stat are left out, the owner's rule of 27 Dec); quality, sockets and runes in the last step (`quality_orb`). `tests/smoke_plan_extras.py`. Tried on the site in the owner's Chrome: 38 staves with
