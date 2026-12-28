@@ -1,7 +1,7 @@
 # Build crafter, pieces B and C (2026-12-20): tier floor drop-downs, the game-style stats box, craft vs buy, the
 # Save-up box, Done ticks, warnings and the later-stage note. Stubbed tkinter, no network (the trade client and the
 # route search are replaced). Run: python tests/smoke_buildbc.py
-import os, sys, json, inspect, tempfile
+import os, sys, json, inspect, tempfile, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 __file__ = os.path.join(ROOT, "tests", "smoke_chaos.py")
 exec(open(__file__).read().split("a=m.App()")[0])
@@ -317,6 +317,11 @@ p0 = a._pb_price_of(rares[0])
 check(p0["craft"] == 3.0 and p0["bad"] == 7.0 and p0["base_few"] == 0, p0)
 a._pb_store_planner({"cheapest": FakeRes(3.0, 7.0), "notes": [], "base_few": 1}); check(a._pb_price_of(rares[0])["base_few"] == 1, "the one seller of its white base isn't forgotten")
 a._pb_store_planner({"cheapest": FakeRes(3.0, 7.0), "notes": []}); p0 = a._pb_price_of(rares[0])
+# finding routes again is no new check of the price: the card keeps the day and hour somebody asked the trade site
+key = a._pb_key(rares[0]); allp = json.loads(a.vars["pb_prices"].get()); allp[key].update(buy=2.0, sellers=6, listed=11, t=1000000000); allp[key].pop("t_buy", None); a.vars["pb_prices"].set(json.dumps(allp))
+a._pb_store_planner({"cheapest": FakeRes(3.0, 7.0), "notes": []}); p0 = a._pb_price_of(rares[0]); check(p0["t"] > 1000000000 and p0["t_buy"] == 1000000000, p0)
+check(("Checked", time.strftime("%d %b %H:%M", time.localtime(1000000000))) in a._g_buy_info(rares[0])[1], a._g_buy_info(rares[0])[1])
+FakeClient.listings = keep_; a._pb_price_stage(only=rares[0]); check(a._pb_price_of(rares[0])["t_buy"] > 1000000000, "a new check"); del routes_calls[:], searches[:]
 # the Buy it instead card
 a.vars["pb_prices"].set(json.dumps({**json.loads(a.vars["pb_prices"].get())}))
 key = a._pb_key(rares[0]); allp = json.loads(a.vars["pb_prices"].get())
@@ -326,7 +331,7 @@ a.g_routes = {"cheapest": FakeRes(3.0, 7.0)}
 big, facts, summ, cheaper = a._g_buy_info(rares[0])
 check(big.startswith("≈ 2.0 div") and ("Sellers", "6") in facts and cheaper and "cheapest sellers" in summ,
       (big, facts, summ, cheaper))
-check("_g_buy_card" in inspect.getsource(m.App._g_show_routes), "the 4th card is drawn with the routes")
+check("_g_buy_card" in inspect.getsource(m.App._g_draw_routes), "the 4th card is drawn with the routes")
 for strip in (False, True):
     a._g_buy_card(rares[0], 3, strip=strip)                  # draws without errors as a card and as a strip
 a.g_routes = None

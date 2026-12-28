@@ -11666,7 +11666,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                     break
                 head = f"Pricing {n + 1} of {len(jobs)}, {job['label']}: "
                 post(lambda h=head: self.pb_price_lbl.config(text=h + "checking the trade site...", fg=MUTED))
-                res = {"t": int(time.time()), "sig": job["sig"], "craft": None, "bad": None, "unknown": [],
+                res = {"t": int(time.time()), "t_buy": int(time.time()), "sig": job["sig"], "craft": None, "bad": None, "unknown": [],
                        "uses": {}, "buy": None, "sellers": 0, "listed": None, "why_buy": "", "why_craft": "",
                        "url": "", "league": lg}
                 base_div = None
@@ -11788,6 +11788,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         unknown = sorted(x for x in r.cost_unknown if x != GD.BASE)
         if R.get("base_unknown"):
             unknown.append(f"white {plan['base']}")
+        if old:                                          # its buy price was asked then, not now
+            res.setdefault("t_buy", old.get("t", 0))
         res.update({"t": int(time.time()), "sig": self._pb_sig(plan), "craft": r.mean_cost(), "league": self.vars["league"].get(),
                     "bad": bad if bad != float("inf") else None, "unknown": unknown, "why_craft": "", "base_few": R.get("base_few", 0),
                     "uses": {(f"{plan['base']} (white)" if nm == GD.BASE else nm): r.per_item(nm)
@@ -13408,8 +13410,34 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         return min(keys, key=lambda k: R[k].mean_cost()) if keys else "cheapest"
 
     def _g_show_routes(self):
-        if not hasattr(self, "g_cards"):
+        if hasattr(self, "g_cards"):
+            self._hold_page(self.g_cards, self._g_draw_routes)
+
+    def _hold_page(self, w, draw):
+        """Draws something again and keeps it at the same height on the screen: taken away and put back, it's shorter for a moment, and the page would jump."""
+        page = w
+        for _ in range(40):
+            if page is None or isinstance(page, ScrollFrame):
+                break
+            page = getattr(page, "master", None)
+        at = w.winfo_rooty() if isinstance(page, ScrollFrame) and page.winfo_ismapped() and page.canvas.canvasy(0) > 0 else None
+        draw()
+        if at is None:
             return
+
+        def back(waits=(40, 120), top=None):
+            if not w.winfo_exists() or top is not None and page.canvas.canvasy(0) != top:              # he scrolled meanwhile
+                return
+            self.update_idletasks()
+            off = w.winfo_rooty() - at
+            if off:
+                page.canvas.yview_moveto(max(0, page.canvas.canvasy(0) + off) / max(1, page.box.winfo_height()))
+            if waits:                                    # texts find their width a moment later
+                top = page.canvas.canvasy(0)
+                self.after(waits[0], lambda: back(waits[1:], top))
+        back()
+
+    def _g_draw_routes(self):
         for w in self.g_cards.winfo_children():
             w.destroy()
         for w in self.g_steps.winfo_children():
@@ -13546,7 +13574,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         facts = [("Sellers", str(p.get("sellers", 0)) if asked else "?"), ("Listed", str(p.get("listed") if p.get("listed")
                                                                                         is not None else "?"))]
         try:
-            facts.append(("Checked", time.strftime("%d %b %H:%M", time.localtime(int(p.get("t", 0))))))
+            facts.append(("Checked", time.strftime("%d %b %H:%M", time.localtime(int(p.get("t_buy") or p.get("t", 0))))))
         except Exception:
             pass
         if known:

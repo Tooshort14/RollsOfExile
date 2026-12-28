@@ -88,6 +88,19 @@ a.tabs.select(next(i for i in range(a.tabs.index("end")) if a.tabs.tab(i, "text"
 a._pb_add(); settle(); check(a.pb_name_row.winfo_manager() and not a.up_name_row.winfo_manager(), "asked where he clicked"); a._pb_add_cancel(); check(not a.pb_name_row.winfo_manager(), "")
 for t in (m.PB_HELP, a.UP_GUIDE_HOW): check("Load build file" in t and "Add as another stage" in t and "Paste item below" not in t, ("every button it names is on both pages", t))
 
+# ---- the routes are drawn again (a click on a card, a price that comes in): what he looks at stays where it is
+import poe2_guide as G
+a.pool.data; cls, base = "Rings", "Sapphire Ring"; gp = G.Pool(a.pool.data[cls][base], 82, a.extra.desecrated_pool(cls, base), a.extra.names, a.extra.blood_pool(cls, base), a.pool.slots(cls, base))
+w1 = G.make_want(gp, "prefix", "IncreasedLife", 5, "+# to maximum Life"); res = G.simulate(G._pol(G.Goal([(1, [w1])]), gp, cls, G.load_essences(), mtier="Greater"), runs=8, seed=1, price=lambda n: 0.01)
+a.g_routes = {"cheapest": res, "safest": res, "simplest": res, "same": {"safest": True, "simplest": True}, "base": base, "ilvl": 82, "cls": cls}; a._g_show_routes(); own_screen.until(a, lambda: False, 0.5)
+page = a.g_cards
+while not hasattr(page, "canvas"): page = page.master
+for part in (0.45, 0.6, 0.8):
+    page.canvas.yview_moveto(part); own_screen.until(a, lambda: False, 0.2); was = a.g_cards.winfo_rooty(); check(page.canvas.canvasy(0) > 100, "scrolled down")
+    a._g_show_routes(); own_screen.until(a, lambda: False, 0.5); check(abs(a.g_cards.winfo_rooty() - was) <= 2, ("the page jumped", part, was, a.g_cards.winfo_rooty()))
+    a.pb_price_lbl.config(text="one\ntwo\nthree\nfour"); a._g_show_routes(); own_screen.until(a, lambda: False, 0.5); check(abs(a.g_cards.winfo_rooty() - was) <= 2, ("also when something above it grows", part, was, a.g_cards.winfo_rooty())); a.pb_price_lbl.config(text="")
+    own_screen.until(a, lambda: False, 0.2)
+
 # ---- nothing is cut off, in the narrowest window, too
 a.tabs.select(next(i for i in range(a.tabs.index("end")) if a.tabs.tab(i, "text") == "Upgrades"))
 for wide in (1300, 1000, 100):
