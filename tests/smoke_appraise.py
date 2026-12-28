@@ -401,6 +401,33 @@ out, said, log = amu(lambda q: 20 if not {"a0", "a1"} <= asked(q) else 1)
 check(out["scope"] == {"only": 0} and out["missing"] == ["Level of all Trap Skills"] and "without your Level of all Trap Skills" in said and not any(f["verdict"][0] in ("worth", "no") for f in out["finishes"]), (out["scope"], out["missing"], said))
 # only full ones for sale: said, because a clean one brings more
 out, said, log = amu(lambda q: 1 if EMPT & set(stat_ids(q)) else 20); check(not out.get("open") and "With less to take off, yours should bring more" in said, said)
+# one clean one for sale, at a high price (a real one, 27 Dec 2026: 16 Divine, full ones 12 Exalted): it's named, and nothing that ends the open slots for less is advised
+
+
+class OneClean(Market):
+    dear = 40
+    def listings(self, q, lg, n=10):
+        k, rows = super().listings(q, lg, n)
+        return (1, [({"amount": self.dear, "currency": "divine"}, "c0")]) if EMPT & set(stat_ids(q)) else (k, rows)
+
+
+market_ = Market; Market = OneClean; out, said, log = amu(lambda q: 20)
+check(out["clean"] == {"low": 40.0, "sellers": 1} and not out["open"] and out["as_is"]["low"] == 2.0, (out.get("clean"), out["as_is"]))
+check({f["verdict"][0] for f in out["finishes"]} <= {"unknown", "no"} and "Sell it as it is" in said and "Try a few orbs" not in said, [f["verdict"] for f in out["finishes"]])
+check("Only 1 with as many open slots as yours is for sale, for " in said and "start near that price" in said and any(x in m.urllib_unquote(out["as_is_url"]) for x in EMPT), said)
+OneClean.dear = 3; out, said, log = amu(lambda q: 20)
+check({f["verdict"][0] for f in out["finishes"]} & {"worth", "gamble"}, ("a clean one for little changes nothing", [f["verdict"] for f in out["finishes"]])); Market = market_
+
+
+class DearBase(Market):
+    def listings(self, q, lg, n=10):
+        k, rows = super().listings(q, lg, n)
+        return k, [(dict(p, amount=40), w) for p, w in rows] if "type" in q["query"] else rows
+
+
+Market = DearBase; out, said, log = amu(lambda q: 20); Market = market_
+check(out["on_base"]["low"] == 40 and {f["verdict"][0] for f in out["finishes"]} <= {"unknown", "no"} and "On its own base it sells for more" in said, ("its own base sells for far more than any other", [f["verdict"] for f in out["finishes"]], said))
+check(AP.ask_first(("worth", "x"), 5.0, 6.0, "why")[0] == "unknown" and AP.ask_first(("worth", "x"), 7.0, 6.0, "why") == ("worth", "x") and AP.ask_first(("no", "x"), 5.0, 6.0, "why") == ("no", "x") and AP.ask_first(("gamble", "x"), 5.0, None, "why") == ("gamble", "x"), "ask_first")
 out, said, log = amu(lambda q: 1)
 check(not out["finishes"] and "Don't spend anything on it yet" in said and "Put it up at a high price" in said and "too few to learn" in said, (len(log), said))
 # after Chaos Orbs an item is usually full: the weak stats count as room, because crafting can swap them out

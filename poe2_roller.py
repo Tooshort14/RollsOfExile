@@ -8895,7 +8895,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 total, rows = 0, []
             return total, rows, TR.search_url(q, lg)
 
-        out = {"job": job, "error": "", "counts": [], "n": 0, "as_is": None, "as_is_why": "not asked", "finishes": [], "ways": 0, "scope": {}, "missing": [], "deep": True}
+        out = {"job": job, "error": "", "counts": [], "n": 0, "as_is": None, "as_is_why": "not asked", "finishes": [], "ways": 0, "scope": {}, "missing": [], "deep": True, "clean": None}
         try:
             low_priority_thread()
             client = self.__dict__.get("_g_trade") or TR.TradeClient(APP_VERSION)
@@ -8941,7 +8941,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 rest = as_is(scope)
                 full = rest[0]["low"] if rest[0] and rest[0]["sellers"] >= AP.MIN_SELLERS else None
                 if not out.get("open"):
-                    out["as_is"], out["as_is_why"], out["as_is_url"] = rest
+                    if out["as_is"] and rest[0] and out["as_is"]["low"] > rest[0]["low"]:        # one or two as clean as this one, for more: no market price, but closer to it than the full ones
+                        out["clean"] = out["as_is"]
+                    out["as_is"], out["as_is_why"], out["as_is_url"] = *rest[:2], out["as_is_url"] if out["clean"] else rest[2]
             s2 = out["as_is"]
             value = s2["low"] if s2 and s2["sellers"] >= AP.MIN_SELLERS else None
             if "type" not in self._ap_query(job, [line_of(*keep[0])])[0]["query"] and out["n"] >= AP.MIN_LISTINGS and free() >= 12:            # does its own base sell for more?
@@ -9008,6 +9010,13 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 self._ap_craft(job, fin, price, value)
                 fin["verdict"] = AP.rough(AP.verdict(fin["cost"], fin["bad"], fin["sell"], fin["sellers"], fin["unknown"], own=value is not None, listed=fin["listed"]) if not fin.get("far")
                                           else ("no", "the crafting costs far more than it sells for"), out["missing"] or fin.get("missing") or [])
+            closer = [(out["clean"]["low"], "ones with as many open slots as yours ask more than that")] if out["clean"] else []
+            if value is not None and out.get("on_base") and out["on_base"]["sellers"] >= AP.MIN_SELLERS and out["on_base"]["low"] > value:
+                closer.append((out["on_base"]["low"], f"on {job['base']} it already sells for more than that"))
+            own_price, why = max(closer, default=(None, ""))
+            for fin in fins:
+                brings = value + fin["fill"]["gain"] if fin.get("fill") else fin["sell"] - fin["cost"] + (value or 0.0) if None not in (fin["sell"], fin["cost"]) else None
+                fin["verdict"] = AP.ask_first(fin["verdict"], brings, own_price, why)
             out["finishes"] = sorted(fins, key=AP.safest)
         except TR.RateLimited as e:
             out["error"] = f"The trade site is busy ({e})."
@@ -9131,7 +9140,12 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             text(card, err or (best["verdict"][1][:1].upper() + best["verdict"][1][1:] + "." if best else "Nobody knows what it's worth."))
             text(card, "Want to sell it? Put it up at a high price and lower it a little every day until somebody buys it.", MUTED, ("Segoe UI", 9))
         text(card, f"Sell it as it is: {as_is}", font=("Segoe UI Semibold", 10), pady=(8, 0))
-        ob = out.get("on_base")
+        ob, clean = out.get("on_base"), out.get("clean")
+        if clean:
+            text(card, f"Only {clean['sellers']} with as many open slots as yours {'is' if clean['sellers'] == 1 else 'are'} for sale, for {money(clean['low'])}. That's no market price yet, but clean ones sell better: "
+                       "start near that price and lower it a little every day until somebody buys it.", ACCENT, ("Segoe UI Semibold", 10))
+        elif ob and value is not None and ob["sellers"] >= AP.MIN_SELLERS and ob["low"] > value * (1 + AP.MARGIN):
+            text(card, "On its own base it sells for more, so start near that price.", ACCENT, ("Segoe UI Semibold", 10))
         if ob and value is not None:
             text(card, f"That's {self._ap_kind(job)}{' with as many open slots as yours' if out.get('open') else ''}. On a {job['base']}: {money(ob['low'])} · {ob['sellers']} seller{'s' if ob['sellers'] != 1 else ''}.", MUTED, ("Segoe UI", 9))
         if out.get("missing"):
@@ -9139,7 +9153,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         elif value is not None and out.get("weak") and job["rarity"] == "rare":
             n = out["weak"]
             text(card, f"Yours has {n} weak stat{'s' if n != 1 else ''} that a crafter has to take off first, so it can bring less than clean ones.", ORANGE, ("Segoe UI", 9))
-        elif value is not None and not out.get("open") and job["rarity"] == "rare" and sum(job["room"].values()) >= 2:
+        elif value is not None and not out.get("open") and not clean and job["rarity"] == "rare" and sum(job["room"].values()) >= 2:
             text(card, "Too few with as many open slots as yours are for sale, so this is the price of fuller ones. With less to take off, yours should bring more.", ORANGE, ("Segoe UI", 9))
         elif (out.get("scope") or {}).get("loose"):
             text(card, "Few like yours are for sale, so these prices are of items with your stats at T2 or better.", MUTED, ("Segoe UI", 9))

@@ -281,6 +281,12 @@ def fill_verdict(r, value, money=str):
     return ("worth" if r["p"] >= 0.9 else "gamble"), "without a hit you lose the orbs and a clean base, but not what's on it"
 
 
+def ask_first(v, brings, own, why):
+    """No way is advised that brings less than your item may already sell for. v: the verdict; brings: what's left after the crafting; own: the price of a closer match (one as clean
+    as yours, or one on its own base), None when there is none. A real one, 27 Dec 2026: full ones for 12 Exalted, the only clean one for 16 Divine."""
+    return ("unknown", why) if own is not None and v[0] in ("worth", "gamble") and (brings is None or brings <= own) else v
+
+
 def scopes(tiers, fractured):
     """Where to look for items like this one, the closest first; the next one only when too few are for sale. {}: with your stats at their tier, a fractured one fractured, too, on every
     base of its kind (poe2_trade.by_kind). "loose": T2 is enough. "only": i: with this one of your stats alone (the fractured one first: it's what costs the
