@@ -707,9 +707,13 @@ def load_base_stats(path=None):
     data/PoE2_base_stats.json (built by tools/build_base_stats.py). {} when it's missing."""
     try:
         with open(path or base_stats_path(), encoding="utf-8") as f:
-            return json.load(f)
+            stats = json.load(f)
     except (OSError, ValueError):
         return {}
+    for x in stats.values():                       # "[Resistances|Cold Resistance]" is the game's link markup: the player reads Cold Resistance
+        if x.get("imp"):
+            x["imp"] = [re.sub(r"\[(?:[^\]|]*\|)?([^\]]*)\]", r"\1", t) for t in x["imp"]]
+    return stats
 
 
 def _g(v):

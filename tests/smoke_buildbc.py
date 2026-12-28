@@ -266,6 +266,15 @@ t, rows = a._pb_saveup_data()
 want = sum(m.PC.item_choice(a._pb_price_of(it))[1] for it in rares)
 check(abs(t["mix"] - want) < 1e-9 and not t["unknown"] and t["buy_in_mix"] >= 1.0, (t, want))
 check("_pb_show_saveup" in inspect.getsource(m.App._pb_show), "the save-up box redraws with the tiles")
+# the Buy it instead card says so while it works on this item (about a minute), and which item keeps it waiting
+card = lambda it: a._g_buy_word(it, a._g_buy_price(it))
+seen_ = []; real_ = m.PC.upgrade_cost; keep_ = FakeClient.listings
+def looks(self, q, lg, n=20): seen_.append((card(rares[0]), card(rares[1]) if len(rares) > 1 else None)); return keep_(self, q, lg, n)
+FakeClient.listings = looks; a._pb_price_stage(only=rares[0]); FakeClient.listings = keep_
+check(seen_ and "Checking" in seen_[0][0][0] and seen_[0][0][1] and (seen_[0][1] is None or "another item" in seen_[0][1][0] and seen_[0][1][1]), seen_[:1])
+check(card(rares[0]) == ("Check again", False), card(rares[0]))
+half = dict(a._pb_price_of(rares[0]), buy=None, why_buy=""); a._pb_store_price(a._pb_key(rares[0]), half); check(card(rares[0]) == ("Check the trade site", False), ("only crafted so far: never checked", card(rares[0])))
+a._pb_price_stage(only=rares[0]); del routes_calls[:], searches[:]
 # Done takes an item out of the total
 a._pb_toggle_done(rares[0])
 t, _r = a._pb_saveup_data()

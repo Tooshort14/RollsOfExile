@@ -314,6 +314,9 @@ solo = PC.PobBuild(encode(XML.replace('<ItemSet id="2" title="Early maps">', '<I
 check(len(solo.stages) == 1, [s.title for s in solo.stages])
 check(two.add(solo, "Early maps") == ["Early maps (2)"], "a name already used gets a number")
 
+# ---- a base's own line without the game's link markup, in the item box and for its defences
+BS = PC.load_base_stats(); check(BS["Sapphire Ring"]["imp"] == ["+(20-30)% to Cold Resistance"], BS["Sapphire Ring"])
+check(not [b for b, x in BS.items() if any("[" in t for t in x.get("imp") or [])], "no base shows raw markup")
 # ---- the game's Build Planner files (.build: JSON) and Mobalytics' "Download Build File" (.zip, one .build per
 # stage). Made-up content in the same shape as the real files.
 import zipfile, io as _io

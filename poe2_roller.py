@@ -11634,6 +11634,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         manual = bool(self.vars["league_manual"].get())
         cache = os.path.join(DATA_DIR, "trade_stats.json")
         self._pb_pricing, self._pb_stop, self._pb_used = True, False, set()
+        self._pb_now = {j["key"] for j in jobs}
+        if self.g_routes and self._pb_current_item() is not None:      # its Buy it instead card says that it's working
+            self._g_show_routes()
         self.pb_price_btn.state(["disabled"])
         self.pb_stop_btn.pack(side="left", padx=(6, 0))
         post = lambda fn: self.after(0, fn)
@@ -11742,6 +11745,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
     def _pb_store_price(self, key, res):
         allp = self._pb_json("pb_prices", {})
         allp[key] = res
+        self.__dict__.setdefault("_pb_now", set()).discard(key)
         self.__dict__.setdefault("_pb_used", set()).update(res.get("uses") or ())     # whose prices the costs use
         self.vars["pb_prices"].set(json.dumps(allp))
         self._save_config(quiet=True)
@@ -11759,6 +11763,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                                       "costs come from the planner, buying from the trade site's cheapest sellers." + old,
                                  fg=ORANGE if old else MUTED)
         self._pb_show()
+        if self.g_routes and self._pb_current_item() is not None:
+            self._g_show_routes()
 
     def _pb_price_stop(self):
         self._pb_stop = True
@@ -13629,10 +13635,18 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             self.after(0, done)
         threading.Thread(target=work, daemon=True).start()
 
+    def _g_buy_word(self, item, p):
+        """(what the button says, is it busy?)"""
+        if item is None and self.__dict__.get("_g_buying"):
+            return "Checking...", True
+        if item is not None and self._pb_pricing:                      # it works out the craft again as well
+            return ("Checking, about a minute..." if self._pb_key(item) in self.__dict__.get("_pb_now", ()) else "Busy with another item..."), True
+        return "Check again" if p and (p.get("buy") is not None or p.get("why_buy")) else "Check the trade site", False
+
     def _g_buy_button(self, box, item, p):
         """Check the trade site: for a build's item its own way (that price is kept with the build), else for the plan."""
-        busy = item is None and self.__dict__.get("_g_buying")
-        b = ttk.Button(box, text="Checking..." if busy else "Check the trade site" if not p else "Check again",
+        word, busy = self._g_buy_word(item, p)
+        b = ttk.Button(box, text=word,
                        command=(lambda it=item: self._pb_price_stage(only=it)) if item is not None else self._g_buy_check)
         if busy:
             b.state(["disabled"])
