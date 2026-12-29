@@ -1490,6 +1490,7 @@ gives one answer on top ("Craft it, then sell it", "Sell it now, or gamble", "Se
   - *Measured in the game (PoE2 1.0.1, 3440x1440):* five orbs filmed, a picture each 33 ms. The stack's number is the old one until the answer comes (55 to 90 ms after the click) and changes in the same picture as the
     item, or one before. So `_landed`: exactly the orbs left that there should be = the roll is on the item, and one look at it is enough. If the item reads the same as before, that only counts after the player's wait
     (`verify_ms`, by the clock): somebody who takes one orb out of the stack at that moment would make it look used.
-  - 21 real orbs with it: 115 a minute, the start counted in, no pause. Before: 15 orbs at 64 a minute, one pause of 5.7 s. No unsure roll came up in the 21, so that path was only tried in the simulated game.
+  - 21 real orbs with it: 115 a minute, the start counted in, no pause. Before: 15 orbs at 64 a minute, one pause of 5.7 s. No unsure roll came up in the 21, so a test copy treated three more real
+    rolls as unsure: .63 s each instead of 5.7.
   - A roll that the stack confirms at once ("alike") counts against Fast mode only when fewer than two good ones came before it.
 - **Exiled Exchange 2 and F9 (found on the owner's PC, 28 Dec 2026):** its default F9 types /exit into the chat, and ours starts a run. With both programs open, F9 logs the player out. Nothing built yet.
