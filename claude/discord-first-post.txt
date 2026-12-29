@@ -1,10 +1,7 @@
 (This post will remain updated)
 
-:game_die: **Rolls of Exile: your crafting buddy for PoE2**
-Two editions, both free. Pick one:
-
 # :green_circle: SAFE
-**Zero automation. It never clicks, presses keys or moves your mouse.** You copy an item with Ctrl+Alt+C, it does the thinking.
+**Never clicks, presses keys or moves your mouse**
 - **Craft planner:** your craft step by step, with odds and costs, or if buying is cheaper
 - **Live helper:** tells you the next orb, out loud if you like
 - **Item check:** every mod's tier, what can still roll, weapon DPS
@@ -17,19 +14,11 @@ Two editions, both free. Pick one:
 - **Vaal:** what a Vaal Orb can do to your item
 - **Trade and maps:** whispers, undercut warnings, map timer
 
--# The lowest-risk way, but no tool can promise you won't be banned.
-
 # :red_circle: FULL
-**The same tools as Safe, plus it can click for you:**
+**The same tools as Safe, plus it can click for you (ban risk)**
 - **Chaos spam:** rolls until your stats land
 - **Transmute & Augment:** a whole tab of bases
 - **Waystone roller:** waystones and tablets
 - **Forgemaster's Bench:** 3-to-1 swaps
 - **Stash scanner:** reads a whole tab by itself
 - **Net worth** and **chat hotkeys**
-
-:warning: **Automation is against GGG's rules and always carries a ban risk.**
-
--# Odds and prices are estimates. Use it at your own risk. Not affiliated with or endorsed by Grinding Gear Games.
-
-:arrow_down: **[Download](<https://github.com/Tooshort14/RollsOfExile/releases/latest>)** :camera: **[Screenshots](<https://github.com/Tooshort14/RollsOfExile/blob/main/SCREENSHOTS.md>)**
