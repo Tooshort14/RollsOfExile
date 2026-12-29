@@ -1510,3 +1510,7 @@ gives one answer on top ("Craft it, then sell it", "Sell it now, or gamble", "Se
 40 s, less than `patience`, so it never gave up: 20 minutes for 20 listings, and the list, there after seconds, showed only at the end. Now `shop_list` shows it at once, `SH.compare_all` compares one after the
 other, saves each, and starts no new one after `LONG` (120 s; the one it's at is finished, or listings with few sellers would never get done). Alerts: sold at once, the rest at the end. Tested with a clock that
 jumps (`Busy` in tests/smoke_shop.py), not on the real trade site.
+
+**Stats from the Genesis Tree** (29 Dec 2026, a player: "missing for rings"; 0.29.1, not released). `AX.GENESIS` / `AX.genesis`: the stat picker and the gear list of Search regex say "Genesis Tree only" when a
+search names one, under "NOT FROM ORBS"; such a line can't be picked. An ordinary stat of that item type never shows there. Two (Remnants, Damage taken from Mana on amulets) can come from the Well of Souls, too.
+Rebuild: the wiki's table on The_Genesis_Tree; "ring 0" / "belt 0" in its tags means never there.

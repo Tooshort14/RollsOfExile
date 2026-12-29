@@ -348,3 +348,8 @@ poe2db.tw (item headers and essence/alloy tables), poe2wiki.net (Essence, Desecr
 Abyssal Lord, Hinekora's Lock, Recipe), mobalytics.gg (essences, abyss crafting, SSF crafting, omen crafting),
 conquestcapped.com (desecration, omens list 1.0), gamertagmythras.com and dadsofexile.com (1.0 crafting changes),
 game8.co (omen availability), Craft of Exile (weights; Scouring/Alteration removal).
+
+## Genesis Tree stats (29 Dec 2026; PoE2 wiki "The Genesis Tree", poe2db Rings and Belts)
+
+- Rings, amulets and belts made at the Genesis Tree can have caster and minion stats that no orb adds, for example "increased Mana Cost Efficiency of Spells" (rings and amulets, T1 23-26%).
+- NOT known: whether a Chaos Orb can bring such a stat back on an item that was made there.

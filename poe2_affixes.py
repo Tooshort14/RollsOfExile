@@ -1608,3 +1608,56 @@ def analyze_item(text, data, pool, extra):
     nsuf = sum(1 for r in out["mods"] if r["kind"] == "Suffix")
     out["open"] = {"prefix": max(0, cap[0] - npre), "suffix": max(0, cap[1] - nsuf), "cap": max(cap)}
     return out
+
+
+# ---- stats that no orb adds: only items made at the Genesis Tree (Breach) have them ----
+# (affix, the top tier, item types: Rings, Amulets, Belts). From the PoE2 wiki, "List of Genesis Tree exclusive modifiers", and for rings and belts the same on poe2db, 29 Dec 2026.
+GENESIS = [
+    ("Prefix", "(10-12)% increased Curse Magnitudes", "RA"),
+    ("Prefix", "(23-26)% increased Mana Cost Efficiency of Spells", "RA"),
+    ("Prefix", "(35-39)% increased Spell Damage", "RA"),
+    ("Prefix", "(50-55)% increased Spell Damage during any Flask Effect", "AB"),
+    ("Prefix", "(33-39)% increased effect of Arcane Surge on you", "RA"),
+    ("Prefix", "(13-15)% of Damage is taken from Mana before Life", "AB"),
+    ("Prefix", "+(80-89) to maximum Energy Shield", "AB"),
+    ("Prefix", "Minions Revive (10-12)% faster", "AB"),
+    ("Prefix", "Minions deal (28-31)% increased Damage", "RA"),
+    ("Prefix", "Minions deal (53-61)% increased Damage with Command Skills", "AB"),
+    ("Prefix", "Minions have (27-30)% increased maximum Life", "RAB"),
+    ("Prefix", "Spells have (21-25)% increased Cooldown Recovery Rate", "AB"),
+    ("Suffix", "(15-16)% chance for Remnants you pick up to count as picking up an additional Remnant", "AB"),
+    ("Suffix", "(17-19)% increased Cast Speed during any Mana Flask Effect", "AB"),
+    ("Suffix", "(22-25)% increased Critical Hit Chance for Spells", "RA"),
+    ("Suffix", "(26-29)% increased Critical Spell Damage Bonus", "RA"),
+    ("Suffix", "(60-69)% increased Mana Regeneration Rate", "RAB"),
+    ("Suffix", "+2 to Level of all Minion Skills", "AB"),
+    ("Suffix", "+1 to Level of all Spell Skills", "RA"),
+    ("Suffix", "Minions have (21-24)% increased Area of Effect", "AB"),
+    ("Suffix", "Minions have (9-10)% increased Attack and Cast Speed", "RA"),
+    ("Suffix", "Minions have (31-35)% increased Critical Damage Bonus", "RA"),
+    ("Suffix", "Minions have (45-52)% increased Critical Hit Chance", "RA"),
+    ("Suffix", "Minions have (50-55)% increased Immobilisation buildup", "AB"),
+    ("Suffix", "Minions have (14-16)% increased Movement Speed", "AB"),
+    ("Suffix", "Minions have +(23-25)% to all Elemental Resistances", "RA"),
+    ("Suffix", "Offering Skills have (46-55)% increased Duration", "AB"),
+    ("Suffix", "Remnants can be collected from (44-51)% further away", "RA"),
+    ("Suffix", "Spell Skills have (12-14)% increased Area of Effect", "RA"),
+]
+
+
+def genesis(data, extra, cls, search, essence=False):
+    """[(affix, stat, its best numbers, where it comes from)] for a search in a list of stats: the ones it names that this item type gets only from the Genesis Tree. Some are ordinary
+    stats on another item type, those are left out. A few can come from the Well of Souls, too.
+    essence: the list has what essences and the Well of Souls give, as in the Craft planner."""
+    letter, raw = {"Rings": "R", "Amulets": "A", "Belts": "B"}.get(cls), (search or "").strip()
+    if not letter or not raw:
+        return []
+    words, lines = raw.lower().split(), {template(x) for x in raw.split("\n")} if any(c.isdigit() for c in raw) else None
+    usual = {template(f.label()) for f in data.families(cls, essence=essence)}
+    souls = {template(extra.names[m[1]][1]) for p in extra.des_pools.get(cls, {}).values() for side in ("prefix", "suffix") for m in p.get(side, []) if m[1] in extra.names}
+    out = []
+    for affix, text, kinds in GENESIS:
+        key, label = template(text), _RANGE_RE.sub("#", text)
+        if letter in kinds and key not in usual and (key in lines if lines else all(w in f"{affix} {label} genesis tree".lower() for w in words)):
+            out.append((affix, label, text, "Genesis Tree or Well of Souls" if key in souls else "Genesis Tree"))
+    return out

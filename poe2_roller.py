@@ -10223,7 +10223,12 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                     tree.insert("", "end", iid=key, values=(st, "   " + self.fam_text(f) + rune, short(f.text("T2")),
                                                              short(f.text("T1"))),
                                 tags=("want",) if st else (f.affix,))
-            if not fams:
+            others = AX.genesis(self.affixes, self.extra, cls, q)
+            if others:
+                self._rx_section("__others", "NOT FROM ORBS", len(others), "hdr_des", ncols)
+                for i, (_affix, label, top, where) in enumerate(others):
+                    tree.insert("", "end", iid=f"__other{i}", values=("", f"   {label}  ·  {where}" + ("" if " or " in where else " only"), "", range_text(top)), tags=("des",))
+            if not fams and not others:
                 tree.insert("", "end", iid="__none", values=["", "No stat matches that search."] + [""] * (ncols - 2))
             self.rx_hint.config(text=self.RX_HINTS[None])
 
@@ -21416,6 +21421,8 @@ class StatPicker(tk.Toplevel):
         self.tree.tag_configure("chosen", foreground=ACCENT, font=("Segoe UI Semibold", 10))
         self.tree.tag_configure("rune", foreground=PURPLE)
         self.tree.tag_configure("essence", foreground=BLUE)
+        self.tree.tag_configure("other_head", foreground=MUTED, background=CARD, font=("Segoe UI Semibold", 10))
+        self.tree.tag_configure("other", foreground=MUTED)
         self.tree_bar = ttk.Scrollbar(tree_outer, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=self.tree_bar.set)
         self.tree_bar.pack(side="right", fill="y", pady=1)         # first: what is packed last gets what is left
@@ -21664,7 +21671,7 @@ class StatPicker(tk.Toplevel):
 
     def _fill(self):
         self.tree.delete(*self.tree.get_children())
-        self.rows = {}
+        self.rows, self.others = {}, {}       # others: lines that can't be picked, {row: why}
         self.shown = []                       # stats in the list, in order (Add all shown)
         raw = self.search_var.get() or ""
         words = raw.lower().split()
@@ -21728,6 +21735,16 @@ class StatPicker(tk.Toplevel):
                                        ("rune",) if fam.rune else ())
                 self.rows[iid] = fam
                 self.shown.append(fam)
+        others = AX.genesis(self.data, self.app.extra, self.cls, raw, essence=self.guide)
+        if others:                            # better than an empty list: a player took one for forgotten (29 Dec 2026)
+            if not first:
+                self.tree.insert("", "end", values=("", "", "", "", ""), tags=("gap",))
+            self.tree.insert("", "end", values=(f"NOT FROM ORBS   ({len(others)})", "", "", "", ""), tags=("other_head",))
+            for affix, label, top, where in others:
+                iid = self.tree.insert("", "end", values=(f"    {label}  ·  {where}" + ("" if " or " in where else " only"), range_text(top), "-", "-", "-"), tags=("other",))
+                self.others[iid] = f"{affix}   ·   Only from the {where}: orbs can't add it, so it can't be picked here."
+        elif first and raw.strip():
+            self.tree.insert("", "end", values=("    No stat matches that search.", "", "", "", ""), tags=("other",))
         btn = self.__dict__.get("add_all_btn")
         if btn is not None:                   # only while searching: "all" of an unsearched list means nothing
             if raw.strip() and self.shown:
@@ -21755,6 +21772,10 @@ class StatPicker(tk.Toplevel):
     def _show_detail(self):
         sel = self.tree.selection()
         fam = self.rows.get(sel[0]) if sel else None
+        why = self.others.get(sel[0]) if sel else next(iter(self.others.values()), None) if not self.rows else None       # nothing else found: without a click, in a small window the line is cut off
+        if why:
+            self.detail.config(text=why)
+            return
         if fam is None:
             self.detail.config(text=("*Odds = chance per base with one Transmute and, if it helps, one Augment. "
                                      if self.ta else "*Odds = chance per Chaos Orb on a full rare. ")
