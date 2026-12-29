@@ -93,6 +93,11 @@ check(T([{"Virile"}, {"of Magma"}], set(), 2)[0] == '"r .(virile)." "r .(of magm
 check(T([{"Virile"}, {"of Magma"}, {"Rapid"}], {1}, 2)[0] == '"r .(virile|rapid)."', "two of three with one on it: it can't be done without another one")
 check(T([{"Virile"}, {"of Magma"}, {"Rapid"}], set(), 2)[0] == '"r .(virile|of magma|rapid)."', "two of three")
 check(T([set()], set(), 1)[0] == "" and T([{"x" * 40 + str(i)} for i in range(9)], set(), 1)[0] == "", "no name, or too long for the box: no Fast mode")
+# a name that belongs to other stats, too (all 13 suffixes of Katla's Gloom are "of Decay"): the stat's own line instead, with its range where a lower tier has the same words
+check(T([{"of Decay"}, {"of Ruin"}], set(), 1, [["faster curse activation"], None])[0] == '"r .(of ruin).|faster curse activation"', T([{"of Decay"}, {"of Ruin"}], set(), 1, [["faster curse activation"], None]))
+check(T([{"of Decay"}, {"of Ruin"}], set(), 2, [["faster curse activation"], None])[0] == '"faster curse activation" "r .(of ruin)."' and T([{"Virile"}], set(), 1, [None])[0] == '"r .(virile)."', "both of them; a name of its own")
+long_ = [["\\(%d-%d\\)%% increased magnitude of ailments you inflict" % (k, k + 9)] for k in range(10, 17)]; t_, why_ = T([{"Katla's"}] * 7, set(), 1, long_)
+check(t_ and len(t_) <= FM.BOX and all(RX.Search(t_).matches("X\n12(%d-%d)%% increased Magnitude of Ailments you inflict" % (k, k + 9)) for k in range(10, 17)), ("shorter words before it gives up", len(t_), t_))
 check(FM.own_search('Rarity: Rare\n{ Prefix Modifier "Merciless" (Tier: 1) }\n175') == '"r .(merciless)."', "a mod the item has now")
 check(FM.own_search('{ Präfix-Modifikator "Gnadenlos" (Rang: 1) }\n175', plain=True) == '"gnadenlos"' and FM.own_search("nothing") == "", "in any language")
 check(FM.by_name(["Doom Song", "Warmonger Bow"]) == ['"Doom Song"', '"Warmonger"'] and FM.by_name(["Maelstr\u00f6m's Loop (Old)"]) == ['"Maelstr\u00f6m\'s Loop .Old."', '"Maelstr\u00f6m"'], "the item's own name, and its longest word")
@@ -117,6 +122,32 @@ for cls, fams in a.affixes.classes.items():
                 item = f'Item Class: {cls}\nRarity: Rare\nDoom Loop\nBase\n--------\nItem Level: 82\n--------\n{{ {fam.affix} Modifier "{r["Affix name"]}" (Tier: 1) — Life }}\n{lines}\n'
                 check(s.matches(item), (cls, fam.family, r["Affix name"], text)); seen += 1
 check(seen > 2000, seen)
+
+# the same with the names that other stats have, too, on a base with its rune: every wanted roll lights up, also a fractured one of another stat never does
+def rolls_of(text):
+    """The lines of a mod as an item shows them, with its lowest and its highest roll, and the range both ways: the game writes 52(55-51)% reduced Duration of Bleeding on You (real_items.txt)."""
+    for end in (1, 2): yield "\n".join(re.sub(r"\((-?[\d.]+)-(-?[\d.]+)\)", lambda m: m.group(end) + m.group(0), text).split(" / "))
+    for end in (1, 2): yield "\n".join(re.sub(r"\((-?[\d.]+)-(-?[\d.]+)\)", lambda m: f"{m.group(end)}({m.group(2)}-{m.group(1)})", text).split(" / "))
+own_lines = shared = 0
+for cls, fams in a.affixes.classes.items():
+    for fam in fams.values():
+        for tiers in (("T1",), ("T1", "T2")):
+            t = AX.Target(fam, tiers)
+            for base in list(a.pool.data.get(cls) or {})[:60:12]:
+                pool = a.pool.with_rune(cls, base, fam.rune)
+                lines = a._fast_lines([t], cls, pool); mine = {(r["Affix name"], r["Mod"]) for r in fam.rows(tiers)}
+                other = {n[1] for side in ("prefix", "suffix") for m_ in pool[side] for n in [a.extra.names.get(m_[1]) or ("", "")] if n[0] in fam.names(tiers) and (n[0], n[1]) not in mine}
+                check(bool(lines[0]) == bool(other), (cls, base, fam.label(), "its own line only when the name isn't enough", lines, other))
+                if not lines[0]: continue
+                shared += 1; text, why = T([fam.names(tiers)], set(), 1, lines); check(text, (cls, fam.label(), why)); look = RX.Search(text)
+                head = f"Item Class: {cls}\nRarity: Rare\nDoom Loop\n{base}\n--------\n"
+                for r in fam.rows(tiers):
+                    for body in rolls_of(r["Mod"]): check(look.matches(head + f'{{ {fam.affix} Modifier "{r["Affix name"]}" (Tier: 1) }}\n{body}\n'), (cls, fam.label(), r["Mod"], text)); own_lines += 1
+                every = {n[1] for side in ("prefix", "suffix") for m_ in pool[side] for n in [a.extra.names.get(m_[1]) or ("", "")] if n[1] and (n[0], n[1]) not in mine}       # ordinary life isn't Medved's
+                for mod in every:
+                    for body in rolls_of(mod): check(not look.matches(head + f'{{ {fam.affix} Modifier "{min(fam.names(tiers))}" (Tier: 1) }}\n{body}\n'), (cls, fam.label(), "another stat lights it up", mod, text))
+check(shared > 100 and own_lines > 200, (shared, own_lines))
+check(a._fast_lines([AX.Target(next(f for f in a.affixes.classes["Gloves"].values() if "faster Curse Activation" in f.label()), ("T1",))], "Gloves", None) == [None], "a base the app can't read: the names, as before")
 
 # ---------------------------------------------------------------- a fake game with a screen
 SW, SH = 1500, 700                                                                # its window
@@ -322,6 +353,21 @@ check(run(Screen(hits=(22,), blink=False)) == ("MATCH FOUND", 22, 22), (run.text
 # the same roll again, without a blink: nothing changes on the screen. It looks at the item and the stack, as always
 check(run(Screen(hits=(20,), blink=False, same=(7, 13))) == ("MATCH FOUND", 20, 20), (run.text, run.log))
 check(run(Screen(hits=(20,), same=(7, 13))) == ("MATCH FOUND", 20, 20), (run.text, run.log))
+# gloves with Katla's Gloom and a fractured stat of the same name as the wanted one (a player, 28 Dec 2026): the item was lit all the time, read after every orb, and nobody said why
+class Gloves(Screen):
+    def __init__(s, frac, **k): super().__init__(hits=(40,), stack=100, **k); s.frac = frac
+    def text(s, k=None):
+        k = s.shown if k is None else k
+        return ("Item Class: Gloves\nRarity: Rare\nSpirit Paw\nOpulent Gloves\n--------\nItem Level: 81\n--------\nCan roll Decay modifiers (rune)\n--------\n" + s.frac + "{ Prefix Modifier \"Hale\" (Tier: 9) }\n+%d(10-19) to maximum Life\n" % (10 + k * 7 % 10)
+                + ('{ Suffix Modifier "of Decay" (Tier: 1) }\n25(20-30)% faster Curse Activation\n' if k in s.hits else '{ Suffix Modifier "of the Fox" (Tier: 7) }\n+%d(9-23) to Dexterity\n' % (9 + k % 14)))
+glove = lambda words: AX.Target(next(f for f in a.affixes.classes["Gloves"].values() if words in f.label()), ("T1",))
+curse = [glove("faster Curse Activation"), glove("increased Curse Magnitudes")]
+wither = '{ Fractured Suffix Modifier "of Decay" (Tier: 1) }\n28(25-35)% increased Withered Magnitude (fractured)\n'; low = '{ Fractured Suffix Modifier "of Decay" (Tier: 2) }\n18(15-21)% increased Curse Magnitudes (fractured)\n'
+for frac in ("", wither, low):
+    check(run(Gloves(frac), targets=curse, gap=.25) == ("MATCH FOUND", 40, 40) and GAME.copies < 25, ("full speed with that fracture, too", frac, GAME.copies, GAME.searches[-1:], run.log))
+    check((GAME.times[-1] - GAME.times[0]) / 39 < .32 and not any("lights up" in l for l in run.log), ("seconds an orb", (GAME.times[-1] - GAME.times[0]) / 39))
+real_lines, a._fast_lines = a._fast_lines, lambda targets, *x: [None] * len(targets)          # when only the name is there: as before, but it says why
+check(run(Gloves(wither), targets=curse, gap=.25) == ("MATCH FOUND", 40, 40) and sum("lights up" in l for l in run.log) == 1, ("told once", run.log)); a._fast_lines = real_lines
 # slow answers and missed clicks
 for lag in (.4, 1.2, 1.7, 2.5):
     check(run(Screen(hits=(9,), lag={9: lag})) == ("MATCH FOUND", 9, 9), ("the hit comes late", lag, run.text, run.log))

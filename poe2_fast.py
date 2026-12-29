@@ -51,18 +51,60 @@ def _word(name):
     return re.escape(name.lower()).replace("\\ ", " ").replace("\\'", "'").replace("\\-", "-")
 
 
-def stat_search(names, have, need):
-    """(search text, why not). names: the mod names that count, a set for each wanted stat. have: the stats (their places) on the item now. need: how
+_ROLL = re.compile(r"\((-?[\d.]+)-(-?[\d.]+)\)")
+
+
+def own_line(mods, others):
+    """[search text for each of these mods] that goes by what the mod says, for a name that says too little: every suffix of the rune Katla's Gloom is "of Decay". With one of them
+    fractured the item was lit all the time, and Fast mode read it after every orb (a player, 28 Dec 2026). mods: the wanted ones, others: everything else the base can roll, as the
+    game's data writes them ("(20-30)% faster Curse Activation"). The words alone, or the range with them where another one has the same words (ordinary life beside Medved's). The box searches the ranges, too, and each
+    line by itself (docs/crafting_mechanics.md, "The stash search box")."""
+    esc = lambda x: re.escape(x).replace("\\ ", " ").replace("\\'", "'").replace("\\-", "-").lower()
+    seen = [ln for o in others for ln in (_ROLL.sub(lambda m: m.group(2) + m.group(0), o), _ROLL.sub(lambda m: m.group(2), o)) for ln in ln.split(" / ")]
+    out = []
+    for mod in mods:
+        best = None
+        for ln in mod.split(" / "):
+            rolls = list(_ROLL.finditer(ln))
+            if not rolls:
+                ways = [esc(ln)]
+            else:
+                low, high = map(esc, rolls[-1].groups())
+                span, words = rf"\(({low}-{high}|{high}-{low})\)", ln[rolls[-1].end():]          # both ways: the game writes 52(55-51)% reduced ...
+                ways = [esc(words.lstrip("%").strip()), span + esc(words)] if len(words) > 4 else [esc(ln[:rolls[0].start()].rstrip(" +-")) + ".*" + span]
+            for i, way in enumerate(ways):
+                score = sum(bool(re.search(way, o, re.I)) for o in seen), i
+                best = min(best or (score, way), (score, way))
+        out.append(best[1])
+    return list(dict.fromkeys(out))
+
+
+def _shorter(way, most):
+    """The same with fewer words behind its range: it finds more, never less."""
+    at = way.rfind("\\)") + 2 if "\\)" in way else 0
+    return way if ".*" in way or len(way) - at <= most else way[:at + most].rstrip("\\ ")
+
+
+def stat_search(names, have, need, lines=()):
+    """(search text, why not). lines: own_line for the stats whose names other stats have, too, else None. names: the mod names that count, a set for each wanted stat. have: the stats (their places) on the item now. need: how
     many it takes. The search is true for every item that is done, and for some that aren't: those are read and go on. It goes by the mods' names in
     the { Prefix Modifier "Virile" (Tier: 1) } lines, as poe2_voice.light_text does."""
     if not all(names) or not names:
         return "", "one of your stats has no name of its own to search for"
-    part = lambda sets: '"r .(' + "|".join(dict.fromkeys(_word(n) for s in sets for n in sorted(s))) + ').'  + '"'
-    if need >= len(names) > 1:
-        text = " ".join(part([s]) for s in names)
-    else:                                              # it can't be done without one that isn't on it yet
-        text = part([s for i, s in enumerate(names) if need < 2 or i not in have])
-    return (text, "") if len(text) <= BOX else ("", "your stats don't fit in the game's search box")
+    lines = list(lines) or [None] * len(names)
+
+    def part(places, most):
+        words = list(dict.fromkeys(_word(n) for i in places if not lines[i] for n in sorted(names[i])))
+        ways = ["r .(" + "|".join(words) + ")."] * bool(words) + list(dict.fromkeys(_shorter(way, most) for i in places for way in lines[i] or ()))
+        return '"' + "|".join(ways) + '"'
+    for most in (BOX, 30, 20, 12):
+        if need >= len(names) > 1:
+            text = " ".join(part([i], most) for i in range(len(names)))
+        else:                                          # it can't be done without one that isn't on it yet
+            text = part([i for i in range(len(names)) if need < 2 or i not in have], most)
+        if len(text) <= BOX:
+            return text, ""
+    return "", "your stats don't fit in the game's search box"
 
 
 def by_name(lines):

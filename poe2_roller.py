@@ -17868,7 +17868,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             prev = text
             stalls = 0
             limit = 5 if cfg["dry_run"] else cfg["max_chaos"]
-            fast = None
+            fast, lit = None, 0
             if cfg.get("fast") and cfg.get("keep_orb"):
                 if self._fleeting:
                     q.put(("log", "Fast mode is off for this run: one of your stats is on the item, and no orb can bring it back once it's gone. So the app "
@@ -17901,6 +17901,10 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                     if fast and text:                     # the search box may hold the player's own words now, and then a hit wouldn't light up
                         fast = self._fast_ready(cfg, targets, goal, text, hits, fast)
                 n, why = self._fast_orbs(cfg, fast, limit - used, used) if fast else (0, "")
+                lit = lit + 1 if fast and why == "lit" and not n else 0
+                if lit == 4:                          # not a hit, and lit all the same: on the item is something the search finds, too
+                    q.put(("log", "Slower for now: something on your item lights up in the stash search, but it isn't what you want yet. So the app reads the item after every orb, "
+                                  "at the normal speed.", ACCENT))
                 used += n
                 self.clog.unread(n)
                 if why == "late" or not n:
@@ -18025,6 +18029,16 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         left, self._searched = self._searched, ""
         return result[:2] + (result[2] + " Fast mode's search is still in your stash's search box, so nearly everything looks grey: press Ctrl+F and empty it.",) if left else result
 
+    def _fast_lines(self, targets, cls, pool):
+        """For each picked stat: what to search instead of its name (FM.own_line), or None when nothing else in this base's pool has that name."""
+        said, out = [self.extra.names.get(m[1]) for side in ("prefix", "suffix") for m in (pool or {}).get(side, [])], []
+        for t in targets:
+            rows, names = t.family.rows(t.tiers), t.family.names(t.tiers)
+            mine = {(r["Affix name"], r["Mod"]) for r in rows}
+            others = [n for n in said if n and (n[0], n[1]) not in mine]
+            out.append(FM.own_line([r["Mod"] for r in rows], sorted({n[1] for n in others})) if any(n[0] in names for n in others) else None)
+        return out
+
     def _fast_ready(self, cfg, targets, goal, text, hits, before=None):
         """Types the search for the wanted stats and finds the line around the item that lights up. A poe2_fast.Watch, or None: then the log says why,
         and the run goes on as always. before: the Watch of the same run before a pause."""
@@ -18039,7 +18053,10 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             return off("picked stats need the game in English. Your own regex works in every language")
         else:
             have = {i for i, t in enumerate(targets) if any(h is t for h in hits)}
-            want, why = FM.stat_search([t.family.names(t.tiers) for t in targets], have, cfg["need"])
+            cls = targets[0].family.cls
+            base = AX.find_base(text, AX.parse_item(text), self.pool) if cls in self.pool.data else ""
+            pool = self.pool.with_rune(cls, base, self.pool.rune_named(AX.rune_kind_of(text))) if base else None
+            want, why = FM.stat_search([t.family.names(t.tiers) for t in targets], have, cfg["need"], self._fast_lines(targets, cls, pool))
         # what only this item has: its name. If the game doesn't find it by that, the name of one of its mods, which can be on the item beside it, too
         own = FM.by_name([ln for ln in AX.plain_copy(raw).replace("\r", "").split("\n")[2:4] if not ln.startswith("--")])
         own += [words for words in (FM.own_search(raw, plain=bool(goal)),) if words]
