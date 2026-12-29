@@ -13,7 +13,7 @@ def check(c, msg):
     ok += 1
 # sidebar: every page is listed in a known section, in build order
 names = [a.tabs.tab(i, "text") for i in range(a.tabs.index("end"))]
-check(names[0] == "Home" and names[1:9] == ["Chaos spam", "Transmute & Augment", "Craft planner", "Custom route", "Search regex",
+check(names[0] == "Home" and names[1:10] == ["Guide", "Chaos spam", "Transmute & Augment", "Craft planner", "Custom route", "Search regex",
                     "Waystone roller", "Forgemaster's Bench", "Stash scanner"], names)
 for gone in ("Profit finder", "Craft queue", "Stash tools"):
     check(gone not in names and gone not in m.NAV_PAGES, f"{gone} removed (2026-12-20)")
