@@ -1,34 +1,35 @@
 (This post will remain updated)
 
-:game_die: **Rolls of Exile: your crafting buddy for PoE2.** Free to download and free to use.
+:game_die: **Rolls of Exile: your crafting buddy for PoE2**
+Two editions, both free. Pick one:
 
-### In both editions
-- **Craft planner:** pick your stats, get the craft step by step with odds and costs. Or see if buying it is cheaper.
-- **Live helper:** copy your item, it tells you the next orb.
-- **Item check:** every mod's tier, what can still roll, and DPS on weapons.
+# :green_circle: SAFE
+**Zero automation. It never clicks, presses keys or moves your mouse.** You copy an item with Ctrl+Alt+C, it does the thinking.
+- **Craft planner:** your craft step by step, with odds and costs, or if buying is cheaper
+- **Live helper:** tells you the next orb, out loud if you like
+- **Item check:** every mod's tier, what can still roll, weapon DPS
 - **Appraise:** sell it as it is, or finish it first?
-- **Upgrades:** load your guide and your character. It says what to replace next, and what to buy with your budget.
-- **Build:** what an item does to your damage and survivability.
-- **Price check:** currency, uniques and rares, right at your mouse.
-- **Stash:** finds the items worth keeping in a tab.
-- **Search regex:** search text for waystones, tablets and gear.
-- **Vaal:** what a Vaal Orb can do to your item.
-- **Trade and maps:** whispers, undercut warnings, map timer.
+- **Upgrades:** what to replace next, and what to buy with your budget
+- **Build:** what an item does to your damage and survivability
+- **Price check:** currency, uniques and rares
+- **Stash sweep:** finds the items worth keeping
+- **Search regex:** for waystones, tablets and gear
+- **Vaal:** what a Vaal Orb can do to your item
+- **Trade and maps:** whispers, undercut warnings, map timer
 
-### Safe
-Zero automation. It never clicks, presses keys or moves your mouse. You copy items with Ctrl+Alt+C, and it can say the result out loud. It's the lowest-risk way, but no tool can promise you won't be banned.
+-# The lowest-risk way, but no tool can promise you won't be banned.
 
-### Full: all that, plus it can click for you
-- **Chaos spam** until your stats land
-- **Transmute & Augment** on a whole tab
-- **Waystone roller** for waystones and tablets
+# :red_circle: FULL
+**The same tools as Safe, plus it can click for you:**
+- **Chaos spam:** rolls until your stats land
+- **Transmute & Augment:** a whole tab of bases
+- **Waystone roller:** waystones and tablets
 - **Forgemaster's Bench:** 3-to-1 swaps
-- **Stash scanner** reads a whole tab by itself
-- **Net worth** and chat hotkeys
+- **Stash scanner:** reads a whole tab by itself
+- **Net worth** and **chat hotkeys**
 
-Automation is against GGG's rules and always carries a ban risk.
+:warning: **Automation is against GGG's rules and always carries a ban risk.**
 
 -# Odds and prices are estimates. Use it at your own risk. Not affiliated with or endorsed by Grinding Gear Games.
 
-:arrow_down: **[Download](<https://github.com/Tooshort14/RollsOfExile/releases/latest>)**
-:camera: **[Screenshots](<https://github.com/Tooshort14/RollsOfExile/blob/main/SCREENSHOTS.md>)**
+:arrow_down: **[Download](<https://github.com/Tooshort14/RollsOfExile/releases/latest>)** :camera: **[Screenshots](<https://github.com/Tooshort14/RollsOfExile/blob/main/SCREENSHOTS.md>)**
