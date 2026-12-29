@@ -46,7 +46,7 @@ if not edition:
         else:
             check("Stash sweep" not in text and all(x in text for x in ("Chaos spam", "Stash scanner", "ban")), "the Full tools, with the risk")
         check("estimate" in text and "9 in 10" in words["numbers"] and "Unknown" in words["numbers"], "how to read the numbers")
-        check(not re.search(r"\b(guaranteed|easy) (profit|money|divines?)\b|\bget rich\b", text, re.I), "no promises")
+        check(not re.search(r"\b(steady|safe|sure|guaranteed|easy) (profit|money|divines?)\b|\bget rich\b", text, re.I), "no promises")
         check(HB.PRICES_OF in words["craft"] and "estimate" in words["craft"], "prices with their date")
         steps = [b for c in book for b in c.blocks if b.kind == "step"]
         check(sum(bool(b.show) for b in steps) >= 25, sum(bool(b.show) for b in steps))
@@ -66,18 +66,20 @@ if not edition:
     PRICES = json.load(open(os.path.join(HERE, "handbook_prices.json")))        # poe.ninja's, in Exalted Orbs, on the day the chapter names
     price = lambda name: PRICES.get(name.lower())
     R = G.best_routes(goal, pool, EX["cls"], price=price, base_price=EX["base_price"], essences=G.load_essences(), screen_runs=30, final_runs=400,
-                      allowed=lambda name: not name.startswith("Omen") or price(name) is not None)
+                      allowed=lambda name: price(name) is not None)          # the app's own rule
     r = R["cheapest"]
     near = lambda got, said, by: abs(got - said) <= by * said
+    check(not r.cost_unknown, ("nothing without a price counts as free", r.cost_unknown))
     check(near(r.mean_cost() / price("Divine Orb"), EX["average"], .2), ("average", r.mean_cost() / price("Divine Orb"), EX["average"]))
     check(near(r.pct_cost() / price("Divine Orb"), EX["unlucky"], .3), ("9 in 10", r.pct_cost() / price("Divine Orb"), EX["unlucky"]))
-    check(near(1 / r.per_base, EX["bases"], .25), ("bases", 1 / r.per_base, EX["bases"]))
+    check(EX["bases"][0] * .8 <= 1 / r.per_base <= EX["bases"][1] * 1.2, ("bases", 1 / r.per_base, EX["bases"]))
     craft = next(c for c in HB.chapters(False) if c.id == "craft")
     said = " ".join(b.text for b in craft.blocks)
-    check(all(str(EX[k]) in said for k in ("average", "unlucky", "bases")), "the chapter says the same numbers")
+    check(all(x in said for x in (f"about {EX['average']} Divine on average", f"under {EX['unlucky']} Divine", f"{EX['bases'][0]} to {EX['bases'][1]} bases")), "the chapter says the same numbers")
     lines = {x.split(",")[3] + x.split(",")[4] + x.split(",")[7]: x for x in open(os.path.join(HERE, "..", "data", "PoE2_T1_T2_affixes.csv"), encoding="utf-8-sig") if x.startswith("Armour,Boots,All,")}
     check(",82," in lines["PrefixT1MovementVelocity"] and "35%" in lines["PrefixT1MovementVelocity"] and ",65," in lines["PrefixT2MovementVelocity"], "35% needs item level 82, 30% needs 65")
 
+    check("Blank = 0" not in open(os.path.join(HERE, "..", "poe2_roller.py"), encoding="utf-8").read(), "an empty base price is looked up, it isn't free: the page says so, too")
     parts = [subprocess.run([sys.executable, os.path.abspath(__file__), e], env=dict(os.environ, POE2ROLLER_EDITION=e, PYTHONUTF8="1"), capture_output=True, text=True, encoding="utf-8")
              for e in ("full", "safe")]
     for p in parts:

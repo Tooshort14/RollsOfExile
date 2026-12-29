@@ -1,7 +1,7 @@
 ### New in 0.29.0
 
 **A guide in the app**
-- **New page, Guide:** how to earn currency with the app, step by step. Sell what you have, craft something that pays, small steady swaps, your own gear, faster maps, and how to read the numbers.
+- **New page, Guide:** how to earn currency with the app, step by step. Sell what you have, craft something that pays, swaps at the bench, your own gear, faster maps, and how to read the numbers.
 - **Show me:** opens the right page and puts a gold frame around the button. It never clicks: you do.
 - **One craft from start to finish,** with the average cost and the unlucky one.
 - **New to crafting?** The last chapter explains prefixes, tiers and orbs in a few minutes.
@@ -34,16 +34,3 @@
 
 **Appraise**
 - **Fixed:** long sentences were cut off in small windows or with larger Windows text.
-
-### New in 0.27.2
-
-**Upgrades: guides with several stages**
-- **Stage list:** always there once a guide is loaded. You see which stage you're on and can switch.
-- **Add as another stage:** right on the page. Copy the next stage's Path of Building code, click it, give it a name.
-- **Load build file:** on this page now too, for every stage of a Mobalytics file at once. Those files only have the gear, so your progress numbers need the code.
-- **Fixed:** pasting something wrong made the app forget your added stages after a restart, and error messages could vanish after 3 seconds.
-
-**Craft planner**
-- **Buy it instead:** the button says when it's checking. For an item from your build that takes about a minute.
-- **Fixed:** an old price could show a new "Checked" time after you searched routes again.
-- **Fixed:** the page jumped away when prices came in.

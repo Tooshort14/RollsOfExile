@@ -12320,7 +12320,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                                     justify="left", wraplength=grown(280))
         self.g_start_lbl.grid(row=6, column=0, columnspan=3, sticky="w", pady=(2, 0))
         ttk.Label(left, text="White base price").grid(row=7, column=0, sticky="w", pady=(10, 3))
-        bp = tipped(left, ttk.Entry, "What one white base costs you, in Exalted Orbs. Blank = 0 (you found it).",
+        bp = tipped(left, ttk.Entry, "What one white base costs you, in Exalted Orbs. Blank: the app looks it up on the trade site when you press Find routes.",
                     textvariable=self.vars["g_base_price"], width=8)
         bp.grid(row=7, column=1, sticky="w", padx=(10, 0), pady=(10, 3))
         pc = ttk.Frame(left, style="Card.TFrame")
