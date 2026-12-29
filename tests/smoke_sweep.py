@@ -118,6 +118,7 @@ text, _c = a._sc_market({"market": {"finishes": [fin("unknown", "your item has n
 check(text == "Unknown: your item has no price.", text)
 text, _c = a._sc_market(by["Gale Turn"]); check("too few to learn" in text and "Worth" not in text, text)
 check(a._sc_market(by["Dire Twirl"])[0] == "", "not asked about")
+by["Doom Loop"]["wanted"] = False; asked.clear(); a._sc_ask(); check(asked and "Doom Loop" not in asked, ("a blocked item type: the market isn't asked", asked)); by["Doom Loop"]["wanted"] = True
 answers["Doom Loop"] = {"error": "The trade site is busy (wait 60 s).", "finishes": []}; asked.clear(); a._sc_ask()
 check(asked == ["Doom Loop"] and not a.ap_busy and a.sc_queue == [] and "busy" in a.sc_best_note.cget("text"), ("busy: no more questions", asked, a.sc_best_note.kw))
 a._g_prices = lambda: {}; asked.clear(); a._sc_ask(); check(asked == [] and "Load prices" in a.sc_best_note.cget("text"), "no prices: nothing is asked")

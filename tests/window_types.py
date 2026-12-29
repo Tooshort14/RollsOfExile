@@ -36,6 +36,10 @@ pick("All but these"); check(kept() == ["Bows"] and a.sc_type_said.cget("text") 
 head = next(w for w in every(row) if w.winfo_class() == "Label" and str(w.cget("text")).startswith("Weapons")); head.event_generate("<Button-1>"); settle()
 check("Bows" in json.loads(v["sc_types"].get()) and "Wands" in json.loads(v["sc_types"].get()) and kept() == [], v["sc_types"].get()); head.event_generate("<Button-1>"); settle(); check(json.loads(v["sc_types"].get()) == ["Rings"], "all on: all off again")
 button("Done").invoke(); settle(); check(not boxes() and row.winfo_ismapped() and "All but Rings" in a.sc_type_said.cget("text"), "closed: only the choice"); button("Change").invoke(); settle(); check(boxes()["Rings"].instate(["selected"]), "still ticked")
+good = dict(item("Rings"), level="look", why="Worth a look", wants=[1, 1], room=2, wanted=True, name="Doom Loop"); a.sc_rows = [good]; pick("Only these"); a._sc_best_fill(); settle()
+shown = lambda: [w.cget("text") for w in every(a.sc_best_box) if w.winfo_class() == "Label"]
+check(any("Doom Loop" in x for x in shown()), ("ticked: offered to craft on", shown())); pick("All but these"); check(not shown() and str(a.sc_ask_btn.cget("state")) == "disabled", ("a blocked type isn't offered to craft on, and the market isn't asked for it", shown()))
+pick("Only these"); check(any("Doom Loop" in x for x in shown()), "wanted again: back"); a.sc_rows = [item("Rings"), item("Bows")]
 pick("Every type"); check(not row.winfo_ismapped() and kept() == ["Rings", "Bows"] and json.loads(v["sc_types"].get()) == ["Rings"], "the list isn't lost"); shot(a, "types_all")
 check(not os.path.exists(m.ERROR_LOG), open(m.ERROR_LOG).read()[-900:] if os.path.exists(m.ERROR_LOG) else "")
 a._close(); print(ok, "checks passed", flush=True); os._exit(0)

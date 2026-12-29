@@ -2831,7 +2831,7 @@ class App(tk.Tk):
             return
         for w in box.winfo_children():
             w.destroy()
-        picks = TL.craft_picks(self.sc_rows)
+        picks = TL.craft_picks([r for r in self.sc_rows if r.get("wanted", True)])
         self.sc_ask_btn.config(state="normal" if picks and not self.sc_queue and not self.ap_busy else "disabled")
         self.sc_best_note.config(text=note or ("Picked by the built-in lists of what players want, without prices." if picks else
                                                "Items with top-tier stats that players want, and room to add more, show up here."))
@@ -2889,7 +2889,7 @@ class App(tk.Tk):
         if not self._g_prices():
             self._sc_best_fill("Prices aren't loaded yet: click Load prices on the Craft planner first.")
             return
-        self.sc_queue = TL.craft_picks(self.sc_rows, self.SC_ASK)
+        self.sc_queue = TL.craft_picks([r for r in self.sc_rows if r.get("wanted", True)], self.SC_ASK)
         self._sc_ask_next()
 
     def _sc_ask_next(self, stop=""):
@@ -3051,8 +3051,8 @@ class App(tk.Tk):
         row.update(text=text, res=res, level=hint.get("level", ""), why=hint.get("text", ""), wants=[t for _l, _x, t in hint.get("wanted", ())],
                    room=sum(AP.rare_room(res).values()))
         row["hard"] = bool(hint.get("hard"))
-        row["keep"] = ((row["keep"] or bool(rule.get("craft") and row["level"] == "look") or bool(rule.get("dps") and row["hard"]))
-                       and TL.type_wanted(row["cls"], *rule.get("types", ("all", ()))))
+        row["wanted"] = TL.type_wanted(row["cls"], *rule.get("types", ("all", ())))
+        row["keep"] = (row["keep"] or bool(rule.get("craft") and row["level"] == "look") or bool(rule.get("dps") and row["hard"])) and row["wanted"]
         return row
 
     def _sc_rules(self):
@@ -3069,8 +3069,11 @@ class App(tk.Tk):
             return
         for r in self.sc_rows:
             if r.get("res"):
-                r["keep"] = self._sc_judge(r["res"], r["text"], rule)["keep"]
+                new = self._sc_judge(r["res"], r["text"], rule)
+                r["keep"], r["wanted"] = new["keep"], new["wanted"]
         self._sc_refill()
+        if not self.sc_queue:                        # it's asking the market about some of them right now
+            self._sc_best_fill()
         if SAFE:
             self._sw_count()
 
