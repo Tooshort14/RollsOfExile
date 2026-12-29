@@ -1102,8 +1102,8 @@ Tests play each of them with the stand-in games. Not tried in the real game.
   counts what its essences bring (`_route_refused`), and tablets know which kind gets which mod (`_map_cant_come`; 62 of the 86 mods roll on one kind only).
   A wanted stat that is on the item, though no orb can bring it back (`_fleeting`): the run goes on as long as it's there, without Fast mode.
 - **A server that is slow for a moment.** An answer more than 3.6 to 4.5 s late was taken for a missed click, and the next orb landed on the new roll. Now the item is looked at until 6 s after the click
-  (`_still_coming`, `LATE`), by the clock: counted in looks it was shorter with Ctrl+C, and a hit was lost on a PC where another program has Ctrl+Alt+C. The same when the stack has one orb less: whether its number
-  changes together with the item (PoE1 3.30.0f) or at the click isn't known for PoE2. If the real game shows it's together, that wait can go. A click that really was missed costs 2 s more than before.
+  (`_still_coming`, `LATE`), by the clock: counted in looks it was shorter with Ctrl+C, and a hit was lost on a PC where another program has Ctrl+Alt+C. Only when the stack doesn't show exactly one orb less, though:
+  its number changes together with the item, not at the click (filmed in the game, see the 0.28.1 entry at the end). A click that really was missed costs 2 s more than before.
   Fast mode went off for the rest of the run after four late answers or four same rolls; now only when four of them come with fewer than five good orbs in between (`_fast_true`). When light and text don't
   agree the item is read once more: the server can have answered right after the first time.
 - **Fast mode rolled over hits** (tests/smoke_fast.py; the pictures of the real cell and the real text still fit). (1) In a full tab the first search was a mod's name: the items beside it have it, too, and
@@ -1398,7 +1398,7 @@ gives one answer on top ("Craft it, then sell it", "Sell it now, or gamble", "Se
 - **Check of all changed numbers before 0.26.0** (27 Dec 2026), fixed with tests: Appraise took the rates from before the prices it had just loaded (11.9 Chaos on a new install); mirrored and sanctified items got crafting
   advice; a fracture on a dead stat wasn't counted (`dead`); a refused search said "nobody sells one"; green profit beside "Unknown"; "1 in 2" for 40% (`AP.odds`); its own quality on jewellery (`TR.own_quality`).
   My shop counts mods, not lines (`mod_count`), and compares rares and magic items corrupted with corrupted, like the other pages.
-- **T1 stats nobody pays for don't make a keeper (28 Dec 2026, the owner's yes; not released yet):** `AP.JUNK` / `nobody_pays`: reduced attribute requirements, light radius hybrids, life or mana per kill, life per hit.
+- **T1 stats nobody pays for don't make a keeper (28 Dec 2026, the owner's yes; 0.28.1):** `AP.JUNK` / `nobody_pays`: reduced attribute requirements, light radius hybrids, life or mana per kill, life per hit.
   They don't count for "At least T1 mods" nor in the T1 and T2 columns, but still show under Best mods. A list of what's worthless, on purpose: counting only `WANTED` would drop minion levels on helmets, spirit on body
   armour, additional bolts and more, and what isn't a keeper may be thrown away. Rule of thumb, no market check behind it; thorns, leech, mana and attributes go on counting. Tests: smoke_sweep.
 - **Weapons by DPS, and item types on the stash pages (28 Dec 2026, a player's good swords were called "not worth it", the owner's yes to all three; 0.28.0):**
@@ -1481,3 +1481,15 @@ gives one answer on top ("Craft it, then sell it", "Sell it now, or gamble", "Se
 - My shop without a rate (`conv` None): only listings in the item's own currency are compared, and there is a new price only when that comparison is complete and a whole number comes within 10% of the target. An entry in `markets` says in which currency it was compared (`own`, None = converted to Chaos); one that doesn't fit is compared again at a later check, never more searches than before. Those with `own` are saved apart (`markets_own` in shop.json): an older app would read them as Chaos.
 - A rate counts as known only when both are (Divine and Exalted): with just one typed, these pages act as without a rate.
 - Tests: smoke_rates, smoke_market, smoke_shop, smoke_limits. Not tried with real prices from poe.ninja or real listings.
+- **Fast mode: shared names and long pauses (28-29 Dec 2026, a player's report; 0.28.1).**
+  - *Three times slower on some items:* the stash search looked for the wanted mod by its name. All 13 suffixes that Katla's Gloom adds are named "of Decay", so a fractured one kept the item lit and every roll was
+    read. Names are shared on 22 of 38 item types. Now `FM.own_line` searches for the stat's own words, with its range when other stats have the same words, both ways round (the game writes "reduced" ranges
+    backwards: 52(55-51)%). `_run` says it once in the log when the item is lit four times without being a hit.
+  - *Pauses of 6 to 10 s, "pressing Alt again and again":* a new roll that changes less than 4% of the item's box, when the one frame without a box wasn't seen, looks like no roll. The app then looked at the item
+    until 6 s after the click. The normal way was slow there, too: its 1.5 s don't count the .3 s that each copy takes, and they double after one late answer.
+  - *Measured in the game (PoE2 1.0.1, 3440x1440):* five orbs filmed, a picture each 33 ms. The stack's number is the old one until the answer comes (55 to 90 ms after the click) and changes in the same picture as the
+    item, or one before. So `_landed`: exactly the orbs left that there should be = the roll is on the item, and one look at it is enough. If the item reads the same as before, that only counts after the player's wait
+    (`verify_ms`, by the clock): somebody who takes one orb out of the stack at that moment would make it look used.
+  - 21 real orbs with it: 115 a minute, the start counted in, no pause. Before: 15 orbs at 64 a minute, one pause of 5.7 s. No unsure roll came up in the 21, so that path was only tried in the simulated game.
+  - A roll that the stack confirms at once ("alike") counts against Fast mode only when fewer than two good ones came before it.
+- **Exiled Exchange 2 and F9 (found on the owner's PC, 28 Dec 2026):** its default F9 types /exit into the chat, and ours starts a run. With both programs open, F9 logs the player out. Nothing built yet.

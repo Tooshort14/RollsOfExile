@@ -65,6 +65,7 @@ A mod type whose best tier for this item level is below the floor still rolls at
 - Shift down and up takes an orb off the cursor without a click, also when Shift wasn't down at the right-click and 0.01 s after
   it. A Shift "up" without a "down" before it does nothing.
 - Shift+left-click on an item with nothing on the cursor does nothing. Without Shift the click picks the item up.
+- A stack's number changes when the server answers, in the same moment as the item, not at the click (Chaos Orbs, five filmed, PoE2 1.0.1, 28 Dec 2026).
 - An orb on the cursor still counts in its stack, and the stack can be copied meanwhile. After a missed click the number is
   the same as before.
 - Ctrl+C copies the same advanced text as Ctrl+Alt+C, also while Shift is down (tried in the game, 1.0.1, 24 Dec 2026).

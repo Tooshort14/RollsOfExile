@@ -1,3 +1,13 @@
+### New in 0.28.1
+
+**Fast mode of Chaos spam**
+- **No more long pauses:** when a new roll looked almost like the last one, the app copied the item again and again, for up to 10 seconds. Now it checks the orb stack and goes on after about a second. The normal way is quicker there, too.
+- **Fixed:** some items ran at a third of the speed, like gloves with Katla's Gloom and a fractured stat. Several stats there share one name, so the stash search lit up on every roll. Now the app searches for your stat itself.
+- **The log says why:** if something else on your item keeps lighting up, you see it there.
+
+**Stash pages**
+- Top tier stats hardly anyone pays for, like reduced attribute requirements or light radius, no longer make an item a keeper.
+
 ### New in 0.28.0
 
 **Weapons go by DPS now**
@@ -25,13 +35,3 @@
 - **Buy it instead:** the button says when it's checking. For an item from your build that takes about a minute.
 - **Fixed:** an old price could show a new "Checked" time after you searched routes again.
 - **Fixed:** the page jumped away when prices came in.
-
-### New in 0.27.1
-
-**Craft planner**
-- **Shorter steps:** each one says what to use, what you want and what to do on a miss, in less than half the words. The warnings are all still there.
-- **The full list on every step:** each stat that counts there, one per line, with its lowest roll. The live helper shows the same list for your next orb.
-- **Explain the basics:** a switch above the steps, off at first. It brings back how to use each orb and omen.
-- **Buy bases on the trade site:** a button on step 1 that opens the search for the right base and item level, cheapest first.
-- **Clearer directions:** some steps sent you to two places for the same thing. Now they say when to reforge and when to swap one mod.
-- The costs, odds and routes are the same as before.

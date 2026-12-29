@@ -102,7 +102,7 @@ except Exception as _e:          # pragma: no cover - depends on the PC
 APP_NAME = "Rolls of Exile Safe" if SAFE else "Rolls of Exile"
 TAGLINE = "Your crafting buddy for PoE2."
 FORMERLY = "Formerly PoE2 Roller"           # shown for a few releases after the rename (2026-12-20)
-APP_VERSION = "0.28.0"
+APP_VERSION = "0.28.1"
 IS_MAC = sys.platform == "darwin"
 IS_WIN = sys.platform.startswith("win")
 COPY_KEYS = ("command", "alt", "c") if IS_MAC else ("ctrl", "alt", "c")   # PoE2's advanced item copy
@@ -17182,17 +17182,23 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             self._in_hand, tell = False, True
         return result[:2] + (result[2] + " If an orb hangs on your mouse now, right-click its stack to put it back.",) if tell else result
 
+    def _landed(self, cfg):
+        """Does the stack say that the last orb's roll is on the item? Its number and the item change in the same moment, when the server answers, not at the click (filmed in the
+        game, PoE2 1.0.1, 28 Dec 2026). So with exactly the orbs left that there should be, nothing is still on its way. Any other number, or none, says nothing."""
+        left = self._orb_left.get(self._orb_at, 0)
+        return left > 0 and orb_stack(self._copy_at(*self._orb_at, cfg))[0] == left
+
     def _same_roll(self, cfg):
-        """The item is as it was. True: the orb was used and brought the same roll again (its stack has one less). False: the game missed
-        the click, and the orb is off the mouse now."""
+        """The item is as it was. (was the orb used?, is its roll on the item for sure? see _landed) Used: its stack has one less, so it brought the same roll again. Not used: the
+        game missed the click, and the orb is off the mouse now."""
         left = self._orb_left.get(self._orb_at, 0)
         n = orb_stack(self._copy_at(*self._orb_at, cfg))[0]
         self._orb_left[self._orb_at] = n
         if n <= left and (n or not left):
             self._in_hand = False
-            return True
+            return True, 0 < n == left
         self._drop_orb(missed=True)
-        return False
+        return False, False
 
     def _slower(self, cfg):
         """The game missed a click and the run goes on: wait longer after each click, halfway to the second number in Settings and then
@@ -17238,11 +17244,23 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
 
     def _read_result(self, x, y, before, cfg, limit=None):
         """_read_result_raw, then the craft log gets the roll (what self._use_ctx says was just used). Returns (text, whether the orb
-        was used): False means that the game missed a click."""
-        text, changed = self._read_result_raw(x, y, before, cfg, limit)
+        was used): False means that the game missed a click. An item that stays as it was: most often the same roll came again. Its stack is asked after a moment already, as each
+        look at the item takes .3 s, and the whole wait 5 to 10 s (a player: "stuck", 28 Dec 2026)."""
+        limit, short = cfg.get("verify_ms", 1500) if limit is None else limit, 300
+        text, changed = self._read_result_raw(x, y, before, cfg, min(limit, short))
         if text and not changed and not cfg.get("dry_run"):
-            changed = self._same_roll(cfg)
-            text, late = self._still_coming(x, y, before, cfg)
+            there = self._landed(cfg)
+            if not there and limit > short:
+                text, changed = self._read_result_raw(x, y, before, cfg, limit)
+            late = False
+            if text and not changed and not there:
+                changed, there = self._same_roll(cfg)
+                if not there:
+                    text, late = self._still_coming(x, y, before, cfg)
+            if there:                                 # one more look, not before the player's wait is over: had somebody just taken an orb out of the stack, its number would be wrong
+                self._in_hand, changed = False, True
+                self._sleep(max(0, self.__dict__.get("_clicked", 0) + limit - self._clock()))
+                text = self._read_result_raw(x, y, before, cfg, 0)[0]
             if text and late:
                 changed, self._orb_left = True, {}
                 cfg["verify_ms"] = min(WAITS["verify_ms"][1], 2 * cfg.get("verify_ms", 1500))      # the next answer may be later still
@@ -17261,9 +17279,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
     LATE = 6000                                           # ms after a click: until then a new roll can still come
 
     def _still_coming(self, x, y, before, cfg):
-        """Nothing new on the item after an orb: a missed click, the same roll again, or a server that is slow. Then the next orb would land on the new roll, even on a hit. So the
-        item is looked at until LATE after the click, by the clock: a look takes as long as the player's waits and the copy keys do. Also when the stack has one orb less: nobody has
-        seen yet whether its number changes together with the item in PoE2 (in PoE1 it does)."""
+        """Nothing new on the item after an orb, and its stack doesn't say that the orb was used: a missed click, or a server that is slow. Then the next orb would land on the new
+        roll, even on a hit. So the item is looked at until LATE after the click, by the clock: a look takes as long as the player's waits and the copy keys do."""
         for _ in range(60):
             began = self._clock()
             text, late = self._read_result_raw(x, y, before, cfg, 0)
@@ -18163,7 +18180,13 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
 
     def _fast_late(self, cfg):
         """Fast mode clicked, and no new roll showed on the screen for sure. From here on as without Fast mode: (the item's text, was the orb used?, "same" when the stack says so and the
-        item is as it was, else "late")."""
+        item is as it was, else "late"). First the stack: with one orb less the new roll is on the item, and one look at it is enough. "alike": it looks much like the last one."""
+        if self._landed(cfg):
+            text = self._copy_item(cfg)
+            if text:
+                self._in_hand = False
+                self.clog.unread(True)
+                return text, True, "alike"
         prev = self._copy_item(cfg)
         text, changed = self._read_result(cfg["item_x"], cfg["item_y"], prev, cfg, 200)
         self.clog.unread(bool(text) and changed)
@@ -18181,7 +18204,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
     def _fast_true(self, fast, text, why, n):
         """After the item was read: does the light tell the truth? (the Watch, or None to go on without it; does the item have to be read once more?) n: orbs whose new roll was seen
         since the last time. A server that is slow for a moment is no reason to stop, only when that happens four times with hardly a good orb in between. A roll that had to be asked for
-        ("same") counts half."""
+        ("same") counts half, and one that the stack told at once ("alike") a quarter, but only with fewer than two good orbs before it: it costs a second or two, so Fast mode is quicker until most rolls are
+        like that."""
         try:
             light = fast.light()
         except LookupError:
@@ -18189,7 +18213,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         if light and light != ("lit" if fast.search.matches(self._raw(text)) else "grey"):
             return fast, True
         fast.seen += n
-        bad = 1 if not light or why == "late" else .5 if why == "same" else 0
+        bad = 1 if not light or why == "late" else .5 if why == "same" else .25 if why == "alike" and fast.seen < 2 else 0
         if bad:
             fast.strikes, fast.seen = bad + (0 if fast.seen >= 5 else fast.strikes), 0
         if fast.why or fast.strikes >= 4:

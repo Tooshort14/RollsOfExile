@@ -165,7 +165,6 @@ class Screen:
         s.search, s.box, s.focus, s.gone_until, s.glow_until, s.lifted, s.events = "", "", False, 0, 0, False, at or {}
         s.rolled_over = 0; s.times = []; s.searches = []; s.copies = 0; s.front = True
         s.closed = s.chat = False; s.after_stop = []                             # closed: the stash is. chat: an Enter without the search box opens it
-        s.together = True                                                        # the number on the stack changes with the item (as in PoE1 3.30.0f), not at the click
         s.cell, s.beside, s.first, s.drag, s.long_until, s.dots, s.fine, s.drawn = CELL, None, False, None, 0, [], False, {}
         s.cover = None                                                           # a dark box of another program, over the game
     def among(s, beside, first=False):
@@ -212,7 +211,7 @@ class Screen:
         if k == "c" and {"ctrl", "alt"} <= s.keys: s.alts += 1
         if k == "c" and "ctrl" in s.keys and not (s.taken and "alt" in s.keys):         # taken: another program has Ctrl+Alt+C, the game never gets it
             s.copies += 1
-            n = s.stack + len(s.wait) * s.together
+            n = s.stack + len(s.wait)                                               # it changes with the item, not at the click (PoE1 3.30.0f; PoE2 1.0.1, five orbs filmed on 28 Dec 2026)
             if s.at == ORB and n > 0: clip["t"] = f"Item Class: Stackable Currency\nRarity: Currency\nChaos Orb\n--------\nStack Size: {n}/20\n"
             elif s.at == ITEM and not s.lifted: clip["t"] = s.text()
     def up(s, k):
@@ -437,16 +436,40 @@ for words, game in (("four answers of 1.7 s", dict(lag={k: 1.7 for k in (15, 30,
 g = Screen(hits=(30,), lag={k: 1.7 for k in range(1, 99)}); greys = []
 g.click = lambda b, real=g.click: (greys.append(bool(g.search)), real(b))[1]
 check(run(g) == ("MATCH FOUND", 30, 30) and "steady" in off() and greys[-1] is False, (run.text, run.log, greys[-5:]))
-# the same roll again: a moment, not five seconds
-t0 = Clock.now; run(Screen(hits=(20,), blink=False)); one = Clock.now - t0; t0 = Clock.now; run(Screen(hits=(20,), blink=False, same=(7, 13)))
-check((Clock.now - t0 - one) / 2 < 7.5, ("seconds longer for each", (Clock.now - t0 - one) / 2))
+# the same roll again, or one that looks almost the same: about a second, not six (a player: "stuck, pressing Alt again and again", 28 Dec 2026). The stack's number and the item
+# change in the same moment, so with one orb less on the stack nothing can still be on its way
+t0 = Clock.now; run(Screen(hits=(20,), blink=False)); one = Clock.now - t0; t0 = Clock.now; g = Screen(hits=(20,), blink=False, same=(7, 13)); run(g)
+check((Clock.now - t0 - one) / 2 < 3.2, ("seconds longer for each", (Clock.now - t0 - one) / 2))
+for fast in (True, False):                                                                             # without Fast mode, too
+    took = []
+    for same in ((), (7, 13)):
+        t0 = Clock.now; end = run(Screen(hits=(20,), same=same), fast=fast); took.append(Clock.now - t0); check(end == ("MATCH FOUND", 20, 20), (fast, same, end, run.log))
+    check((took[1] - took[0]) / 2 < 3.2, ("the same roll costs", fast, (took[1] - took[0]) / 2))
+class Alike(Screen):
+    """Rolls of which only a number changes: too little for the screen when the box wasn't seen to vanish. When all of them are like that, Fast mode goes off: then the normal way
+    is no slower."""
+    def text(s, k=None): return re.sub(r"\d+(?=\(5-7\))", "5", super().text(k))
+for lag in ({}, {30: 1.2}, {30: 2.5}, {29: 2.5}, {30: 5.2}, {12: 3, 30: .4}):
+    alone = {}
+    for kind in (Alike, Screen):
+        g = kind(hits=(30,), blink=False, lag=lag).letters(); t0 = Clock.now; end = run(g); alone[kind] = Clock.now - t0
+        check(end == ("MATCH FOUND", 30, 30) and not g.rolled_over, ("rolls that look alike", kind.__name__, lag, end, run.text, run.log))
+    if not lag: check(alone[Alike] / 30 < 1.6, ("seconds for each roll that looks like the last one", alone[Alike] / 30))
+g = Screen(hits=(150,), stack=200, blink=False, same=range(4, 150, 4)); end = run(g, max_chaos=160)
+check(end == ("MATCH FOUND", 150, 150) and on(), ("every fourth roll looks like the last one: Fast mode stays on", end, run.log))
+# orbs leave the stack, or come back, by hand while it runs: then its number says nothing, and the app waits as long as an answer can take. With exactly one less it looks as if the orb
+# was used: then the player's wait (1.5 s) still holds. (After a pause the stack is read again.)
+for fast, more, nth, lag in itertools.product((True, False), (-3, -1, 1, 4), (8, 9), (.4, .8, 1.2, 2.5, 5.2)):
+    if more == -1 and lag > 1.2: continue
+    g = Screen(hits=(9,), lag={9: lag}); g.events = {nth: lambda g=g, more=more: setattr(g, "stack", g.stack + more)}
+    end = run(g, fast=fast); check(end[0] == "MATCH FOUND" and not g.rolled_over, ("the stack changed by hand", fast, more, nth, lag, end, run.text, run.log))
 # a very slow answer, on the normal way, too: the click counted, and the next orb would land on the hit. With the waits that players have
 USUAL = {k: m.DEFAULTS[k] for k in m.WAITS}
-# whichever keys copy the item (a look with Ctrl+C is quicker, and the hit was lost then), the usual waits or none, and whether the number on the stack changes with the item or at the click
-for TAKEN[0], fast, together, waits in itertools.product((False, True), (True, False), (True, False), (USUAL, {}, dict(USUAL, copy_ms=50, verify_ms=300))):
+# whichever keys copy the item (a look with Ctrl+C is quicker, and the hit was lost then), or the usual waits or none
+for TAKEN[0], fast, waits in itertools.product((False, True), (True, False), (USUAL, {}, dict(USUAL, copy_ms=50, verify_ms=300))):
     for game in (dict(hits=(9,), lag={9: 5.2}), dict(hits=(9,), lag={8: 5.2}), dict(hits=(1,), lag={1: 5.2}), dict(hits=(9,), lag={9: 5.2, 5: 2}, deaf=(3,)), dict(hits=(6,), lag={6: 5.8}), dict(hits=(9,), lag={9: 1.2}), dict(hits=(9,), lag={9: 3})):
-        a._plain_copy = None; a._told_plain = True; g = Screen(**game); g.together = together; n = next(iter(game["hits"]))
-        check(run(g, fast=fast, **waits) == ("MATCH FOUND", n, n), ("a very slow answer", TAKEN[0], fast, together, waits, game, run.text, run.log))
+        a._plain_copy = None; a._told_plain = True; g = Screen(**game); n = next(iter(game["hits"]))
+        check(run(g, fast=fast, **waits) == ("MATCH FOUND", n, n), ("a very slow answer", TAKEN[0], fast, waits, game, run.text, run.log))
 TAKEN[0] = False; a._plain_copy = None
 # the answer comes right after the item was read: then the light says so, and the item is read once more before anything happens to it
 counts = lambda: (setattr(a.clog, "enabled", True), setattr(a.clog, "run", {"uses": 0}), setattr(a.clog, "roll", lambda *x, **k: a.clog.run.__setitem__("uses", a.clog.run["uses"] + bool(x[4]))))
