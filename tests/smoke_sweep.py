@@ -4,7 +4,9 @@ import os, time, queue as _queue
 os.environ["POE2ROLLER_EDITION"] = "safe"
 __file__ = os.path.join(os.path.dirname(os.path.abspath(__file__)), "smoke_chaos.py")
 exec(open(__file__).read().split("a=m.App()")[0])
-import poe2_tools as TL, poe2_affixes as AX
+import poe2_tools as TL
+import poe2_appraise as AP
+import poe2_affixes as AX
 ok = 0
 def check(c, msg):
     global ok
@@ -37,10 +39,25 @@ a._save_config = lambda *x, **k: None
 REAL = [x.strip("\n") for x in open(os.path.join(os.path.dirname(__file__), "real_items.txt"), encoding="utf-8").read().replace("\r", "").split("\n=====\n")]
 kinds = {}
 for text_ in REAL:
-    res_ = AX.analyze_item(text_, a.affixes, a.pool, a.extra); row_ = TL.scan_row(res_); better = [x for x in res_["mods"] if x["tier"] == 1 and x["tiers"] != 1]
+    res_ = AX.analyze_item(text_, a.affixes, a.pool, a.extra); row_ = TL.scan_row(res_); better = [x for x in res_["mods"] if x["tier"] == 1 and x["tiers"] != 1 and not AP.nobody_pays(x)]
     check(row_["t1"] == len(better) and row_["keep"] == bool(better and res_["rarity"] in ("Rare", "Magic")), (text_[:90], row_["t1"], row_["keep"], [(x["tier"], x["tiers"]) for x in res_["mods"]]))
     if res_["mods"] and res_["rarity"] in ("Rare", "Magic"): kinds.setdefault(res_["item_class"], []).append((row_["keep"], row_["top"]))
 check(not any(k for c_ in ("Waystones", "Tablet") for k, _t in kinds[c_]) and all(t_ and "T1" not in t_ for _k, t_ in kinds["Waystones"]) and any(k for c_, v_ in kinds.items() if c_ not in ("Waystones", "Tablet", "Jewels") for k, _t in v_), kinds)
+# a T1 stat that hardly anyone pays for is no reason to keep an item: two weak swords of the owner's were keepers for one (28 Dec 2026)
+import poe2_pobcraft as PC
+best_ = {x[1].split("%")[-1].split(")")[-1].strip(" 0123456789"): x[0] for f in PC.families(a.pool.data["Two Hand Swords"]["Claymore"], a.extra.names) for x in [a.extra.names[f.tiers[0][0]]]}     # the game's own name of each T1
+def sword_(line): return f'Item Class: Two Hand Swords\nRarity: Rare\nDoom Edge\nClaymore\n--------\nPhysical Damage: 70-100\nCritical Hit Chance: 5.00%\nAttacks per Second: 1.20\n--------\nItem Level: 80\n--------\n{{ Suffix Modifier "{next(n for k, n in best_.items() if line.endswith(k))}" (Tier: 1) }}\n{line}\n'
+row_of = lambda x: TL.scan_row(AX.analyze_item(sword_(x), a.affixes, a.pool, a.extra))
+for junk_ in ("35% reduced Attribute Requirements", "Grants 5 Life per Enemy Hit", "Gain 21(21-27) Mana per enemy killed", "Gain 40 Life per enemy killed"):
+    r_ = row_of(junk_); check(not r_["keep"] and r_["t1"] == 0 and junk_ in r_["top"], (junk_, r_))
+r_ = row_of("28(26-28)% increased Attack Speed"); check(r_["keep"] and r_["t1"] == 1, r_)
+both_ = sword_("28(26-28)% increased Attack Speed") + sword_("35% reduced Attribute Requirements").split("--------\n")[-1]; r_ = TL.scan_row(AX.analyze_item(both_, a.affixes, a.pool, a.extra)); check(r_["keep"] and r_["t1"] == 1, ("one of the two counts", r_))
+check(TL.scan_row(AX.analyze_item(sword_("35% reduced Attribute Requirements"), a.affixes, a.pool, a.extra), 0)["keep"], "asked for none: everything with a mod, as before")
+# what isn't sure to be worthless goes on counting: a list of wanted stats would throw these away
+for text_ in ("+3 to Level of all Minion Skills", "+61 to Spirit", "Loads 2 additional bolts", "+30 to maximum Mana", "120 to 180 Physical Thorns damage", "Leeches 9% of Physical Damage as Life", "+50 to Strength", "20% increased Rarity of Items found"):
+    check(not AP.nobody_pays({"lines": [text_]}), text_)
+check(AP.nobody_pays({"lines": ["15% increased Light Radius", "+50 to Accuracy Rating"]}) and not AP.nobody_pays({"lines": []}) and not AP.nobody_pays({"lines": ["Equipment and Skill Gems have 10% reduced Attribute Requirements"]}), "a hybrid; a mod without a text; not only of this item")
+check(not any(AP.wanted_label(c_, l_) for c_ in AP.WANTED for l_ in ("35% reduced Attribute Requirements", "Grants 5 Life per Enemy Hit", "Gain 21 Mana per enemy killed", "15% increased Light Radius / +50 to Accuracy Rating")), "never on a list of what players want")
 jewel_ = "Item Class: Jewels\nRarity: Rare\nDoom Eye\nSapphire\n--------\nItem Level: 80\n--------\n{ Prefix Modifier \"Chilling\" (Tier: 1) }\n10(8-12)% increased Cold Damage\n"
 check(not TL.scan_row(AX.analyze_item(jewel_, a.affixes, a.pool, a.extra))["keep"] and TL.scan_row(AX.analyze_item(jewel_, a.affixes, a.pool, a.extra), 0)["keep"], "a jewel only when no T1 is asked for")
 pages = {p["text"]: p for p in a.tabs._pages}

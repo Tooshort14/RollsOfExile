@@ -69,6 +69,9 @@ for _c in ("Bows", "Crossbows", "Spears", "One Hand Maces", "Two Hand Maces", "Q
            "Flails", "One Hand Axes", "Two Hand Axes", "One Hand Swords", "Two Hand Swords", "Talismans"):
     WANTED[_c] = ATTACK
 REQUIRED = {"Boots": "movement speed"}        # without it (or room for it) the item isn't worth a look
+# Stats hardly anyone pays for, whatever the tier (rule of thumb, 28 Dec 2026): on their own they're no reason to keep an item. Only what's sure belongs here, because an item that
+# isn't a keeper may be thrown away. Counting just the WANTED stats would do that to minion levels on a helmet, spirit on body armour or a crossbow's additional bolts.
+JUNK = re.compile(r"^#% reduced Attribute Requirements|increased Light Radius|^(Gain|Grants) # (Life|Mana) per enemy (killed|hit)", re.I)
 NOUN = {"Body Armours": "body armours", "Foci": "foci", "Staves": "staves"}
 
 
@@ -87,6 +90,11 @@ def wanted_label(cls, text):
         if re.search(rx, t):
             return label
     return None
+
+
+def nobody_pays(mod):
+    """True for a stat that is no reason to keep an item, even at T1 (JUNK)."""
+    return bool(JUNK.search(plain(" / ".join(mod.get("lines") or []))))
 
 
 def has_max_quality(mod):

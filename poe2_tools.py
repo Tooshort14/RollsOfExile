@@ -14,6 +14,7 @@ import re
 import zlib
 
 from poe2_affixes import template, eligible, is_corrupted, target_ids, CHAOS_TIERS, ORB_TIERS
+from poe2_appraise import nobody_pays
 from poe2_build import unpack
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -597,10 +598,11 @@ def issue_url(title, body, repo="Tooshort14/RollsOfExile"):
 def scan_row(res, min_t1=1, cls_filter=""):
     """One scanned item as a result row, from poe2_affixes.analyze_item. keep: rare or magic, of the wanted item
     type (if any), with at least min_t1 tier-1 mods. top: its T1/T2 mods as short text, best first. The last tier a mod has
-    is none of them: every mod of a jewel, a tablet and a waystone is "tier 1" because it has no other."""
+    is none of them: every mod of a jewel, a tablet and a waystone is "tier 1" because it has no other. t1, t2: neither is a stat
+    that hardly anyone pays for (nobody_pays); it still shows in top."""
     mods = res.get("mods", [])
     is_top = lambda m, tier: m.get("tier") == tier and m.get("tiers") != tier
-    t1, t2 = (sum(is_top(m, tier) for m in mods) for tier in (1, 2))
+    t1, t2 = (sum(is_top(m, tier) and not nobody_pays(m) for m in mods) for tier in (1, 2))
     rarity = (res.get("rarity") or "").lower()
     op = res.get("open") or {}
     good = sorted([m for m in mods if m.get("tier") in (1, 2)], key=lambda m: m["tier"])

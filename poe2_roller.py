@@ -2687,7 +2687,8 @@ class App(tk.Tk):
         self._sc_types_draw()
         self._spin_row(f1, 3, "At least T1 mods", "sc_min_t1", 0, 6, 1,
                        "A rare or magic item with this many tier 1 mods (or more) is marked as a keeper. A mod that has only one tier doesn't count: "
-                       "all of them on jewels, tablets and waystones.")
+                       "all of them on jewels, tablets and waystones. Neither do stats hardly anyone pays for: reduced attribute requirements, light radius, "
+                       "and life or mana per kill or hit.")
         tipped(f1, ttk.Checkbutton, "Also marks items with two or more top-tier stats that players want on that item type, and room to add more "
                                     "(the built-in lists of the Appraise page).", text="And what's worth crafting on",
                variable=self.vars["sc_craft"]).grid(row=4, column=0, columnspan=6, sticky="w", pady=(6, 0))
