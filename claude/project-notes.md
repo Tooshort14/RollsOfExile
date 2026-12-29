@@ -1398,7 +1398,7 @@ gives one answer on top ("Craft it, then sell it", "Sell it now, or gamble", "Se
 - **Check of all changed numbers before 0.26.0** (27 Dec 2026), fixed with tests: Appraise took the rates from before the prices it had just loaded (11.9 Chaos on a new install); mirrored and sanctified items got crafting
   advice; a fracture on a dead stat wasn't counted (`dead`); a refused search said "nobody sells one"; green profit beside "Unknown"; "1 in 2" for 40% (`AP.odds`); its own quality on jewellery (`TR.own_quality`).
   My shop counts mods, not lines (`mod_count`), and compares rares and magic items corrupted with corrupted, like the other pages.
-- **Weapons by DPS, and item types on the stash pages (28 Dec 2026, a player's good swords were called "not worth it", the owner's yes to all three; not released yet):**
+- **Weapons by DPS, and item types on the stash pages (28 Dec 2026, a player's good swords were called "not worth it", the owner's yes to all three; 0.28.0):**
   `poe2_dps.py` reads a weapon's DPS as the trade site counts it (20% quality). It shows on Item check, its popup, Appraise and as a column on the stash pages, and "Hits hard" makes a weapon worth a look whatever its tiers.
   The line for that (`DP.bars`): three T2 physical damage stats on the best normal base, or fire + cold + lightning at T1. Two T2 stats was the first idea: 541 on a two hand sword, 3 Chaos on the site. Cheapest
   asking prices at the line on 28 Dec: two hand swords 4 Divine, one hand 2, quarterstaves 10 Chaos (physical) and 15 Divine (elemental), elemental bows 12. The other types weren't tried. Look again each league.

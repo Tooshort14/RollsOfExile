@@ -1,3 +1,18 @@
+### New in 0.28.0
+
+**Weapons go by DPS now**
+- **DPS on every weapon:** on Item check, its popup, Appraise and the stash pages. It counts 20% quality, like the trade site does.
+- **Hits hard:** a weapon with a lot of DPS for its type is worth a look now, even with only T3 stats. Before, good swords like that were called "probably not worth crafting on".
+- **Appraise:** compares a hard hitting weapon with all of its type that have about as much DPS or more, on any base.
+- What counts as "a lot" is an estimate, not a price.
+
+**Stash pages: pick your item types**
+- **Only these, or all but these:** tick the types you want, or the ones you never want. Blocked items stay in the list, but they aren't keepers and aren't offered to craft on.
+- **DPS column:** and a switch that also keeps weapons that hit hard.
+
+**Appraise**
+- **Fixed:** long sentences were cut off in small windows or with larger Windows text.
+
 ### New in 0.27.2
 
 **Upgrades: guides with several stages**
@@ -20,11 +35,3 @@
 - **Buy bases on the trade site:** a button on step 1 that opens the search for the right base and item level, cheapest first.
 - **Clearer directions:** some steps sent you to two places for the same thing. Now they say when to reforge and when to swap one mod.
 - The costs, odds and routes are the same as before.
-
-### New in 0.27.0
-
-**Craft planner**
-- **Buy it instead:** next to the routes, for every plan now. One click asks the trade site what a finished one costs. It turns green when buying is cheaper.
-- **Void Flux:** the chaos resistance it gives was too low for 5 of 8 tiers. Now it goes by poe2db's list.
-- **Astrid's Creativity:** an item with this rune takes two essence stats, and the planner and the live helper know it.
-- **Last step:** says when to add quality, sockets and runes to weapons and armour.
