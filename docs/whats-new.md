@@ -1,3 +1,10 @@
+### New in 0.29.1
+
+**My shop**
+- **Fixed:** "Checking your shop..." could stay for 20 minutes when the trade site made the app wait. Now your listings show right away, and the comparisons with other sellers come in one by one.
+- **A check ends after a few minutes:** what's left is compared at the next one, and the page says how many that are.
+- **Nothing gets lost:** each finished comparison is saved at once, even if you close the app.
+
 ### New in 0.29.0
 
 **A guide in the app**

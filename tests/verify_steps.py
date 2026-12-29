@@ -36,7 +36,7 @@ def steps(v):
     rows = lambda: {a.sh_tree.set(i)[a.sh_tree["columns"][0]].split(",")[0]: a.sh_tree.item(i, "values") for i in a.sh_tree.get_children()}
     ask = [0]
 
-    def listings(client, query, league, n=100):
+    def listings(client, query, league, n=100, told=None):
         if n == 100:
             ask[0] = 0
             return len(mine), mine

@@ -103,7 +103,7 @@ except Exception as _e:          # pragma: no cover - depends on the PC
 APP_NAME = "Rolls of Exile Safe" if SAFE else "Rolls of Exile"
 TAGLINE = "Your crafting buddy for PoE2."
 FORMERLY = "Formerly PoE2 Roller"           # shown for a few releases after the rename (2026-12-20)
-APP_VERSION = "0.29.0"
+APP_VERSION = "0.29.1"
 IS_MAC = sys.platform == "darwin"
 IS_WIN = sys.platform.startswith("win")
 COPY_KEYS = ("command", "alt", "c") if IS_MAC else ("ctrl", "alt", "c")   # PoE2's advanced item copy
@@ -2079,7 +2079,7 @@ class App(tk.Tk):
             self.vaal_targets = [i for i in json.loads(self.vars["vaal_targets"].get() or "[]") if i in self.vaal.mods]
         except (ValueError, TypeError):
             self.vaal_targets = []
-        self.shop_rows, self.shop_raw, self._shop_busy, self._shop_next_ts, self._shop_done = [], [], False, 0.0, set()
+        self.shop_rows, self.shop_raw, self._shop_busy, self._shop_next_ts, self._shop_done, self._shop_todo = [], [], False, 0.0, set(), set()
         self._mk_busy, self._mk_fetching = False, False
         self._log_thread = None                      # the one that reads the game's log; another one here, or none: it ends
         self.voice = VO.Voice() if SAFE else None
@@ -7897,20 +7897,18 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             try:
                 index, client = self._market()
                 league = league0 or self._league_now()
-                total, raw = SH.listings(client, SH.my_query(acct), league, n=100)
+                total, raw = SH.listings(client, SH.my_query(acct), league, n=100, told=lambda k, n: self.q.put(("shop_read", k, n)))
                 rows = [SH.row_of(r) for r in raw]
                 gone = state.update(rows, acct, league)
-                limited = False
-                for r in state.due(rows, 8 if manual else 5, time.time(), every * 0.9):
-                    try:
-                        odd = []
-                        state.markets[r["id"]] = {"ts": time.time(), "mk": SH.market(client, r, league, conv, acct, odd=odd), "odd": len(odd),
-                                                   "own": None if conv else str(r["currency"] or "").lower()}
-                    except TR.RateLimited:
-                        limited = True
-                        break
+                todo = state.due(rows, 8 if manual else 5, time.time(), every * 0.9)
                 state.save()
-                self.q.put(("shop_result", rows, gone, total, league, limited))
+                self.q.put(("shop_list", rows, gone, total, league, {r["id"] for r in todo}))        # to be seen at once: comparing can take minutes
+                def ask(r):
+                    odd = []
+                    mk = SH.market(client, r, league, conv, acct, odd=odd)
+                    return {"ts": time.time(), "mk": mk, "odd": len(odd), "own": None if conv else str(r["currency"] or "").lower()}
+                limited = SH.compare_all(state, todo, ask, lambda k, n: self.q.put(("shop_step", k, n)))
+                self.q.put(("shop_result", rows, [], total, league, limited))
             except Exception as e:
                 self.q.put(("shop_error", str(e)[:150]))
         threading.Thread(target=work, daemon=True).start()
@@ -7935,7 +7933,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             my = conv({"amount": r["amount"], "currency": r["currency"]}) if conv else SH.own_amount(r, cur)
             hours = SH.hours_listed(r["indexed"])
             status, reason, new, new_cur = SH.suggest(r, my, mk, hours, stale, drop, under, units=units if conv else None, own=not conv)
-            if not conv and not entry and status == "slow":
+            if not entry and status == "slow" and r["id"] in self._shop_todo:                 # a lower price only once it's compared: the reprice key would type it
+                status, reason, new = "unknown", "gets compared now", None
+            elif not conv and not entry and status == "slow":
                 reason, new = f"{int(hours)} h, not compared yet" if SH.compare_queries(r) else reason, None
             elif not conv and odd and status in ("ok", "slow", "undercut"):            # the others may be cheaper: nobody knows without a rate
                 why = f"{odd} ask{'s' if odd == 1 else ''} another currency"                  # short: the column is narrow
@@ -7952,7 +7952,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 elif entry:
                     reason = "nobody else sells one like it"
                 else:
-                    status, reason = "unknown", "comes at one of the next checks"
+                    status, reason = "unknown", "gets compared now" if r["id"] in self._shop_todo else "comes at one of the next checks"
             out.append(dict(r, my=my, mk=mk, hours=hours, status=status, reason=reason, new=new, new_cur=new_cur))
         self.shop_raw, self.shop_rows, self._shop_known = rows, out, bool(conv)
         self._shop_fill()
@@ -7970,7 +7970,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
 
     def _shop_fill(self):
         tv = self.sh_tree
-        keep = tv.selection()
+        keep, top = tv.selection(), tv.yview()
         tv.delete(*tv.get_children())
         order = {"undercut": 0, "slow": 1, "ok": 2, "unknown": 3}
         for r in sorted(self.shop_rows, key=lambda r: (order.get(r["status"], 9), "" if self._shop_known else str(r["currency"]), -(r["my"] or 0))):
@@ -7990,25 +7990,44 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         for i in keep:
             if tv.exists(i):
                 tv.selection_set(i)
+        if isinstance(top, tuple):                                   # filled again after each comparison: he may be reading further down
+            tv.yview_moveto(top[0])
+
+    def _shop_list(self, rows, gone, total, league, todo):
+        """His listings are there; the ones in todo get compared now."""
+        self._shop_todo, self._shop_where = todo, f"{len(rows)} listed in {league}"
+        self._shop_done = {i for i in self._shop_done if any(r["id"] == i for r in rows)}
+        self._shop_rows_from(rows)
+        self.sh_note.config(text=self._shop_where, foreground=MUTED)
+        self._shop_tell(gone, False)
+
+    def _shop_step(self, k, n):
+        self._shop_rows_from(self.shop_raw)                          # the one before is compared
+        self.sh_note.config(text=f"{self._shop_where} · Comparing {k} of {n} with other sellers. When the trade site makes the app wait, this takes a few minutes.", foreground=MUTED)
 
     def _shop_show(self, rows, gone, total, league, limited):
-        self._shop_busy = False
+        self._shop_busy, self._shop_todo = False, set()
         self._shop_done = {i for i in self._shop_done if any(r["id"] == i for r in rows)}
         self._shop_rows_from(rows)
         n_bad = sum(1 for r in self.shop_rows if r["status"] in ("undercut", "slow"))
+        left = sum(1 for r in self.shop_rows if not self.shop_state.markets.get(r["id"]) and SH.compare_queries(r))
+        more = "" if not left else f"{left} not compared yet: " + ("at the next checks" if self.vars["shop_watch"].get() else "press Check now again in a few minutes")
         when = time.strftime("%H:%M")
         nxt = time.strftime("%H:%M", time.localtime(self._shop_next_ts)) if self.vars["shop_watch"].get() else ""
         self.sh_note.config(text=f"{len(rows)} listed in {league} · checked {when}" + (f" · next {nxt}" if nxt else "")
-                            + (" · the trade site asked to slow down: more next time" if limited else "")
+                            + (f" · {more}" if more else " · the trade site asked to slow down: more next time" if limited else "")
                             + ("" if self._conv_known() else "\n" + self._no_rate()),
                             foreground="#e0a050" if n_bad else GREEN)
         self.tabs.badge("My shop", "●" if n_bad else "")
-        # alerts: each problem once, sold right away
+        self._shop_tell(gone, True)
+
+    def _shop_tell(self, gone, compared):
+        """The alerts: what sold right away, and once everything is compared the rest, each problem once."""
         lines = []
         for g in gone:
             if self.vars["shop_alert_sold"].get():
                 lines.append(f"Sold (or taken down): {g['title']} for {SH.nice_amount(g['amount'])} {g['currency']}")
-        for r in self.shop_rows:
+        for r in self.shop_rows if compared else []:
             if r["status"] == "undercut" and self.vars["shop_alert_under"].get() and \
                     self.shop_state.ping_once(r["id"], "undercut"):
                 lines.append(f"Undercut: {r['title']}: {r['reason']}" + (f", try {r['new']} {r['new_cur']}"
@@ -8017,7 +8036,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                     self.shop_state.ping_once(r["id"], "slow"):
                 lines.append(f"Not selling: {r['title']} ({r['reason']})" + (f", try {r['new']} {r['new_cur']}"
                                                                              if r["new"] else ""))
-        self.shop_state.save()
+        if compared:                                                 # before that the check itself saves
+            self.shop_state.save()
         if lines:
             try:
                 hook = (self.vars["alert_discord"].get() or "").strip()
@@ -19505,8 +19525,16 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                     self._chat_action(msg[1], from_game=True)
                 elif kind == "shop_result":
                     self._shop_show(*msg[1:])
+                elif kind == "shop_read":
+                    self.sh_note.config(text=f"Reading your shop: {msg[1]} of {msg[2]} listings.", foreground=MUTED)
+                elif kind == "shop_list":
+                    self._shop_list(*msg[1:])
+                elif kind == "shop_step":
+                    self._shop_step(*msg[1:])
                 elif kind == "shop_error":
-                    self._shop_busy = False
+                    self._shop_busy, self._shop_todo = False, set()
+                    if self.shop_rows:
+                        self._shop_rows_from(self.shop_raw)
                     self.sh_note.config(text=f"Shop check failed: {msg[1]}", foreground=RED)
                 elif kind == "odds":
                     self.open_odds(msg[1])

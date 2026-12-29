@@ -1505,3 +1505,8 @@ gives one answer on top ("Craft it, then sell it", "Sell it now, or gamble", "Se
   - No `update_idletasks` while the window is being built: the menu measured itself too early and the last two pages were cut off at 1300 x 940.
   - English only so far. Menu name and the line on Home are in Korean.
 - **Exiled Exchange 2 and F9 (found on the owner's PC, 28 Dec 2026):** its default F9 types /exit into the chat, and ours starts a run. With both programs open, F9 logs the player out. Nothing built yet.
+
+**My shop, slow checks** (29 Dec 2026, a player: "checking your shop" for 15 minutes; 0.29.1, not released). A check asks up to 59 times. With the ten-minute window nearly full each request waits about
+40 s, less than `patience`, so it never gave up: 20 minutes for 20 listings, and the list, there after seconds, showed only at the end. Now `shop_list` shows it at once, `SH.compare_all` compares one after the
+other, saves each, and starts no new one after `LONG` (120 s; the one it's at is finished, or listings with few sellers would never get done). Alerts: sold at once, the rest at the end. Tested with a clock that
+jumps (`Busy` in tests/smoke_shop.py), not on the real trade site.

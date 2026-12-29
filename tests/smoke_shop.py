@@ -237,4 +237,67 @@ for k, v in (("stash_x1", 100), ("stash_y1", 200), ("stash_x2", 650), ("stash_y2
 a.vars["shop_layout"].set("Normal")
 check(a._shop_cell({"x": 0, "y": 0, "w": 2, "h": 2}) == (125, 225), a._shop_cell({"x": 0, "y": 0, "w": 2, "h": 2}))
 check(a._shop_cell({"x": None, "y": 0}) is None, "no position")
+# ---- a busy trade site: the list shows at once, the comparisons come one by one (a player: "checking your shop" for 15 minutes, 29 Dec 2026) ----
+class Busy:
+    """The trade site with a clock that jumps. Other pages of the app asked `before` times, one each `every` seconds."""
+    def __init__(self, n, sellers, before, every):
+        self.t, self.n, self.sellers, self.asked, self.brake = 1e5, n, sellers, 0, TR.Brake()
+        for i in range(before)[::-1]:
+            self.brake.sent(self.t - 1 - i * every)
+        self.client = TR.TradeClient("x", opener=self.open, sleep=self.sleep, clock=lambda: self.t, brake=self.brake)
+    def sleep(self, s): self.t += s
+    def open(self, req, timeout=0):
+        self.t += .4; self.asked += 1
+        if "/search/" in req.full_url:
+            mine = b"account" in req.data
+            got = {"id": "q", "total": 9, "result": [f"{'m' if mine else 'o'}{i}" for i in range(self.n if mine else self.sellers)]}
+        else:
+            got = {"result": [listing(i, "Me#1234" if i[0] == "m" else i, 50, "chaos", dict(RARE, name=f"Item {i}")) for i in req.full_url.split("/fetch/")[1].split("?")[0].split(",")]}
+        r = _io.BytesIO(json.dumps(got).encode()); r.headers = {}
+        return r
+import io as _io
+def busy_check(n, sellers, before, every, folder=None, keep=None, manual=True):
+    site, said, saved = Busy(n, sellers, before, every), [], []
+    a.shop_state = keep or SH.ShopState(folder); a._shop_busy = False; a._market = lambda: (None, site.client); a._conv_known = lambda: (lambda p: float(p["amount"]))
+    class Now(_th.Thread):
+        def start(self): self.run()
+    old, m.threading.Thread, oldclock, SH.clock, t0 = m.threading.Thread, Now, SH.clock, (lambda: site.t), site.t
+    put, a.q.put = a.q.put, lambda msg: (said.append((site.t - t0, msg)), saved.append(len(json.load(open(folder + "/shop.json"))["markets"]) if folder and os.path.exists(folder + "/shop.json") else None))
+    try: a._shop_check(manual=manual)
+    finally: m.threading.Thread, SH.clock, a.q.put = old, oldclock, put
+    return site, said, saved
+import threading as _th
+keepers = a._conv_known, a._market
+d7 = tempfile.mkdtemp(); site, said, saved = busy_check(20, 1, 26, 35, d7)
+kinds = [x[1][0] for x in said]; at = {k: next(t for t, x in said if x[0] == k) for k in kinds}
+check(at["shop_list"] < 10, ("the list is there after seconds, not after all the comparing", at))
+check(at["shop_result"] < 420, ("and the check ends after minutes, not after twenty", at))
+steps = [x[1][1:] for x in said if x[1][0] == "shop_step"]; done = len(a.shop_state.markets)
+check(steps and steps[0] == (1, 8) and 1 <= done < 8 and len(steps) == done, ("one line for each it compares", steps, done))
+nth = [n for (t, x), n in zip(said, saved) if x[0] == "shop_step"]; check(nth == list(range(len(nth))), ("each one is saved at once", nth)); check(len(SH.ShopState(d7).markets) == done, "and still there after a restart")
+# the next check goes on with the others, and never starves: at least one more each time
+for _ in range(3):
+    was = len(a.shop_state.markets); busy_check(20, 1, 26, 35, d7, a.shop_state); check(len(a.shop_state.markets) > was, ("the next check goes on where this one stopped", was, len(a.shop_state.markets)))
+site, said, _s = busy_check(20, 5, 0, 0); check(len(a.shop_state.markets) == 8 and said[-1][0] < 90, ("with room at the trade site: all eight, as before", len(a.shop_state.markets), said[-1][0]))
+check(busy_check(5, 5, 0, 0)[0].asked <= 12, "no more requests than before")
+site, said, _s = busy_check(60, 5, 26, 35); reads = [x[1:] for t, x in said if x[0] == "shop_read"]; check(reads[:2] == [(10, 60), (20, 60)], ("a long list says how far it is", reads))
+# what the page says meanwhile
+a.shop_state = SH.ShopState(None); long_ = dict(fresh(amount=50, currency="chaos"), id="p9", indexed="2026-12-01T10:00:00Z")
+a._shop_list([long_], [], 1, "League", {"p9"}); got = a.shop_rows[0]; check(got["status"] == "unknown" and got["new"] is None and got["reason"] == "gets compared now", ("no lower price before it's compared: the reprice key would type it", got["status"], got["new"]))
+a._shop_show([long_], [], 1, "League", True); check(a.shop_rows[0]["status"] == "slow" and a.shop_rows[0]["new"] == 45, "the check is over: the rule for what doesn't sell, as before")
+rows_ = [dict(fresh(amount=50, currency="chaos"), id=f"p{i}") for i in range(3)]; a._shop_busy = True; a.shop_state = SH.ShopState(None); told = []
+AL_, m.AL.send = m.AL.send, lambda *x, **k: told.append(x[2]); [a.vars[k].set(True) for k in ("shop_alert_sold", "shop_alert_under", "shop_alert_slow")]
+note = lambda: a.sh_note.config.call_args_list[-1][1]["text"]
+a._shop_list(rows_, [{"id": "z", "title": "Old Ring", "amount": 2, "currency": "divine"}], 3, "League", {"p0", "p1"})
+check(a._shop_busy and len(a.shop_rows) == 3 and "3 listed in League" in note(), ("the list shows while it still compares", note()))
+check([r["reason"] for r in a.shop_rows] == ["gets compared now", "gets compared now", "comes at one of the next checks"], [r["reason"] for r in a.shop_rows])
+check(len(told) == 1 and "Old Ring" in told[0], ("sold is told at once", told))
+a._shop_step(2, 8); check("Comparing 2 of 8" in note() and "wait" in note(), note())
+a.shop_state.markets["p0"] = {"ts": 1, "mk": {"label": "x", "total": 5, "min": 30.0, "low": 30.0, "n": 3, "fixed": False}, "odd": 0, "own": None}
+a._shop_step(3, 8); check(next(r for r in a.shop_rows if r["id"] == "p0")["status"] == "undercut" and len(told) == 1, "a comparison shows as soon as it's there; its alert comes at the end")
+a._shop_show(rows_, [], 3, "League", True); check(not a._shop_busy and "2 not compared yet" in note() and "Check now" in note(), note()); check(len(told) == 2 and "Undercut" in told[1] and "Old Ring" not in told[1], told)
+check(all(r["reason"] == "comes at one of the next checks" for r in a.shop_rows if r["id"] != "p0"), "nothing is still being compared")
+a._shop_show([dict(r, indexed="2026-12-01T10:00:00Z") for r in rows_], [], 3, "League", True); check("2 not compared yet" in note(), ("one that is listed for long counts, too", note()))
+a.vars["shop_watch"].set(True); a._shop_show(rows_, [], 3, "League", True); check("next checks" in note() and "Check now" not in note(), note()); a.vars["shop_watch"].set(False)
+m.AL.send = AL_; a._conv_known, a._market = keepers
 print(f"{ok} checks passed")

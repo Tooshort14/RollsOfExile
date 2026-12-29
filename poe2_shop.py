@@ -4,11 +4,14 @@ import datetime
 import json
 import os
 import re
+import time
 import urllib.parse
 
 import poe2_trade as TR
 
 ENOUGH = 3                    # different sellers needed before a market price counts (TR.MIN_SELLERS)
+LONG = 120                    # seconds: a check that has to wait for the trade site starts no new comparison after that, the next check goes on
+clock = time.monotonic
 COMPARE = "securable"         # compare with instant-buyout listings (what buyers can actually buy right away)
 
 
@@ -22,8 +25,8 @@ def my_query(account):
             "sort": {"indexed": "desc"}}
 
 
-def listings(client, query, league, n=100):
-    """(total, raw fetch results) for a trade query: one search, then fetches of 10 ids each."""
+def listings(client, query, league, n=100, told=None):
+    """(total, raw fetch results) for a trade query: one search, then fetches of 10 ids each. told(read so far, of how many): after each fetch but the last."""
     lg = urllib.parse.quote(league)
     res = client._req(f"{TR.TRADE_API}/search/poe2/{lg}", query)
     ids = (res.get("result") or [])[:n]
@@ -31,6 +34,8 @@ def listings(client, query, league, n=100):
     for i in range(0, len(ids), 10):
         got = client._req(f"{TR.TRADE_API}/fetch/{','.join(ids[i:i + 10])}?query={res.get('id', '')}&realm=poe2")
         out += [r for r in (got.get("result") or []) if r]
+        if told and i + 10 < len(ids):
+            told(i + 10, len(ids))
     return res.get("total", len(ids)), out
 
 
@@ -93,6 +98,22 @@ def mod_count(item):
     lines = [m for key in ("fracturedMods", "explicitMods", "desecratedMods") for m in item.get(key) or [] if isinstance(m, dict)]
     named = [[(x.get("name"), str(x.get("tier") or "")) for x in m.get("mods") or [] if isinstance(x, dict) and x.get("name")] for m in lines]
     return max(len(set().union(*named)) if named and all(named) else len(lines), 0)
+
+
+def compare_all(state, todo, ask, step):
+    """Compares these listings, one after the other: ask(row) gives what state.markets keeps of it, step(k, n) says before each one where it is. Each is saved at once: one
+    can take minutes when the trade site makes the app wait. True when it ended early (the site asked for a break, or LONG is over): the next check starts with the others."""
+    start = clock()
+    for k, r in enumerate(todo):
+        if k and clock() - start >= LONG:
+            return True
+        step(k + 1, len(todo))
+        try:
+            state.markets[r["id"]] = ask(r)
+        except TR.RateLimited:
+            return True
+        state.save()
+    return False
 
 
 def compare_queries(row, pct=85):
