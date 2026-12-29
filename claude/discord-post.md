@@ -33,3 +33,8 @@ Keep it airy: most people read it on a phone. No bare links: `[words](<link>)` i
 
 Some players helped but don't want to be named. Before you name anyone, here or in notes, code, commit messages or release texts, look in
 `claude/private/no_credit.md`. It's only on the owner's side, never on GitHub. If it isn't there, ask the owner first.
+
+## Where the two texts go (owner, 28 Dec 2026)
+
+- **The thread's main post:** the announcement above. He edits it with every release, so it always has the newest patch notes, the editions, the notes and the links.
+- **His first comment under it (12/14/26, 11:07 AM):** the list in `claude/discord-first-post.txt`, what Safe and Full do. It sits right below the main post, so it repeats nothing from there.
