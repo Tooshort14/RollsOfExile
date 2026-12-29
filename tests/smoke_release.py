@@ -111,6 +111,8 @@ check("tools/check_build.py --start" in read(".github", "workflows", "windows-te
 # what players read before they click Update ("What's new" in the app, the release's page): the notes of this very version, on top of the virus scan
 version = re.search(r'^APP_VERSION = "([\d.]+)"', read("poe2_roller.py"), re.M).group(1); notes = read("docs", "whats-new.md").replace("\r\n", "\n"); put = next(i for i, x in enumerate(steps) if "docs/whats-new.md" in x)
 check(notes.startswith(f"### New in {version}\n") and len(notes) < 3000, ("docs/whats-new.md is about this version, and short", version, notes[:40], len(notes)))
+first = read("claude", "discord-first-post.txt").replace("\r\n", "\n")
+check(first.startswith("(This post will remain updated)\n") and len(first) < 2000 and all(x in first for x in ("### Safe", "### Full", "ban risk", "Not affiliated")), ("the first post of the Discord thread: its first line, both editions, the warning, Discord's limit", len(first)))
 check(at("virus_scan.ps1")[0] < put < at("action-gh-release")[0] and "continue-on-error: true" in steps[put] and "body_path: dist/scan.md" in steps[at("action-gh-release")[0]], "it goes in before the release is published, and can't stop it")
 shutil.rmtree(out)
 print(ok, "checks passed")

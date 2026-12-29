@@ -57,8 +57,11 @@ also help the owner think of new ideas, so they matter as much as the answers.
    and start it with `Start_RollsOfExile.bat`. Do this without being asked. If the PC can't be reached, say so.
 7. **Report.** What changed, what was tested and the result, what was NOT tested (say "not tried in the game"
    when true), and any other problems found.
+8. **The list on Discord** (owner, 28 Dec 2026). With every release, check `claude/discord-first-post.txt`: the first post of
+   his thread, with the most important things Safe and Full do for people. Changed? Update it (drop the least important line to
+   stay under 2,000 characters, keep its first line) and give him the whole text to paste. No change? Say so in one line.
 
-Done means all seven steps are finished or the report says which one wasn't and why.
+Done means all eight steps are finished or the report says which one wasn't and why.
 
 ## Ask first, every time
 
@@ -125,7 +128,7 @@ Read these when the task needs them:
 | Game patch, rebuilding data | `.claude/skills/patch-day/SKILL.md` (the owner types `/patch-day`) |
 | Roll weights | `claude/project-notes.md`: search "Roll weights" |
 | Releases, updater, the PC test setup | `claude/project-notes.md`: search "Releases", "Updater", "claude_test" |
-| A Discord announcement | `claude/discord-post.md`: the fixed text, and where the patch notes go |
+| A Discord announcement | `claude/discord-post.md`: the fixed text, and where the patch notes go. The first post of the thread: `claude/discord-first-post.txt` |
 | Linux and Mac (Safe only) | the top of `poe2_desktop.py`; `claude/project-notes.md`: search "Linux and Mac" |
 | Finding orbs on screen, lessons from the PoE1 app | `claude/roller-handoff.md` |
 
