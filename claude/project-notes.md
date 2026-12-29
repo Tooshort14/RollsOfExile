@@ -1493,4 +1493,9 @@ gives one answer on top ("Craft it, then sell it", "Sell it now, or gamble", "Se
   - 21 real orbs with it: 115 a minute, the start counted in, no pause. Before: 15 orbs at 64 a minute, one pause of 5.7 s. No unsure roll came up in the 21, so a test copy treated three more real
     rolls as unsure: .63 s each instead of 5.7.
   - A roll that the stack confirms at once ("alike") counts against Fast mode only when fewer than two good ones came before it.
+  - *The released 0.28.1 in the game (29 Dec 2026, a weak Claymore):* 337 Chaos. Fast mode 309 of them, at 4 a second and with no limit, My regex and picked stats: 11 real unsure rolls, .62 to .63 s each, no
+    pause; the longest run 172 orbs in 62 s, stopped by itself when the stack was empty. The normal way 20 orbs in 20 s, orb kept in hand 8 in 7 s, every read .69 s or less. 4 hits, all stopped at once.
+  - *Does the light tell the truth?* Two runs without a hit (32 orbs, about 1 in 500) looked wrong and weren't: 96 searches with "|" on the real item and 8 rolls read after every orb, light and text agreed 104 of 104 times.
+- **My regex: the item after a run (29 Dec 2026, found in that test; not released yet).** The card kept the item a run started with, so a new search could say "The item itself matches this already" about stats that were gone.
+  A new search now goes by the last item read, when it has the same base (`RegexGoal._item_now`). The run itself was always right: it reads the item first. Test: smoke_regex_runs.
 - **Exiled Exchange 2 and F9 (found on the owner's PC, 28 Dec 2026):** its default F9 types /exit into the chat, and ours starts a run. With both programs open, F9 logs the player out. Nothing built yet.

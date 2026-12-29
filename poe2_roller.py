@@ -19710,6 +19710,7 @@ class RegexGoal(SearchBox):
     def __init__(self, app, parent, kind):
         super().__init__(app, kind)
         self.item = None                          # the copied item the odds go by (Test on item, or a run's first read)
+        self._item_for = ""                       # the search it was read for
         self.rec, self.status, self.mean, self.res, self.shown, self.tag_note = None, "", None, None, [], ""
         self.found = self.cost = self.tip_text = self.base_used = ""
         self._known, self._others, self._kinds, self.same_base = {}, {}, {}, False
@@ -19814,8 +19815,19 @@ class RegexGoal(SearchBox):
         if self.kind != "wr" and info["item_class"] in self.app.pool.data:
             self.app.vars[f"{self.kind}_rx_cls"].set(info["item_class"])
             self.app.vars[f"{self.kind}_rx_base"].set(AX.find_base(text, info, self.app.pool) or "")
-        self.item = text
+        self.item, self._item_for = text, self.text()
         self.refresh()
+
+    def _item_now(self):
+        """The odds of a run stay those of the item it started with. Another search asks about the item as it is now: the run changed it."""
+        now, old = (self.app.views.get(self.kind) or {}).get("item"), self.item
+        if self.text() == self._item_for:
+            return
+        self._item_for = self.text()
+        if old and now and now != old:
+            is_ = lambda text: (AX.parse_item(text)["item_class"], AX.find_base(text, AX.parse_item(text), self.app.pool))
+            if is_(now) == is_(old):
+                self.item = now
 
     def base_changed(self):
         self.item = None
@@ -19917,6 +19929,7 @@ class RegexGoal(SearchBox):
 
     def _start(self, thread=False):
         self._job = None
+        self._item_now()
         seq, search, A, V, k = self._seq, self.search(), self.app, self.app.vars, self.kind
         if search is None:
             self._show(seq, None, None, {})
