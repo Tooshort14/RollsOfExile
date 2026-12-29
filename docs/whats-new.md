@@ -1,3 +1,15 @@
+### New in 0.29.0
+
+**A guide in the app**
+- **New page, Guide:** how to earn currency with the app, step by step. Sell what you have, craft something that pays, small steady swaps, your own gear, faster maps, and how to read the numbers.
+- **Show me:** opens the right page and puts a gold frame around the button. It never clicks: you do.
+- **One craft from start to finish,** with the average cost and the unlucky one.
+- **New to crafting?** The last chapter explains prefixes, tiers and orbs in a few minutes.
+- **Something doesn't work?** The usual problems and what fixes them are in there, and you can search the whole guide.
+
+**Chaos spam**
+- **Fixed:** after a run, a new search in My regex could say "The item itself matches this already" about stats that were gone. The rolling itself was never wrong.
+
 ### New in 0.28.1
 
 **Fast mode of Chaos spam**

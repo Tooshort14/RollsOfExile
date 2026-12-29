@@ -32,7 +32,7 @@ If Windows says "Windows protected your PC", click "More info" and then "Run any
 
 In the game: use Windowed Fullscreen.
 
-New here? On the Chaos spam tab, click "Setup wizard": it walks you through every screen position.
+New here? Open the Guide page: it shows you step by step how to set the app up and earn currency with it.
 
 
 ON A MAC

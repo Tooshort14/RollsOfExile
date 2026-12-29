@@ -55,6 +55,7 @@ import poe2_trust as TU
 import poe2_keys as KY
 import poe2_plus_four as P4
 import poe2_ready as RD
+import poe2_handbook as HB
 import poe2_desktop as DK
 import poe2_ears as EA
 import poe2_engine as EN
@@ -102,7 +103,7 @@ except Exception as _e:          # pragma: no cover - depends on the PC
 APP_NAME = "Rolls of Exile Safe" if SAFE else "Rolls of Exile"
 TAGLINE = "Your crafting buddy for PoE2."
 FORMERLY = "Formerly PoE2 Roller"           # shown for a few releases after the rename (2026-12-20)
-APP_VERSION = "0.28.1"
+APP_VERSION = "0.29.0"
 IS_MAC = sys.platform == "darwin"
 IS_WIN = sys.platform.startswith("win")
 COPY_KEYS = ("command", "alt", "c") if IS_MAC else ("ctrl", "alt", "c")   # PoE2's advanced item copy
@@ -546,6 +547,7 @@ DEFAULTS = {
     "g_box_view": "low",             # Craft planner stats box: low / best / range / build
     "game_lang": "English",          # the game's language, as the last copied item had it
     "app_lang": "English",           # what the pages show stats and items in (poe2_screen.LANGUAGES)
+    "hb_home": True,                 # Home: the line that leads new players to the Guide page
     "app_lang_asked": False,         # the bar that asks a player with a Korean game was answered
     "lang_learned": "{}",            # item types / bases the user named once (localized -> English, JSON)
     "queue_jobs": "[]",              # Craft queue (removed 2026-12-20): kept so saved settings stay as they are
@@ -1050,11 +1052,11 @@ def tipped(parent, cls, tip, **kw):
 # The sidebar: sections in their colour, and which section each page sits in.
 NAV_SECTIONS = (("craft", "CRAFT", ACCENT), ("items", "ITEMS", BLUE), ("market", "MARKET", GREEN),
                 ("trade", "TRADE & MAPS", SUFFIX_C))
-NAV_ICONS = {"Home": "⌂", "Chaos spam": "◈", "Transmute & Augment": "✧", "Waystone roller": "⬢", "Forgemaster's Bench": "⚒",
+NAV_ICONS = {"Home": "⌂", "Guide": "?", "Chaos spam": "◈", "Transmute & Augment": "✧", "Waystone roller": "⬢", "Forgemaster's Bench": "⚒",
              "Craft planner": "⎔", "Custom route": "✎", "Item check": "◎", "Appraise": "⚖", "Vaal": "Ψ", "Stash scanner": "▦", "Stash sweep": "▦", "Search regex": DK.sign("⌕"),
              "Build": "⚔", "Upgrades": "▲", "Prices": "◆", "Net worth": "◔", "Sales": "✉", "My shop": "¤",
              "Map tracker": DK.sign("⌖"), "Hotkeys": "⌨", "Is it safe?": "✓", "Settings": "⚙"}
-NAV_PAGES = {"Home": "top", "Chaos spam": "craft", "Transmute & Augment": "craft", "Waystone roller": "craft",
+NAV_PAGES = {"Home": "top", "Guide": "top", "Chaos spam": "craft", "Transmute & Augment": "craft", "Waystone roller": "craft",
              "Forgemaster's Bench": "craft", "Craft planner": "craft", "Custom route": "craft",
              "Item check": "items", "Appraise": "items", "Vaal": "items", "Stash scanner": "items", "Stash sweep": "items", "Search regex": "items", "Build": "items", "Upgrades": "items",
              "Prices": "market", "Net worth": "market",
@@ -2148,6 +2150,8 @@ class App(tk.Tk):
         s.map("Accent.TButton", background=[("active", "#4d3d22"), ("disabled", CARD)],
               foreground=[("disabled", MUTED)])
         s.configure("Small.TButton", padding=(8, 1), font=("Segoe UI", 8))
+        s.configure("Show.TButton", background=CARD, foreground=ACCENT, padding=(10, 2), font=("Segoe UI", 9), borderwidth=1, bordercolor=ACCENT, focusthickness=0)
+        s.map("Show.TButton", background=[("active", "#3a2f1b")])
         s.configure("Hero.TButton", background=ACCENT, foreground="#14161a", padding=(18, 9),
                     borderwidth=1, bordercolor="#e6c47a", focusthickness=0, font=("Segoe UI", 10, "bold"))
         s.map("Hero.TButton", background=[("active", "#e0bd78"), ("disabled", CARD)],
@@ -2395,6 +2399,7 @@ class App(tk.Tk):
         self.tabs.pack(fill="both", expand=True)
         self.tabs.bind("<<NotebookTabChanged>>", lambda e: self._tab_changed())
         self._build_home_tab()
+        self._build_handbook_tab()
         self._build_chaos_tab()
         self._build_ta_tab()
         self._build_guide_tab()
@@ -3628,14 +3633,15 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         hero.grid(row=0, column=0, sticky="ew", pady=(0, 18))
         hero.bind("<Configure>", lambda e: self._home_hero())
         self.home_hero = hero
+        self._home_guide_row(root)
         tiles = tk.Frame(root, bg=BG)
-        tiles.grid(row=1, column=0, sticky="ew")
+        tiles.grid(row=2, column=0, sticky="ew")
         for i in range(4):
             tiles.columnconfigure(i, weight=1, uniform="tile")
         for i, (name, desc) in enumerate(self.SAFE_TILES if SAFE else self.HOME_TILES):
             self._home_tile(tiles, i // 4, i % 4, name, desc)
         strip = tk.Frame(root, bg=BG)
-        strip.grid(row=2, column=0, sticky="ew", pady=(18, 0))
+        strip.grid(row=3, column=0, sticky="ew", pady=(18, 0))
         for i in range(4):
             strip.columnconfigure(i, weight=1, uniform="stat")
         self.home_stats = {}
@@ -3650,8 +3656,240 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             tk.Label(card.inner, text=label, bg=CARD, fg=color, font=("Segoe UI", 9), anchor="w").pack(anchor="w")
             self.home_stats[key] = v
         tk.Label(root, text=GGG_NOTICE, bg=BG, fg=MUTED, font=("Segoe UI", 8), anchor="w").grid(
-            row=3, column=0, sticky="w", pady=(14, 0))
+            row=4, column=0, sticky="w", pady=(14, 0))
         self.after(1500, self._home_tick)
+
+    def _home_guide_row(self, root):
+        """New players: one line that leads to the Guide page, until they hide it."""
+        card = self.hb_home_row = RoundCard(root, padding=(14, 8))
+        card.grid(row=1, column=0, sticky="ew", pady=(0, 18))
+
+        def hide():
+            self.vars["hb_home"].set(False)
+            card.grid_remove()
+            self._save_config(quiet=True)
+        ttk.Button(card.inner, text="Hide this", style="Small.TButton", command=hide).pack(side="right", padx=(10, 0))
+        ttk.Button(card.inner, text=HB.HOME_BUTTON, style="Accent.TButton", command=lambda: self._hb_open("start", show=True)).pack(side="right", padx=(14, 0))
+        lb = tk.Label(card.inner, text="New here? The guide shows you step by step how to set the app up and earn currency with it.", bg=CARD, fg=TEXT,
+                      font=("Segoe UI", 10), anchor="w", justify="left")
+        lb.pack(side="left", fill="x", expand=True)
+        wraps_in(lb)
+        if not self.vars["hb_home"].get():
+            card.grid_remove()
+
+    # ---------- the Guide page (its text: poe2_handbook) ----------
+    HB_MARK = {"why": ("Why?", ACCENT), "tip": ("Tip", GREEN), "careful": ("Careful", ORANGE)}
+
+    def _build_handbook_tab(self):
+        root = self._tab("Guide")
+        self._hb_page = self.tabs._pages[-1]["widget"]
+        root.columnconfigure(1, weight=1)
+        head = tk.Frame(root, bg=BG)
+        head.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 14))
+        self._head(head, "Guide", "Pick what you want to do. \"Show me\" opens the right page and marks the button. You click it yourself.", section="START HERE")
+        side = RoundCard(root)
+        side.grid(row=1, column=0, sticky="nw", padx=(0, 14))
+        ttk.Label(side.inner, text="Search the guide", style="Muted.TLabel").pack(anchor="w")
+        self.hb_find = tk.StringVar(value="")
+        ttk.Entry(side.inner, textvariable=self.hb_find, width=24).pack(fill="x", pady=(4, 10))
+        self._hb_book, self._hb_at, self._hb_job, self._hb_names = HB.chapters(SAFE, COPY_NAME), "start", None, {}
+        for n, c in enumerate(self._hb_book, 1):
+            last = c is self._hb_book[-1]
+            row = tk.Frame(side.inner, bg=CARD, cursor="hand2")
+            row.pack(fill="x", pady=(8 if last else 0, 0))
+            bar = tk.Frame(row, bg=CARD, width=3)
+            bar.pack(side="left", fill="y")
+            lb = tk.Label(row, text=c.short if last else f"{n}.  {c.short}", bg=CARD, fg=MUTED, font=("Segoe UI", 10), anchor="w", padx=8, pady=4)
+            lb.pack(side="left", fill="x", expand=True)
+            for w in (row, lb):
+                w.bind("<Button-1>", lambda e, i=c.id: self._hb_open(i))
+            self._hb_names[c.id] = (row, bar, lb)
+        self.hb_body = tk.Frame(root, bg=BG)
+        self.hb_body.grid(row=1, column=1, sticky="new")
+        self._hb_edges, self._hb_texts, self._hb_rows, self._hb_ring_job, self._hb_on = [], [], {}, None, ""
+        self._hb_back = ttk.Button(self.tabs.body, text="←  Back to the guide", style="Accent.TButton", command=lambda: self.tabs.select(self._hb_page))
+        self._hb_later = tk.Label(self.tabs.body, text="It shows up here after the steps before it in the guide.", bg="#3a2f1b", fg=TEXT, font=("Segoe UI", 10), padx=12, pady=8,
+                                  highlightthickness=1, highlightbackground=ACCENT)
+        self.hb_find.trace_add("write", lambda *_: self._hb_typed())
+        self._hb_draw()
+
+    def _hb_typed(self):
+        if self._hb_job:
+            self.after_cancel(self._hb_job)
+        self._hb_job = self.after(200, lambda: (self._hb_draw(), self._refit_page(self.hb_body)))
+
+    def _hb_open(self, chapter, block=None, show=False):
+        """A chapter, from its start or at one of its blocks."""
+        self._hb_at = chapter
+        if self.hb_find.get():
+            self.hb_find.set("")
+        self._hb_draw()
+        if show:
+            self.tabs.select(self._hb_page)
+        self.update_idletasks()
+        self._hb_page._fit()
+        self._hb_page.canvas.yview_moveto(0)
+        if block is not None:
+            self.after(60, lambda: self._hb_to(self._hb_rows.get(block)))
+
+    def _hb_to(self, w):
+        """Scroll the Guide page to one of its blocks."""
+        if w is not None and w.winfo_exists():
+            box = self._hb_page.box
+            self._hb_page.canvas.yview_moveto(max(0, w.winfo_rooty() - box.winfo_rooty() - grown(80)) / max(1, box.winfo_height()))
+
+    def _hb_draw(self):
+        if self._hb_job:
+            self.after_cancel(self._hb_job)
+            self._hb_job = None
+        for w in self.hb_body.winfo_children():
+            w.destroy()
+        self._hb_texts, self._hb_rows = [], {}
+        asked = self.hb_find.get().strip()
+        for i, (row, bar, lb) in self._hb_names.items():
+            on = i == self._hb_at and not asked
+            for w in (row, lb):
+                w.config(bg=FIELD if on else CARD)
+            bar.config(bg=ACCENT if on else CARD)
+            lb.config(fg=TEXT if on else MUTED)
+        self._hb_found(asked) if asked else self._hb_chapter()          # no update_idletasks here: while the window is being built, the menu would measure itself too early
+
+    def _hb_text(self, parent, words, fg=TEXT, font=("Segoe UI", 10), bg=CARD, **pack):
+        lb = tk.Label(parent, text=words, bg=bg, fg=fg, font=font, anchor="w", justify="left", bd=0)
+        lb.pack(fill="x", **pack)
+        wraps_in(lb, most=grown(780))
+        self._hb_texts.append(lb)
+        return lb
+
+    def _hb_chapter(self):
+        n = next(i for i, c in enumerate(self._hb_book) if c.id == self._hb_at)
+        c, body, names = self._hb_book[n], self.hb_body, {x.id: x.title for x in self._hb_book}
+        self._hb_text(body, c.title, font=("Segoe UI Semibold", 16), bg=BG)
+        self._hb_text(body, c.intro, MUTED, bg=BG, pady=(2, 12))
+        inner, step, under = None, 0, False
+        for i, b in enumerate(c.blocks):
+            under = b.kind == "bullet" and (under or i and c.blocks[i - 1].kind == "step" and c.blocks[i - 1].text.endswith(":"))       # the answers to a step
+            if b.kind == "head":
+                card = RoundCard(body)
+                card.pack(fill="x", pady=(0, 12))
+                inner, step = card.inner, 0
+                self._hb_rows[i] = self._hb_text(inner, b.text, font=("Segoe UI Semibold", 12), pady=(0, 6))
+                continue
+            row = self._hb_rows[i] = tk.Frame(inner, bg=CARD)
+            row.pack(fill="x", pady=(4, 4), padx=(grown(24) if under else 0, 0))
+            if b.kind in self.HB_MARK:
+                name, color = self.HB_MARK[b.kind]
+                tk.Frame(row, bg=color, width=3).pack(side="left", fill="y", padx=(0, 10))
+                tk.Label(row, text=name, bg=CARD, fg=color, font=("Segoe UI Semibold", 10), bd=0).pack(side="left", anchor="n", padx=(0, 8))
+            elif b.kind in ("step", "bullet"):
+                step += b.kind == "step"
+                tk.Label(row, text=str(step) if b.kind == "step" else "•", bg=CARD, fg=ACCENT, font=("Segoe UI Semibold", 10), width=2, anchor="w", bd=0).pack(side="left", anchor="n", padx=(0, 6))
+            side = tk.Frame(row, bg=CARD)
+            side.pack(side="left", fill="x", expand=True)
+            if b.kind == "word":
+                name, _, what = b.text.partition(": ")
+                left = tk.Frame(side, bg=CARD, width=grown(180), height=1)
+                left.pack(side="left", fill="y")
+                tk.Label(left, text=name + ":", bg=CARD, fg=ACCENT, font=("Segoe UI Semibold", 10), anchor="w", bd=0).place(x=0, y=0)
+                right = tk.Frame(side, bg=CARD)
+                right.pack(side="left", fill="x", expand=True)
+                self._hb_text(right, what)
+            else:
+                self._hb_text(side, b.text)
+            if b.show:
+                ttk.Button(side, text="Show me", style="Show.TButton", command=lambda s=b.show: self._hb_show(*s)).pack(anchor="w", pady=(6, 2))
+            if b.go:
+                ttk.Button(side, text=f"Read: {names[b.go]}", style="Show.TButton", command=lambda i=b.go: self._hb_open(i)).pack(anchor="w", pady=(6, 2))
+        foot = tk.Frame(body, bg=BG)
+        foot.pack(fill="x")
+        if n:
+            ttk.Button(foot, text=f"←  {self._hb_book[n - 1].title}", command=lambda: self._hb_open(self._hb_book[n - 1].id)).pack(side="left")
+        if n + 1 < len(self._hb_book):
+            ttk.Button(foot, text=f"{self._hb_book[n + 1].title}  →", style="Accent.TButton", command=lambda: self._hb_open(self._hb_book[n + 1].id)).pack(side="right")
+        self._hb_text(body, "Every price, cost and chance in this guide is an estimate. " + GGG_NOTICE, MUTED, ("Segoe UI", 8), BG, pady=(14, 0))
+
+    def _hb_found(self, asked):
+        """Where the guide says it. A click opens the chapter at that place."""
+        hits, most = HB.search(self._hb_book, asked), 25
+        self._hb_text(self.hb_body, f"{len(hits)} place{'s' if len(hits) != 1 else ''} in the guide" if hits else "Nothing found. Try one word, for example price, orb or update.",
+                      font=("Segoe UI Semibold", 12), bg=BG, pady=(0, 10))
+        for c, under, i in hits[:most]:
+            card = RoundCard(self.hb_body)
+            card.pack(fill="x", pady=(0, 8))
+            self._hb_text(card.inner, c.title + ("" if under == c.title else f"  ·  {under}"), ACCENT, ("Segoe UI Semibold", 10))
+            self._hb_text(card.inner, c.blocks[i].text, pady=(2, 0))
+            for w in (card, card.inner, *card.inner.winfo_children()):
+                w.bind("<Button-1>", lambda e, c=c, i=i: self._hb_open(c.id, i))
+                w.configure(cursor="hand2")
+        if len(hits) > most:
+            self._hb_text(self.hb_body, f"And {len(hits) - most} more: add a word to find the right one.", MUTED, bg=BG)
+
+    def _hb_show(self, page, button):
+        """Opens a page and puts a gold frame around one of its buttons. Only that: the player clicks it. Returns the button, or None when it isn't there."""
+        self._hb_clear()
+        p = next((p for p in self.tabs._pages if p["text"] == page and not p["hidden"]), None)
+        if p is None:
+            return None
+        self._hb_on = page
+        self.tabs.select(p["widget"])
+        self._hb_back.place(relx=1, rely=1, x=-28, y=-18, anchor="se")
+        self._hb_back.lift()
+        self.update_idletasks()
+
+        def walk(w):
+            for c in w.winfo_children():
+                yield c
+                yield from walk(c)
+
+        def said(w):
+            try:
+                return str(w.cget("text"))
+            except tk.TclError:
+                return ""
+        there = [(w, said(w)) for w in walk(p["widget"].inner) if w.winfo_manager()]
+        w = next((w for w, t in there if t == button), None) or next((w for w, t in there if t.startswith(button)), None)
+        if w is None:
+            return None
+        up = w
+        while up is not p["widget"].inner and up.winfo_manager():
+            up = up.master
+        if up is not p["widget"].inner:                 # some cards show up only when there's something in them
+            self._hb_later.place(relx=1, rely=1, x=-28, y=-18 - self._hb_back.winfo_reqheight() - 8, anchor="se")
+            self._hb_later.lift()
+            return w
+        self._hb_edges = [tk.Frame(p["widget"].inner, bg=ACCENT) for _ in range(4)]
+        self._hb_ring(p["widget"], w, 0)
+        return w
+
+    def _hb_ring(self, page, w, n):
+        """The gold frame: blinks three times, stays a few seconds, goes. Measured again each time, because a page that was just opened still moves."""
+        self._hb_ring_job = None
+        if n > 24 or not self._hb_edges or not w.winfo_exists():
+            return self._hb_clear(back=False)
+        if n < 3:
+            page._fit()
+            y, high, sees = w.winfo_rooty() - page.box.winfo_rooty(), page.box.winfo_height(), page.canvas.winfo_height()
+            page.canvas.yview_moveto(max(0, y - sees // 3) / max(1, high))
+            self.update_idletasks()
+        gap, thick = 6, 3
+        x, y = w.winfo_rootx() - page.inner.winfo_rootx() - gap, w.winfo_rooty() - page.inner.winfo_rooty() - gap
+        wide, high = w.winfo_width() + 2 * gap, w.winfo_height() + 2 * gap
+        for e, (ex, ey, ew, eh) in zip(self._hb_edges, ((x, y, wide, thick), (x, y + high - thick, wide, thick), (x, y, thick, high), (x + wide - thick, y, thick, high))):
+            e.config(bg=BORDER if n in (3, 5, 7) else ACCENT)
+            e.place(x=ex, y=ey, width=ew, height=eh)
+            e.lift()
+        self._hb_ring_job = self.after(60 if n < 3 else 300, lambda: self._hb_ring(page, w, n + 1))
+
+    def _hb_clear(self, back=True):
+        if self._hb_ring_job:
+            self.after_cancel(self._hb_ring_job)
+            self._hb_ring_job = None
+        for e in self._hb_edges:
+            e.destroy()
+        self._hb_edges = []
+        if back:
+            self._hb_back.place_forget()
+            self._hb_later.place_forget()
 
     def _home_hero(self):
         c = self.home_hero
@@ -16794,6 +17032,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             self._name_copy_keys()
         except tk.TclError:                              # a text that went away meanwhile
             pass
+        if page != self.__dict__.get("_hb_on", page):
+            self._hb_on = ""
+            self._hb_clear()
         if page == "Prices" and not getattr(self, "_mk_fetching", False):
             self._mk_fetching = True                     # once: the prices when there are none yet, and which leagues there are
             if self.book.prices:

@@ -1498,4 +1498,10 @@ gives one answer on top ("Craft it, then sell it", "Sell it now, or gamble", "Se
   - *Does the light tell the truth?* Two runs without a hit (32 orbs, about 1 in 500) looked wrong and weren't: 96 searches with "|" on the real item and 8 rolls read after every orb, light and text agreed 104 of 104 times.
 - **My regex: the item after a run (29 Dec 2026, found in that test; not released yet).** The card kept the item a run started with, so a new search could say "The item itself matches this already" about stats that were gone.
   A new search now goes by the last item read, when it has the same base (`RegexGoal._item_now`). The run itself was always right: it reads the item first. Test: smoke_regex_runs.
+- **Guide page (29 Dec 2026, the owner's decisions: in the app, in depth, sorted by goal, for people who know the game, basics last; not released yet).** Text: `poe2_handbook.py`, one list of blocks per
+  chapter and edition. A step's `show` = (page, the button's own text); `App._hb_show` opens the page, finds the widget by that text and frames it for a few seconds. It never clicks, so Safe has it, too.
+  - `tests/smoke_handbook.py` opens every chapter in both editions and presses every Show me: rename a button and it fails. The boots example is worked out again by the planner with `tests/handbook_prices.json` (21 Dec 2026).
+  - Cards that need a character or an item first aren't there yet: then a line says so (`_hb_later`).
+  - No `update_idletasks` while the window is being built: the menu measured itself too early and the last two pages were cut off at 1300 x 940.
+  - English only so far. Menu name and the line on Home are in Korean.
 - **Exiled Exchange 2 and F9 (found on the owner's PC, 28 Dec 2026):** its default F9 types /exit into the chat, and ours starts a run. With both programs open, F9 logs the player out. Nothing built yet.

@@ -35,7 +35,8 @@ Each edition updates itself to the same edition.
 - **Mac (new, untested):** take the zip, install Python from python.org, then double-click
   `Start_RollsOfExile.command`. See README_FIRST.txt for the permissions macOS asks for.
 
-New here? Click **Setup wizard** on the Chaos spam tab: it walks you through every screen position.
+New here? Open the **Guide** page: it shows you step by step how to set the app up and earn currency with it. In the full edition, **Setup wizard** on the Chaos spam
+tab walks you through every screen position.
 The app tells you when a new version is out and updates itself with one click. Your settings are kept.
 If it closes after an update and doesn't come back, start it yourself. Is it still the old version? Then download the new one here once: up to
 0.23.0 that happened in folders with signs like ( ) & % or letters like ü in their name.
@@ -44,6 +45,7 @@ themselves; they are identical (same SHA-256). New downloads: take the RollsOfEx
 
 ## What it does
 
+- **Guide**: how to use all of this, sorted by what you want to do, with one craft from start to finish. "Show me" opens the right page and marks the button.
 - **Chaos spam**: rolls Chaos Orbs until your chosen T1/T2 stats land, with cost estimates from live
   poe.ninja prices. It reads the item after every orb and never uses another before the last roll shows.
   It can keep the orb in hand with Shift, which is faster (off until you turn it on).
