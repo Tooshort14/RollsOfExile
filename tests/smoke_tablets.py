@@ -224,6 +224,8 @@ def wait(s):
     if a.pause_event.is_set() and s == 0.05: seen.append((set(GAME.keys), GAME.held)); a.pause_event.clear()
 m.time.sleep = wait; game.after = {11: a.pause_event.set, 45: a.pause_event.set}; end, msgs = press("tb", game); m.time.sleep = lambda s: None
 check(end[0] == "DONE" and len(seen) == 2 and all(k == set() and h is None for k, h in seen) and all(t.rarity in ("Magic", "Rare") for t in game.items.values()), (end, seen))
+# the player taps Shift: the orb is gone from the mouse, and no click after it picks a tablet up (press looks at that)
+game = Screen(tab(30), stacks(tbs)); game.after = {n: (lambda: GAME.up("shift")) for n in (6, 40, 71)}; end, msgs = press("tb", game); check(end[0] == "DONE" and game.order.count("trans") == 30, (end, game.order.count("trans")))
 # a run stopped in the middle goes on at the next Start, with every tablet at the step it is on
 game = Screen(tab(20), stacks(tbs)); game.after = {30: a.stop_event.set}; press("tb", game); before = len(game.order); game.after = {}; end, msgs = press("tb", game)
 check(end[0] == "DONE" and all(len(t.mods) == 4 for t in game.items.values()) and game.order.count("trans") == 20, (before, game.order))
@@ -237,7 +239,7 @@ for name in ("Mageblood", "Mageblood", "Waistgate"): x = CH.Item([(0, 0)], (0, 0
 m.threading.Thread, real = Now, m.threading.Thread; a._ch_price_got(); m.threading.Thread = real
 for x in heard():
     if x[0] == "engine": x[1]()
-check(len(asked) == 2 and a.ch_got["Mageblood"] == {"n": 2, "text": "Rarity: Unique\nMageblood", "price": "about 60 ex asked, 9 sellers"} and a.ch_got["Waistgate"]["price"] == "price unknown", a.ch_got); m.MK.unique_value = real_worth
+check(len(asked) == 2 and a.ch_got["Mageblood"] == {"n": 2, "text": "Rarity: Unique\nMageblood", "price": "about 2 chaos asked, 9 sellers"} and a.ch_got["Waistgate"]["price"] == "price unknown", a.ch_got); m.MK.unique_value = real_worth
 a.vars["orb_prices"].set(json.dumps({"orb of transmutation": 0.0001, "regal orb": 0.001})); check(a._orbs_cost({"trans": 100, "regal": 10, "exalt": 5, "alch": 0}) == "100 Transmutation, 10 Regal, 5 Exalted: about 20 ex (estimate)", a._orbs_cost({"trans": 100, "regal": 10, "exalt": 5, "alch": 0}))
 check("price unknown" in a._orbs_cost({"alch": 3}) and a._orbs_cost({"alch": 0}) == "", "no price: unknown, not free")
 
@@ -269,11 +271,11 @@ def price(trade):
 t = Trade(stop=5); price(t); check(len(t.asked) == 5 and t.room >= 6 and a.tb_pricing is None and len(a.tb_book["affixes"]) + len(a.tb_book["plain"]) in (4, 5), (len(t.asked), a.tb_book))
 check(json.load(open(a._tb_book_path()))["league"] == "Test", "kept after every answer")
 t = Trade(); price(t); check(len(t.asked) in (89, 90), ("goes on where it stopped", len(t.asked))); n = len(t.asked); price(t); check(len(t.asked) == n, "asked once a day at most")
-check(round(a.tb_book["affixes"][omens]["low"], 1) == 40.2 and a.tb_book["affixes"][omens]["n"] == 9, a.tb_book["affixes"][omens])
-a.vars["tb_marks"].set(json.dumps({gold: ["want", "me"], omens: ["dead", "app"]})); a.vars["tb_limit"].set(20); a.tb_use_prices()
+check(a.tb_book["affixes"][omens]["low"] == 1.34 and a.tb_book["affixes"][omens]["n"] == 9, a.tb_book["affixes"][omens])
+a.vars["tb_marks"].set(json.dumps({gold: ["want", "me"], omens: ["dead", "app"]})); a.vars["tb_limit"].set(1); a.tb_use_prices()
 check(a._tb_marks()[omens] == ["keep", "app"] and a._tb_marks()[gold] == ["want", "me"], a._tb_marks())
 a.vars["league"].set("Other"); check(a._tb_price_of(omens) == ("", ""), ("prices of another league aren't shown", a._tb_price_of(omens))); a.vars["league"].set("Test")
-check(a._tb_price_of(omens)[0].startswith("~40") and a._tb_price_of(omens)[1] == "9", a._tb_price_of(omens))
+check(a._tb_price_of(omens)[0] == "~1.3 chaos" and a._tb_price_of(omens)[1] == "9", a._tb_price_of(omens))
 a.tb_book["affixes"][omens].update(n=1); check(a._tb_price_of(omens) == ("unknown", "1"), "one seller isn't a market price")
 m.time.sleep = old_sleep
 

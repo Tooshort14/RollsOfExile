@@ -67,7 +67,7 @@ import poe2_dps as DP
 import poe2_setcheck as FT
 import poe2_rounds as RO
 import poe2_tablets as TB
-import poe2_chance as CH
+import poe2_chance as OC
 
 # Game input. Missing libraries leave the window usable and say what to do.
 INPUT_ERROR = None
@@ -648,7 +648,7 @@ DEFAULTS = {
     "wr_on_hit": "Keep going",
     # Tablets: where they are, what happens to the good and the bad ones, how many "Want" a good one has (blue, and after an Alchemy), the marks, where the orbs are
     "tb_mode": "stash", "tb_type": "Breach Tablet", "tb_marks": "{}", "tb_regal": True, "tb_exalt": False, "tb_alch": "alch", "tb_need": 2, "tb_need_rare": 2,
-    "tb_limit": 20,                  # "Always keep" from this price on (Exalted Orbs)
+    "tb_limit": 10,                  # "Always keep" from this price on (Chaos Orbs)
     "tb_orbs": "inventory",          # or currency: the Currency tab, with the tablets in the inventory
     "tb_trans_x": 0, "tb_trans_y": 0, "tb_aug_x": 0, "tb_aug_y": 0, "tb_regal_x": 0, "tb_regal_y": 0, "tb_exalt_x": 0, "tb_exalt_y": 0, "tb_alch_x": 0, "tb_alch_y": 0,
     # Orb of Chance
@@ -11460,14 +11460,13 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         each = {k: 1 / (cpd * epc) if k == "exalt" else prices.get(RO.ORBS[k].lower()) for k in used}
         if any(p is None for p in each.values()):
             return words + " (price unknown)"
-        return f"{words}: about {self._ex_words(sum(each[k] * n for k, n in used.items()) * cpd * epc)} (estimate)"
+        return f"{words}: about {self._price_words(sum(each[k] * n for k, n in used.items()) * cpd)} (estimate)"
 
-    def _ex_words(self, ex):
-        """A price in Exalted Orbs in words: "40 ex", "2.1 div" from one Divine on."""
+    def _price_words(self, chaos):
+        """A price in Chaos Orbs in words: "5 chaos", "2.1 div" from one Divine on, "12 ex" below one Chaos."""
         cpd, epc = self._rates_shown()
-        if cpd and epc and ex >= cpd * epc:
-            return f"{ex / (cpd * epc):,.1f} div"
-        return f"{ex:,.0f} ex" if ex >= 10 else f"{ex:,.1f} ex".replace(".0 ex", " ex")
+        n, coin = (chaos / cpd, "div") if cpd and chaos >= cpd else (chaos * epc, "ex") if epc and chaos < 1 else (chaos, "chaos")
+        return f"{n:,.0f} {coin}" if n >= 10 or round(n, 1) == round(n) else f"{n:,.1f} {coin}"
 
     # ---------- Tablets ----------
     TB_COLS = (("affix", "Affix", 300), ("price", "Asking", 76), ("n", "Sellers", 60), ("keep", "Always keep", 104), ("want", "Want", 70), ("dead", "Dead", 70))
@@ -11509,10 +11508,10 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                                    "searches in ten minutes, and some are left for your own price checks. Each affix is asked at most once a day, and you can stop and go on later.")
         b = ttk.Button(r1, text="Mark by price", command=self.tb_use_prices)
         b.pack(side="left", padx=(6, 14))
-        Tooltip(b, f"Marks the affixes by their price: Always keep from the price beside this button on, Want from {TB.CLEAR} times a plain tablet on, else Dead. What you marked yourself stays as it is.")
+        Tooltip(b, f"Marks the affixes by their price: Dead when it asks less than {TB.CLEAR} times any tablet of its kind, else Want, and Always keep from the price beside this button on. What you marked yourself stays as it is.")
         ttk.Label(r1, text="Always keep from").pack(side="left")
-        ttk.Spinbox(r1, textvariable=self.vars["tb_limit"], from_=1, to=100000, increment=5, width=7).pack(side="left", padx=6)
-        ttk.Label(r1, text="Exalted Orbs on").pack(side="left")
+        ttk.Spinbox(r1, textvariable=self.vars["tb_limit"], from_=1, to=100000, increment=1, width=7).pack(side="left", padx=6)
+        ttk.Label(r1, text="Chaos on").pack(side="left")
         self.tb_note = tk.Label(f5, text="Prices are what the cheapest sellers ask, not what tablets sold for.", bg=CARD, fg=MUTED, font=("Segoe UI", 9), anchor="w", justify="left")
         self.tb_note.grid(row=4, column=0, columnspan=2, sticky="ew", pady=(6, 0))
         self._fit_wrap(self.tb_note)
@@ -11612,7 +11611,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             return "no search", ""
         n = r.get("n") if isinstance(r.get("n"), int) else 0
         low = r.get("low")
-        return ("unknown" if not isinstance(low, (int, float)) or n < TR.MIN_SELLERS else "~" + self._ex_words(low)), str(n)
+        return ("unknown" if not isinstance(low, (int, float)) or n < TR.MIN_SELLERS else "~" + self._price_words(low)), str(n)
 
     def _tb_fill(self):
         """The affixes of the chosen kind of tablet, those that ask the most first."""
@@ -11751,7 +11750,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 client, conv = client.patient(lambda: not wanted(), room=6), self._conv_now()
                 if conv is None:
                     raise RuntimeError(self._no_rate())
-                per_chaos, book = self._rates()[1], TB.load_book(path)
+                book = TB.load_book(path)
                 if book["league"] != league:
                     book = {"league": league, "affixes": {}, "plain": {}}
                 todo = TB.to_ask(book, W, self.pool, league, time.time(), base)
@@ -11759,7 +11758,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                     if not wanted():
                         break
                     try:
-                        r = TB.ask(client, league, index, W, (part, key), conv, per_chaos)
+                        r = TB.ask(client, league, index, W, (part, key), conv)
                     except TR.TooComplex:
                         r = {"low": None, "n": 0}
                     r["at"] = time.time()
@@ -11875,7 +11874,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
     def _ch_becomes(self):
         """Which uniques the bases on the list can become, by Path of Building's list."""
         if self.ch_uniques is None:
-            self.ch_uniques = CH.Uniques()
+            self.ch_uniques = OC.Uniques()
         out = []
         for base, n in Counter(x.base for x in self.ch_items).most_common(3):
             free, boss = self.ch_uniques.on(base)
@@ -11892,7 +11891,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             return False
         busy = self._shift_busy()
         if busy:
-            self._set_status("SHIFT IN THE WAY", RED, f"In the game, {busy}. " + CH.NEEDS_SHIFT + " Give it another key in the game (Options > Input)." + (
+            self._set_status("SHIFT IN THE WAY", RED, f"In the game, {busy}. " + OC.NEEDS_SHIFT + " Give it another key in the game (Options > Input)." + (
                 " No skill in that slot? Tick \"My skill slot on Shift is empty\" on the Chaos spam page." if KY.slots(KY.in_the_way(True)) else ""), kind="ch")
             return False
         return True
@@ -11929,7 +11928,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         try:
             hands = _OrbHands(self, cfg)
             if not items:
-                run = CH.Run(hands, cfg["cells"], {}, cfg["size"], cfg["limit"], tell)
+                run = OC.Run(hands, cfg["cells"], {}, cfg["size"], cfg["limit"], tell)
                 found = run.read()
                 q.put(("ch_list", found, "" if "looks" not in cfg or cfg["looks"].read else self.__dict__.get("_item_lang", "") or "?"))
                 return
@@ -11937,7 +11936,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             if not stacks:
                 result = ("NO ORBS", RED, "There are no Orbs of Chance in the cells you ticked. Press Find my orbs.")
                 return
-            run = CH.Run(hands, cfg["cells"], stacks, cfg["size"], cfg["limit"], tell)
+            run = OC.Run(hands, cfg["cells"], stacks, cfg["size"], cfg["limit"], tell)
             label, detail = (run.rehearse if cfg["dry_run"] else run.work)(items)
             result = (label, RED if label == "OTHER ITEMS" else GREEN if run.stats["hits"] else ACCENT, detail)
         except Exception as e:
@@ -12014,14 +12013,13 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 league = self._league_now()
                 index, client = self._market()
                 client, conv = client.patient(room=6), self._conv_now()
-                per_chaos = self._rates()[1]
                 for name, g in list(got.items()):
                     if g["price"] or got is not self.ch_got:
                         continue
                     res = MK.unique_value(g["text"], index, client, league, conv, like=False)
                     fl = res.get("floor")
                     sure = fl and conv and fl["n"] >= TR.MIN_SELLERS and not res.get("fixed")
-                    post(lambda name=name, fl=fl, sure=sure: say(name, f"about {self._ex_words(fl['low'] * per_chaos)} asked, {fl['n']} sellers" if sure else "price unknown"))
+                    post(lambda name=name, fl=fl, sure=sure: say(name, f"about {self._price_words(fl['low'])} asked, {fl['n']} sellers" if sure else "price unknown"))
             except Exception as e:
                 post(lambda e=e: [say(name, "price unknown") for name, g in got.items() if not g["price"]])
         threading.Thread(target=work, daemon=True).start()
@@ -21322,7 +21320,7 @@ class _OrbHands:
             raise _ShiftSkill()
         app._drop_orb(missed=True)
         if cfg.get("must_hold"):
-            raise NotRead("Your items can't be copied while Shift is down on this PC. " + CH.NEEDS_SHIFT + " No orb was used.")
+            raise NotRead("Your items can't be copied while Shift is down on this PC. " + OC.NEEDS_SHIFT + " No orb was used.")
         cfg["held"] = False
         app.q.put(("log", "Your items can't be copied while Shift is down on this PC. This run goes on with a right-click for every orb instead. No orb was lost.", ACCENT))
         self.grab(at, spot)

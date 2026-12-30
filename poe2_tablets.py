@@ -302,7 +302,7 @@ def _loose(text):
     text = re.sub(r"\(gold piles\)", "", text.lower())
     text = re.sub(r"\([-+\d.]+-[-+\d.]+\)|#|\d+", " ", text)
     text = re.sub(r"\b(reduced|increased)\b", "more", re.sub(r"\b(slower|faster)\b", "faster", text))
-    words = [re.sub(r"(ies)$", "y", w) for w in re.findall(r"[a-z]+", text) if w not in ("a", "an")]
+    words = [re.sub(r"(x|ss|ch|sh)es$", r"\1", re.sub(r"ies$", "y", w)) for w in re.findall(r"[a-z]+", text) if w not in ("a", "an")]
     return tuple(re.sub(r"(?<=[a-z]{3})s$", "", w) for w in words)
 
 
@@ -329,8 +329,8 @@ def price_query(index, fam=None, base=""):
     return q
 
 
-def ask(client, league, index, W, what, conv, per_chaos):
-    """One line of the price list: {"low": Exalted Orbs or None, "n": sellers}. what: ("affix", key) or ("plain", kind of tablet). conv: a listing's price in Chaos, or None without rates.
+def ask(client, league, index, W, what, conv):
+    """One line of the price list: {"low": Chaos Orbs or None, "n": sellers}. what: ("affix", key) or ("plain", kind of tablet). conv: a listing's price in Chaos, or None without rates.
     low is the average of the five cheapest sellers. fixed: the cheapest are priced in something odd. none: not on the trade site."""
     kind, key = what
     q = price_query(index, W.by_key[key]) if kind == "affix" else price_query(index, base=key)
@@ -340,23 +340,22 @@ def ask(client, league, index, W, what, conv, per_chaos):
     out = {"low": None, "n": len(prices)}
     if TR.looks_price_fixed(prices):
         out["fixed"] = True
-    elif conv and per_chaos:
+    elif conv:
         s = TR.price_summary([conv(p) for p in prices])
         if s:
-            out.update(low=round(s["low"] * per_chaos, 2), n=s["n"])
+            out.update(low=round(s["low"], 3), n=s["n"])
     return out
 
 
 def suggest(low, sellers, plain, limit, fixed=False):
-    """"keep", "want", "dead", or None when the prices don't say. low and plain in Exalted Orbs: the cheapest tablets with this affix, and plain ones of that kind. The cheapest ones mostly have
-    a dead second affix, so their price is what this one is worth alone."""
-    if low is None or fixed or (sellers or 0) < TR.MIN_SELLERS:
+    """"keep", "want", "dead", or None when the prices don't say. low and plain in Chaos Orbs: the cheapest tablets with this affix, and the cheapest of that kind with anything on them. The cheapest
+    ones with an affix mostly have nothing else worth having, so their price is what this one is worth alone. An affix that asks no more than any tablet is never worth keeping, whatever limit
+    is set: on 30 Dec 2026 a bad Ritual Tablet asked 2 Chaos, one with "increased chance to be Omens" 5."""
+    if low is None or fixed or (sellers or 0) < TR.MIN_SELLERS or plain is None:
         return None
-    if low >= limit:
-        return "keep"
-    if plain is None:
-        return None
-    return "want" if low >= CLEAR * plain and low > plain else "dead"
+    if low < CLEAR * plain or low <= plain:
+        return "dead"
+    return "keep" if low >= limit else "want"
 
 
 def _number(x):

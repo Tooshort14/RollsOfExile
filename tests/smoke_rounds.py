@@ -207,7 +207,15 @@ out, g, h, heard, run = play([blue(gold, rares) for _ in range(12)], fourth=Fals
 # out of an orb: what the other orbs can do is still done, and a tablet with one modifier never gets an Alchemy for that
 out, g, h, heard, run = play([Tab() for _ in range(20)], ORBS(trans=40, aug=5, regal=20, exalt=20, alch=20))
 check(g.order.count("aug") == 5 and "Orbs of Augmentation" in out[1] and run.stats["left"] == sum(len(t.mods) == 1 and not any(marks.get(k) for k in TB.look(t.text(), W, 0).have) for t in g.items.values()), (out, run.stats))
-check(all(len(t.mods) == 1 or t.rarity == "Rare" for t in g.items.values()), "unfinished ones stay blue with one modifier")
+check(all(len(t.mods) == 1 or t.rarity == "Rare" for t in g.items.values()) and g.order.count("alch") <= 5 and sum(len(t.mods) == 1 for t in g.items.values()) >= 5, ("unfinished ones stay blue with one modifier", g.order))
+# an orb whose roll shows late: it looks as if the game took none. The tablet is read again, and the orb counts
+class Slow(Hands):
+    late = {1, 3}
+    def after(s, spot, before): s.n = getattr(s, "n", 0) + 1; now, new = super().after(spot, before); return (before, False) if s.n in s.late else (now, new)
+real_hands, Hands = Hands, Slow
+out, g, h, heard, run = play([Tab() for _ in range(6)]); check(all(len(t.mods) == 4 for t in g.items.values()) and run.stats["trans"] == g.order.count("trans") == 6 and run.stats["left"] == 0, (out, run.stats, g.order))
+out, g, h, heard, run = play([Tab()]); check(run.stats["trans"] == 1 and len(next(iter(g.items.values())).mods) == 4, (out, run.stats))
+Hands = real_hands
 out, g, h, heard, run = play([Tab() for _ in range(4)], ORBS(aug=5)); check(not g.order and run.stats["left"] == 4 and "Orbs of Transmutation" in out[1], out)
 # a better orb is never used in place of the plain one
 stacks = {(1000, 9): ["Perfect Orb of Transmutation", 5], (1001, 9): ["Greater Exalted Orb", 3], (1002, 9): ["Orb of Transmutation", 40]}
@@ -227,9 +235,10 @@ check(all(x in out[1] for x in ("1 white", "1 with one modifier", "1 good", "1 b
 out, *_ = play([None, None]); check(out[0] == "NO TABLETS", out)
 
 # ---------------------------------------------------------------- what the prices say
-S = lambda **k: TB.suggest(**dict(dict(low=5, sellers=8, plain=1, limit=20, fixed=False), **k))
-check([S(low=25), S(low=20), S(low=5), S(low=2), S(low=1.9), S(low=1)] == ["keep", "keep", "want", "want", "dead", "dead"], "above the player's price, clearly above a plain one, about the same")
-check(S(sellers=2) is None and S(low=None) is None and S(fixed=True) is None and S(plain=None) is None and S(low=25, plain=None) == "keep", "unknown stays unknown")
+S = lambda **k: TB.suggest(**dict(dict(low=5, sellers=8, plain=2, limit=10, fixed=False), **k))
+check([S(low=25), S(low=10), S(low=5), S(low=4), S(low=3.9), S(low=2)] == ["keep", "keep", "want", "want", "dead", "dead"], "above the player's price, clearly above any tablet, about the same")
+check(S(low=2, limit=1) == S(low=3, limit=1) == "dead" and S(low=4, limit=1) == "keep", "a limit below what any tablet asks (2 Chaos, 30 Dec 2026) doesn't make every affix one to keep")
+check(S(sellers=2) is None and S(low=None) is None and S(fixed=True) is None and S(plain=None) is None and S(low=25, plain=None) is None, "unknown stays unknown")
 now = 1_000_000.0
 book = {"league": "X", "affixes": {omens: {"at": now, "low": 40, "n": 9}, gold: {"at": now, "low": 1, "n": 9}, rares: {"at": now, "low": 50, "n": 1}, reroll: {"at": now, "low": 9, "n": 6}}, "plain": {b: {"at": now, "low": 1.5, "n": 10} for b in TB.TYPES}}
 got = TB.suggestions(book, W, POOL, 20); check(got[omens] == "keep" and got[gold] == "dead" and got[reroll] == "want" and rares not in got and sooner not in got, got)
@@ -247,15 +256,16 @@ for junk in ('{"affixes": 3}', '{"league": 5, "affixes": {"x": 1, "y": {"at": "s
 import poe2_trade as TR
 SITE = [("explicit.gold", "#% increased Gold found in Map (Gold Piles)"), ("explicit.omen", "Ritual Favours in Map have #% increased chance to be Omens"), ("explicit.again", "Ritual Altars in Map allow rerolling Favours an additional time"),
         ("explicit.cost", "Rerolling Favours at Ritual Altars in Map costs #% increased Tribute"), ("explicit.shrine1", "Map contains an additional Shrine"), ("explicit.shrine2", "Map contains an additional Shrine"), ("explicit.fast", "Delirium Fog in Map dissipates #% faster"),
-        ("explicit.never", "Delirium Fog in your Maps never dissipates"), ("explicit.sentry", "Expeditions contain 1 Additional Verisium Sentry in Map"), ("explicit.box", "Map contains # additional Strongboxes"), ("pseudo.pseudo_number_of_uses_remaining", "# uses remaining (Tablets)")]
+        ("explicit.never", "Delirium Fog in your Maps never dissipates"), ("explicit.sentry", "Expeditions contain 1 Additional Verisium Sentry in Map"), ("explicit.box", "Map contains # additional Strongboxes"), ("explicit.buried", "Expeditions contain 1 buried Strongbox in Map"), ("pseudo.pseudo_number_of_uses_remaining", "# uses remaining (Tablets)")]
 IDX = TR.StatIndex({"entries": [{"id": i, "text": t, "type": i.split(".")[0]} for i, t in SITE]})
 key = lambda words: next(f["key"] for f in W.fams if words in f["text"])
 for words, ids in (("Gold found", ["explicit.gold"]), ("to be Omens", ["explicit.omen"]), ("allow rerolling", ["explicit.again"]), ("Rerolling Favours at Ritual Altars in Map costs", ["explicit.cost"]), ("(1-2) additional Shrines", ["explicit.shrine1", "explicit.shrine2"]),
-                   ("dissipates (20-30)% slower", ["explicit.fast"]), ("Verisium Sentries", ["explicit.sentry"]), ("reappear", [])):
+                   ("dissipates (20-30)% slower", ["explicit.fast"]), ("Verisium Sentries", ["explicit.sentry"]), ("buried Strongboxes", ["explicit.buried"]), ("reappear", [])):
     check(sorted(TB.site_ids(W.by_key[key(words)], IDX)) == sorted(ids), (words, TB.site_ids(W.by_key[key(words)], IDX)))
 q = TB.price_query(IDX, W.by_key[omens]); check('"explicit.omen"' in json.dumps(q) and TB.USES in json.dumps(q) and q["sort"] == {"price": "asc"} and "type" not in q["query"] and TR.cost(q) <= TR.ROOM, (q, TR.cost(q)))
 check([f for g_ in q["query"]["stats"] for f in g_["filters"] if f["id"] == TB.USES][0]["value"] == {"min": 10}, "10 uses left: a tablet with one use says nothing about the price")
 q = TB.price_query(IDX, W.by_key[key("(1-2) additional Shrines")]); check([g_["type"] for g_ in q["query"]["stats"]] == ["and", "count"] and TR.cost(q) <= TR.ROOM, (q, TR.cost(q)))
+one = lambda q: TR.one_per_seller(q); check(TR.cost(one(TB.price_query(IDX, W.by_key[omens]))) <= TR.ROOM and [k for k, x in TR.slims(one(q), TR.ROOM) if TR.cost(x) <= TR.ROOM and TB.USES in json.dumps(x)], "small enough for the trade site without a login, also for one with two ids")
 q = TB.price_query(IDX, base="Ritual Tablet"); check(q["query"]["type"] == "Ritual Tablet" and TR.cost(q) <= TR.ROOM, q); check(TB.price_query(IDX, W.by_key[sooner]) is None, "not on the site: no search")
 class Client:
     """The trade client: what a search finds. n: how many were asked."""
@@ -263,11 +273,11 @@ class Client:
     def prices(s, q, league): s.n += 1; return s.answer(q)
 ex = lambda *v: (len(v), [{"amount": x, "currency": "exalted"} for x in v])
 conv = lambda p: p["amount"] / 30 if p["currency"] == "exalted" else None
-r = TB.ask(Client(lambda q: ex(10, 20, 30, 40, 50, 900)), "X", IDX, W, ("affix", omens), conv, 30); check(r["low"] == 30 and r["n"] == 6 and not r.get("fixed"), r)
-r = TB.ask(Client(lambda q: ex()), "X", IDX, W, ("affix", omens), conv, 30); check(r["low"] is None and r["n"] == 0, r)
-r = TB.ask(Client(lambda q: ex()), "X", IDX, W, ("affix", sooner), conv, 30); check(r["low"] is None and r["none"], ("the site doesn't know it", r))
-r = TB.ask(Client(lambda q: (9, [{"amount": 1, "currency": "wisdom"}] * 9)), "X", IDX, W, ("affix", omens), conv, 30); check(r["low"] is None and r["fixed"], ("priced in something odd", r))
-r = TB.ask(Client(lambda q: ex(10, 20)), "X", IDX, W, ("affix", omens), None, None); check(r["low"] is None, "no rates: unknown, not a guess")
+r = TB.ask(Client(lambda q: ex(10, 20, 30, 40, 50, 900)), "X", IDX, W, ("affix", omens), conv); check(r["low"] == 1 and r["n"] == 6 and not r.get("fixed"), r)
+r = TB.ask(Client(lambda q: ex()), "X", IDX, W, ("affix", omens), conv); check(r["low"] is None and r["n"] == 0, r)
+r = TB.ask(Client(lambda q: ex()), "X", IDX, W, ("affix", sooner), conv); check(r["low"] is None and r["none"], ("the site doesn't know it", r))
+r = TB.ask(Client(lambda q: (9, [{"amount": 1, "currency": "wisdom"}] * 9)), "X", IDX, W, ("affix", omens), conv); check(r["low"] is None and r["fixed"], ("priced in something odd", r))
+r = TB.ask(Client(lambda q: ex(10, 20)), "X", IDX, W, ("affix", omens), None); check(r["low"] is None, "no rates: unknown, not a guess")
 
 # ---------------------------------------------------------------- Orb of Chance
 U = CH.Uniques()

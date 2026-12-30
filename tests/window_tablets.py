@@ -11,7 +11,7 @@ import own_screen
 from own_screen import larger_text, shot, size
 DIR = sys.argv[1]
 m.DATA_DIR = DIR; m.CONFIG_FILE = os.path.join(DIR, "c.json"); m.ERROR_LOG = os.path.join(DIR, "errors.log")
-TB, RO, CH = m.TB, m.RO, m.CH
+TB, RO, CH = m.TB, m.RO, m.OC
 ok = 0
 def check(good, what):
     global ok
@@ -20,8 +20,9 @@ def check(good, what):
     ok += 1
 W = m.TL.MapMods(json.load(open(os.path.join(ROOT, "data", "PoE2_mod_extra.json"), encoding="utf-8"))["maps"]["Tablet"]); now = time.time()
 key = lambda words: next(f["key"] for f in W.fams if words in f["text"])
-book = {"league": "Test", "affixes": {f["key"]: {"at": now, "low": 1.0 + (n * 7) % 9, "n": 9} for n, f in enumerate(W.fams)}, "plain": {b: {"at": now, "low": 1.0, "n": 10} for b in TB.TYPES}}
-book["affixes"][key("to be Omens")]["low"] = 41.0; book["affixes"][key("allow rerolling")]["low"] = 26.4; book["affixes"][key("reappear")] = {"at": now, "low": 30.0, "n": 1}
+book = {"league": "Test", "affixes": {f["key"]: {"at": now, "low": 2.0 + (n * 7) % 5, "n": 9} for n, f in enumerate(W.fams)}, "plain": {b: {"at": now, "low": 1.0, "n": 10} for b in TB.TYPES}}
+for r in book["plain"].values(): r["low"] = 2.0
+book["affixes"][key("to be Omens")]["low"] = 21.0; book["affixes"][key("allow rerolling")]["low"] = 12.4; book["affixes"][key("reappear")] = {"at": now, "low": 30.0, "n": 1}
 TB.save_book(os.path.join(DIR, "tablet_prices.json"), book)
 json.dump({"league": "Test", "league_manual": True, "chaos_per_div": "25", "ex_per_chaos": "30", "prices_when": str(now), "tb_type": "Ritual Tablet", "check_updates": False, "log_watch": False}, open(m.CONFIG_FILE, "w"))
 larger_text(m.tk); a = m.App(); size(a, 1300, 1360)
@@ -35,7 +36,7 @@ def whole():
     out = own_screen.cut_off(a.tabs._cur["widget"]); return [x for x in out if x.strip()]
 page("Tablets"); tv = a.tb_tree
 rows = [tv.item(i, "values") for i in tv.get_children()]; check(len(rows) == 35 and rows[0][0] == "PREFIXES" and rows[14][0] == "SUFFIXES", (len(rows), rows[0], rows[14]))
-check("to be Omens" in rows[15][0] and rows[15][1:3] == ("~41 ex", "9") and "allow rerolling" in rows[16][0], ("the ones that ask the most first", rows[15:18]))
+check("to be Omens" in rows[15][0] and rows[15][1:3] == ("~21 chaos", "9") and "allow rerolling" in rows[16][0], ("the ones that ask the most first", rows[15:18]))
 check(next(r for r in rows if "reappear" in r[0])[1:3] == ("unknown", "1"), "one seller isn't a market price")
 def click(words, col):
     iid = next(i for i in tv.get_children() if words in tv.item(i, "values")[0]); tv.see(iid); settle(); x, y, w, h = tv.bbox(iid, col); tv.event_generate("<Button-1>", x=x + w // 2, y=y + h // 2); settle()

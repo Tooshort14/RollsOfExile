@@ -1584,13 +1584,14 @@ and 16 Strength and 56 Dexterity, which the build file doesn't say anywhere.
 - *Marks:* Always keep / Want / Dead for each affix (`tb_marks`, "me" or "app"). A friend of the owner: mostly 2 of 2 is a keep, and some affixes sell alone. `verdict`: one Always keep, or so many Want: one number for
   blue ones (also a rare one with three: it came from a Regal), one for after an Alchemy.
 - *What sells:* `TB.ask`, 86 affixes + 8 plain kinds, once a day at most, kept in `tablet_prices.json` after every answer. Two requests each; 6 of the 26 in ten minutes stay for others, so about 95 minutes. Only full
-  tablets (10 uses). `suggest`: from the player's price on Always keep, from twice a plain one on Want. The cheapest with an affix mostly have a dead second one, so that price is the affix alone. Pairs aren't seen.
+  tablets (10 uses). `suggest`: Dead below twice what any tablet of its kind asks, else Want, and Always keep from the player's price on (Chaos, 10 at first). Looked at on the site on 30 Dec 2026 in the owner's browser: any
+  Ritual Tablet with 10 uses from 2 Chaos (over 100,000 listed), one with "increased chance to be Omens" from 5 (46,880), all of them rare with nothing else worth having. The cheapest with an affix mostly have a dead second one, so that price is the affix alone. Pairs aren't seen.
 - *Orbs:* the inventory's own grid, "Find my orbs" ticks them (only the plain ones: never a Greater or Perfect one). Tablets in the inventory can take theirs from the Currency tab.
 - *Orb of Chance:* the first Start reads the tab, the second uses the orbs (the list is good for ten minutes, and eight items are looked at again first). Belts take two cells: a belt found at a cell covers the next one.
   Runs only with Shift: without it, a right-click the game misses would pick an item up, and an empty cell is normal here, so nobody would notice.
 - *Tablets are off the Waystone roller* (nobody spends Chaos Orbs on them). `_wr_run` could still do them.
 - Tests: smoke_rounds (the rules, with a game that misses clicks), smoke_tablets (the pages and whole runs), window_tablets. **Not tried in the game yet:** everything here, above all how fast it may click from item to item
-  (`ORB_GAP`, 0.2 s), what an orb does that can't be used (does it stay on the mouse?), and an Orb of Chance's empty cell. The searches weren't tried on the trade site.
+  (`ORB_GAP`, 0.2 s), what an orb does that can't be used (does it stay on the mouse?), and an Orb of Chance's empty cell. The app's own price list wasn't run against the real site, only two of its searches in the browser.
 
 **The trade site without a login** (measured 29 Dec 2026): it refuses a search that costs more than 50: "Query is too complex ... Logging in will increase this limit". Four days earlier far larger ones went through.
 What a search costs: 10, +5 for the base's name, +5 if there are filters and 5 for each group and each filter, +5 if there are stats and 5 for each group and each stat, +5 for a group with a value (`TR.cost`,
