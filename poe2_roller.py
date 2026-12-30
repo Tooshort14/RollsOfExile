@@ -13974,7 +13974,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             return ""
         if few:
             return f"The price of the {'magic ' if way == 'part' else ''}bases is from only {self._sellers(few)}."
-        return f"It takes about {need:,.0f} bases, and only {listed:,} {'are' if listed != 1 else 'is'} for sale now." if listed is not None and listed < need else ""
+        return f"It takes about {need:,.0f} bases, and {CH.for_sale(listed)}." if listed is not None and listed < need else ""
 
     def _g_unpriced(self, R, res):
         """What a route uses that has no price: its cost is then the least it takes."""

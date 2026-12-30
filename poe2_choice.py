@@ -54,6 +54,10 @@ def far_too_many(res):
     return res.per_item(GD.BASE) > 1.25 * SV.FAR
 
 
+def for_sale(listed):
+    return "none are for sale now" if not listed else f"only {listed:,} {'are' if listed != 1 else 'is'} for sale now"
+
+
 def base_warning(mean, hi, listed=None):
     """What to know about the bases before you start, or "". mean, hi: how many it takes on average, and in 1 of 10 crafts more than that (None: no top).
     listed: how many are for sale now (None: unknown)."""
@@ -67,7 +71,8 @@ def base_warning(mean, hi, listed=None):
     elif hi > SV.MANY:
         out = f"1 in 10 crafts needs more than {hi:,.0f} bases."
     if listed is not None and listed < (hi or mean):
-        out += f"{' ' if out else ''}Only {listed:,} {'are' if listed != 1 else 'is'} for sale now."
+        few = for_sale(listed)
+        out += f"{' ' if out else ''}{few[0].upper()}{few[1:]}."
     return out
 
 
