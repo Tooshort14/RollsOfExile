@@ -714,7 +714,8 @@ def fits(item, query):
 
 def slims(query, room, base=None):
     """[(kind, a smaller question that costs no more than room)], in the order to ask them. They find everything that the whole one finds and more, and fits() tells which is which: only what
-    an item shows is left out. "any": all the stats on any kind of item, "base": all of them on this base alone (that one misses the other bases), "some": the kind of item with fewer stats."""
+    an item shows is left out. "any": all the stats on any kind of item, "base": all of them on this base alone (that one misses the other bases, and of jewellery any
+    base does: nine Sapphire Rings asked 246 ex when the cheapest ring of 1,305 with the same stats was 52, 29 Dec 2026), "some": the kind of item with fewer stats."""
     can = lambda q, g, k: _fits_one({"baseType": "Gold Ring", "rarity": "Rare"}, g, k, _groups(q)[1][g]["filters"][k]) is not None
     white = (_groups(query)[1].get("type_filters", {}).get("filters", {}).get("rarity") or {}).get("option") not in (None, "nonunique")
     order = [("trade_filters", "collapse"), ("misc_filters", "sanctified"), ("misc_filters", "mirrored"), ("misc_filters", "fractured_item"), ("equipment_filters", "ar"), ("equipment_filters", "ev"),
@@ -753,7 +754,8 @@ def slims(query, room, base=None):
     whole, q = copy_(), copy_()
     if drop(whole, *order):                                    # every stat is in it, for every item of its kind
         return out + [("some", whole)]
-    if base and not q["query"].get("type") and "category" in (_groups(q)[1].get("type_filters") or {"filters": {}})["filters"]:
+    kind = ((_groups(q)[1].get("type_filters") or {"filters": {}})["filters"].get("category") or {}).get("option") or ""
+    if base and kind and not kind.startswith("accessory.") and kind != "armour.quiver" and not q["query"].get("type") and "category" in (_groups(q)[1].get("type_filters") or {"filters": {}})["filters"]:
         q["query"]["type"] = base
         q["query"]["filters"]["type_filters"]["filters"].pop("category")
         if drop(q, *order):
