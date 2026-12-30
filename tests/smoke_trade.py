@@ -293,7 +293,7 @@ for want, q in ((10, S0), (25, dict(S0, stats=[stat(LIFE_)])), (30, dict(S0, sta
                 (15, dict(S0, type="Sapphire Ring")), (30, dict(S0, type="Sapphire Ring", filters=part("type_filters", rarity=NORMAL_))), (40, dict(S0, type="Sapphire Ring", filters={**part("type_filters", rarity=NORMAL_), **part("misc_filters", ilvl={"min": 71})})),
                 (50, dict(S0, type="Sapphire Ring", filters={**part("type_filters", rarity=NORMAL_), **part("misc_filters", ilvl={"min": 71}), **part("trade_filters", collapse={"option": "true"})}))):
     check(TR.cost({"query": q}) == want, ("the site's own number", want, TR.cost({"query": q}), q))
-wq = TR.one_per_seller(TR.base_query("Sapphire Ring", 71)); less = TR.slims(wq, 50)[0]
+wq = TR.one_per_seller(TR.base_query("Sapphire Ring", 71)); less = TR.slims(wq, 50)[0][1]
 check(TR.cost(wq) == 65 and TR.cost(less) <= 50 and less["query"]["type"] == "Sapphire Ring" and less["query"]["filters"]["type_filters"]["filters"]["rarity"] == NORMAL_ and less["query"]["filters"]["misc_filters"]["filters"]["ilvl"] == {"min": 71}
       and "corrupted" in less["query"]["filters"]["misc_filters"]["filters"], less)
 line = lambda i, text, domain="explicit": {"description": text, "domain": domain, "hash": f"stat.{domain}.stat_{i}", "mods": [{}]}
@@ -338,6 +338,11 @@ hide = [ringed(1 + i // 9, f"n{i}", F_, C_, X_, L_, base="Linen Belt") for i in 
 s, one = strict(hide)
 try: got = one.listings(four, "x"); check(False, ("one may be further down: that isn't 'nobody sells it'", got))
 except TR.TooComplex as e: check(e.floor and 1 <= e.floor["amount"] <= 40 and len(s.asked) <= 11, ("it costs at least what the last one it looked at costs", e.floor, len(s.asked)))
+# the cheap ones lack a stat, so the first twenty of its kind say nothing: its own base with every stat is a small question, too
+deep = [ringed(1 + i // 40, f"n{i}", F_, C_, X_) for i in range(400)] + [ringed(30 + i, f"g{i}", L_, F_, C_, X_) for i in range(40)] + [ringed(25 + i, f"p{i}", L_, F_, C_, X_, base="Sapphire Ring") for i in range(12)]
+s, one = strict(deep); total, rows = one.listings(four, "x", base="Sapphire Ring"); check([p["amount"] for p, _w in rows][:3] == [25, 26, 27] and total.only == "Sapphire Ring" and f"{total:,}" == "12+" and len(s.asked) == 4, (total, rows, len(s.asked)))
+s, one = strict(deep, 500); total, rows = one.listings(four, "x", base="Sapphire Ring"); check(type(total) is int and total == 52 and [p["amount"] for p, _w in rows][-1] <= 32 and len(s.asked) == 2, "logged in: of its whole kind")
+s, one = strict([e for e in deep if e["item"]["baseType"] != "Sapphire Ring"] + [ringed(.5, "z", L_, F_, C_, X_)]); total, rows = one.listings(four, "x", base="Sapphire Ring"); check([p["amount"] for p, _w in rows] == [.5] and total.only == "", ("nobody has that base: then the kind", rows))
 s, one = strict([ringed(1 + i, f"w{i}", base="Sapphire Ring", rarity="Normal", **({"corrupted": True} if i == 1 else {"mirrored": True} if i == 2 else {})) for i in range(60)])
 total, got = one.prices(TR.base_query("Sapphire Ring", 71), "x"); check([p["amount"] for p in got][:4] == [1, 4, 5, 6] and s.no == 1 and len([x for x in s.asked if x == "fetch"]) == 1 and total == 58, ("white bases", total, got))
 s, one = strict(stock, 20)

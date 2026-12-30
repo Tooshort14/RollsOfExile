@@ -12111,9 +12111,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                                 res["why_buy"] = "can't search for " + skipped[0]
                             else:
                                 res["url"] = TR.search_url(q, lg)
-                                total, rows = client.listings(q, lg)
+                                total, rows = client.listings(q, lg, base=job["base"])
                                 sm = TR.seller_summary([(to_div(p), who) for p, who in rows])
-                                res["listed"], res["more"] = total, isinstance(total, TR.AtLeast)
+                                res["listed"], res["more"], res["only"] = total, isinstance(total, TR.AtLeast), getattr(total, "only", "")
                                 if sm:
                                     res["buy"], res["sellers"] = sm["low"], sm["sellers"]
                                 else:
@@ -14041,8 +14041,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         except Exception:
             pass
         if known:
-            summ = (f"{base} with {asked_}: what the {min(5, p['sellers'])} cheapest sellers ask on average (one price each). "
-                    f"Prices move: check before you buy.")
+            summ = (f"{p.get('only') or base} with {asked_}: what the {min(5, p['sellers'])} cheapest sellers ask on average (one price each). "
+                    + (f"It only looked at this base, as {TR.SMALL}. Another one can be cheaper. " if p.get("only") else "") + "Prices move: check before you buy.")
         elif p.get("buy") is not None:
             summ = (f"Only {p['sellers']} seller{'s' if p['sellers'] != 1 else ''} at {self._g_money(p['buy'])}: "
                     f"one seller isn't a market price, so it's unknown.")
@@ -14114,8 +14114,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                     client = self.__dict__.get("_g_trade") or TR.TradeClient(APP_VERSION)
                     self._g_trade = client
                     res["url"], res["left"] = TR.search_url(q, lg), "; ".join(left)
-                    res["listed"], rows = client.listings(q, lg)
-                    res["more"] = isinstance(res["listed"], TR.AtLeast)
+                    res["listed"], rows = client.listings(q, lg, base=job["base"])
+                    res["more"], res["only"] = isinstance(res["listed"], TR.AtLeast), getattr(res["listed"], "only", "")
                     sm = TR.seller_summary([(to_div(p), who) for p, who in rows])
                     if sm:
                         res["buy"], res["sellers"] = sm["low"], sm["sellers"]

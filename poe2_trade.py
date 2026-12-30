@@ -613,11 +613,13 @@ def looks_price_fixed(prices, full=8):
 # CLEAN. It says what each one costs ("complexity" in its answer): 10, 5 for a base name, and 5 each for having filters or stats at all, every group of them, every filter in it, and a group's own number
 ROOM, PAGES, AGAIN = 50, 2, 3600          # what it took that evening; how many times ten items it looks through for the right ones; seconds until it tries the whole question again
 SMALL = "the trade site only takes small searches from an app that isn't logged in"
-_COMMON = ("3299347043", "3372524247", "4220027924", "1671376347", "4080418644", "3261801346", "328541901", "1050105434", "803737631")       # life, resistances, attributes, mana, accuracy: much is listed with these
+_OFTEN = ("3299347043", "3372524247", "4220027924", "1671376347", "4080418644", "3261801346", "328541901", "1050105434", "803737631")       # life, resistances, attributes, mana, accuracy: much is listed with these
 
 
 class AtLeast(int):
-    """How many are listed, when it only knows of so many: "7+"."""
+    """How many are listed, when it only knows of so many: "7+". only: the one base it looked at, or \"\"."""
+    only = ""
+
     def __format__(self, spec):
         return int.__format__(self, spec) + "+"
 
@@ -710,8 +712,9 @@ def fits(item, query):
     return True
 
 
-def slims(query, room):
-    """[smaller questions that cost no more than room], the best first: they find everything that the whole one finds and more, and fits() tells which is which. Only what an item shows is left out."""
+def slims(query, room, base=None):
+    """[(kind, a smaller question that costs no more than room)], in the order to ask them. They find everything that the whole one finds and more, and fits() tells which is which: only what
+    an item shows is left out. "any": all the stats on any kind of item, "base": all of them on this base alone (that one misses the other bases), "some": the kind of item with fewer stats."""
     can = lambda q, g, k: _fits_one({"baseType": "Gold Ring", "rarity": "Rare"}, g, k, _groups(q)[1][g]["filters"][k]) is not None
     white = (_groups(query)[1].get("type_filters", {}).get("filters", {}).get("rarity") or {}).get("option") not in (None, "nonunique")
     order = [("trade_filters", "collapse"), ("misc_filters", "sanctified"), ("misc_filters", "mirrored"), ("misc_filters", "fractured_item"), ("equipment_filters", "ar"), ("equipment_filters", "ev"),
@@ -734,7 +737,7 @@ def slims(query, room):
             if cost(q) > room and sum(len(x.get("filters") or []) for x in stats if x is not g and x.get("type") == "and"):
                 stats.remove(g)
         flat = [(g, f) for g in stats if g.get("type") == "and" for f in g["filters"] if _own_stat(f["id"])]
-        common = lambda gf: _COMMON.index(gf[1]["id"].split("_")[-1]) if gf[1]["id"].split("_")[-1] in _COMMON else len(_COMMON)
+        common = lambda gf: _OFTEN.index(gf[1]["id"].split("_")[-1]) if gf[1]["id"].split("_")[-1] in _OFTEN else len(_OFTEN)
         for g, f in sorted(flat, key=common)[:-1]:
             if cost(q) > room:
                 g["filters"].remove(f)
@@ -746,10 +749,18 @@ def slims(query, room):
     q = copy_()
     if sum(len(g["filters"]) for g in _groups(q)[2] if g.get("type") == "and") >= 4 and not q["query"].get("type"):          # so many stats together are rare on anything: all of them, on any kind of item
         if drop(q, *order, ("type_filters", "category")):
-            out.append(q)
+            out.append(("any", q))
+    whole, q = copy_(), copy_()
+    if drop(whole, *order):                                    # every stat is in it, for every item of its kind
+        return out + [("some", whole)]
+    if base and not q["query"].get("type") and "category" in (_groups(q)[1].get("type_filters") or {"filters": {}})["filters"]:
+        q["query"]["type"] = base
+        q["query"]["filters"]["type_filters"]["filters"].pop("category")
+        if drop(q, *order):
+            out.append(("base", q))
     q = copy_()
     if drop(q, *order) or fewer(q):
-        out.append(q)
+        out.append(("some", q))
     return out
 
 
@@ -987,26 +998,29 @@ class TradeClient:
         got = self._req(f"{TRADE_API}/fetch/{','.join(ids)}?query={res.get('id', '')}&realm=poe2") if ids else {}
         return [it for it in got.get("result") or [] if it]
 
-    def _find(self, query, league, n, enough=5):
+    def _find(self, query, league, n, enough=5, base=None):
         """(total listings, the site's own answer for the first n). When the site finds the question too large it gets a smaller one, and only what fits the whole one counts: the total is then
-        an AtLeast unless every one of them was looked at. enough: it stops looking at so many. TooComplex: no smaller one says anything."""
+        an AtLeast unless every one of them was looked at. enough: it stops looking at so many. base: this one alone is a smaller question than all of its kind (AtLeast.only says
+        that it came to that). TooComplex: no smaller one says anything."""
         try:
             res = self._ask(query, league)
             ids = (res.get("result") or [])[:n]
             return res.get("total", len(ids)), [it for i in range(0, len(ids), 10) for it in self._get(res, ids[i:i + 10])]
         except TooComplex:
             pass
-        best, floor, tries = [], None, 0
-        while tries < 2:
-            small = slims(query, self.room())
-            if tries >= len(small):
+        best, floor, only, done = [], None, "", 0
+        while done < 3:
+            small = slims(query, self.room(), base)
+            if done >= len(small):
                 break
-            q, tries = small[tries], tries + 1
+            (kind, q), done = small[done], done + 1
             try:
                 res = self._ask(q, league)
             except TooComplex:                                 # it takes even less by now
                 continue
             ids, out, seen, last = res.get("result") or [], [], 0, None
+            if kind == "any" and res.get("total", len(ids)) > 10 * PAGES and done < len(small):
+                continue                                       # that many aren't rare: the next question is about the right kind of item
             for i in range(0, min(len(ids), 10 * PAGES), 10):
                 got = self._get(res, ids[i:i + 10])
                 seen += len(ids[i:i + 10])
@@ -1016,17 +1030,19 @@ class TradeClient:
                     break
             total = res.get("total", len(ids))
             plain = lambda x: (_groups(x)[0].get("type"), [g for g in _groups(x)[2]], {k: {a: b for a, b in g["filters"].items() if a not in ("collapse", "mirrored", "sanctified")} for k, g in _groups(x)[1].items() if k != "trade_filters"})
-            if seen >= total:
+            if seen >= total and kind != "base":
                 return len(out), out[:n]
             if plain(q) == plain(query):                       # what it left out hardly ever makes a difference
                 return total, out[:n]
             if len(out) > len(best):
-                best = out
+                best, only, many = out, base if kind == "base" else "", max(len(out), total) if len(out) == seen else len(out)
             if len(out) >= 3:
                 break
-            floor = floor or last
+            floor = floor if kind == "base" else floor or last
         if best:
-            return AtLeast(len(best)), best[:n]
+            total = AtLeast(many)
+            total.only = only
+            return total, best[:n]
         e = TooComplex("Query is too complex.")
         e.floor = floor
         raise e
@@ -1055,13 +1071,13 @@ class TradeClient:
                 raise TooComplex("Query is too complex.") from None
             raise
 
-    def listings(self, query, league, n=10):
+    def listings(self, query, league, n=10, base=None):
         """(total listings, [(price dict or None, seller account)] of the cheapest n sellers, each one's cheapest copy): a market price needs to
         know how many sellers it comes from."""
-        return self._known(["listings", n], query, league, lambda: self._listings(query, league, n))
+        return self._known(["listings", n], query, league, lambda: self._listings(query, league, n, base))
 
-    def _listings(self, query, league, n):
-        total, got = self._find(one_per_seller(query), league, n)
+    def _listings(self, query, league, n, base=None):
+        total, got = self._find(one_per_seller(query), league, n, base=base)
         return total, [(l.get("price"), (l.get("account") or {}).get("name") or "?") for l in (it.get("listing") or {} for it in got)]
 
     def items(self, query, league, n=20):

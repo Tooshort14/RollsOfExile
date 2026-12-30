@@ -499,7 +499,7 @@ class Refuses(Market):
 
 
 Market = Refuses; out, said, log = amu(lambda q: 20); Market = market_
-check("nobody sells" not in said and "refused" in said and "These prices are of items" not in said and not out["finishes"], said)
+check("nobody sells" not in said and m.TR.SMALL in said and "These prices are of items" not in said and not out["finishes"], said)
 # no profit in green beside "Unknown"
 Market = OneClean; OneClean.dear = 8; out, said, log = amu(lambda q: 20); Market = market_
 gains_ = re_.findall(r"\| (\+[\d.]+ (?:div|ex))\b", said); good_ = [f for f in out["finishes"] if f["verdict"][0] in ("worth", "gamble")]

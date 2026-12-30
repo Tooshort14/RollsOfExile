@@ -98,7 +98,7 @@ class Market:
     def patient(s, **k): return s
     def book(s, n): pass
     def items(s, q, lg, n=20): asked.append(q); return 30, [({"amount": 9, "currency": "divine"}, f"d{i}", ["20% increased Critical Hit Chance", "116% increased Physical Damage"]) for i in range(8)]
-    def listings(s, q, lg, n=20): asked.append(q); return 12, [({"amount": 2, "currency": "divine"}, f"s{i}") for i in range(6)]
+    def listings(s, q, lg, n=20, **_k): asked.append(q); return 12, [({"amount": 2, "currency": "divine"}, f"s{i}") for i in range(6)]
 class Now:
     def __init__(s, target=None, args=(), daemon=None): s.f, s.a = target, args
     def start(s): s.f(*s.a)

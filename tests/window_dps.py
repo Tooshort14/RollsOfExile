@@ -23,7 +23,7 @@ class Market:
     def patient(s, **k): return s
     def book(s, n): pass
     def items(s, q, lg, n=20): return 40, [({"amount": 120, "currency": "divine"}, f"i{i}", ["36% increased Critical Hit Chance", "+38% to Critical Damage Bonus", "+4 to Level of all Melee Skills"]) for i in range(20)]
-    def listings(s, q, lg, n=20):
+    def listings(s, q, lg, n=20, **_k):
         more = sum(1 for g in q["query"]["stats"] for x in g["filters"] if x["id"].startswith("explicit"))
         return 114, [({"amount": x * (1 + more), "currency": "divine"}, f"s{i}") for i, x in enumerate((35, 40, 45, 45, 50, 60))]
 SWORD = """Item Class: Two Hand Swords

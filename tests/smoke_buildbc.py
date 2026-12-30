@@ -225,7 +225,7 @@ class FakeClient:
     def __init__(self, *x, **k): pass
     def patient(self, stop=None, room=0): rooms.append(room); return self
 
-    def listings(self, q, lg, n=20):
+    def listings(self, q, lg, n=20, **_k):
         searches.append(q)
         if q["query"]["filters"]["type_filters"]["filters"]["rarity"]["option"] == "normal":
             return 5, [({"amount": 100, "currency": "exalted"}, f"w{i}") for i in range(5)]
@@ -282,7 +282,7 @@ check("_pb_show_saveup" in inspect.getsource(m.App._pb_show), "the save-up box r
 # the Buy it instead card says so while it works on this item (about a minute), and which item keeps it waiting
 card = lambda it: a._g_buy_word(it, a._g_buy_price(it))
 seen_ = []; real_ = m.PC.upgrade_cost; keep_ = FakeClient.listings
-def looks(self, q, lg, n=20): seen_.append((card(rares[0]), card(rares[1]) if len(rares) > 1 else None)); return keep_(self, q, lg, n)
+def looks(self, q, lg, n=20, **_k): seen_.append((card(rares[0]), card(rares[1]) if len(rares) > 1 else None)); return keep_(self, q, lg, n)
 FakeClient.listings = looks; a._pb_price_stage(only=rares[0]); FakeClient.listings = keep_
 check(seen_ and "Checking" in seen_[0][0][0] and seen_[0][0][1] and (seen_[0][1] is None or "another item" in seen_[0][1][0] and seen_[0][1][1]), seen_[:1])
 check(card(rares[0]) == ("Check again", False), card(rares[0]))
