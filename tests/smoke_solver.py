@@ -107,6 +107,14 @@ for name, spec in (("gloves", GLOVE), ("belt", BELT)):
     check(not missing, (name, "used but not in the steps", missing))
     print(f"  {name}: {new.mean_cost():,.0f} Exalted calculated, {old['cheapest'].mean_cost():,.0f} with the best recipe ({time.time() - t0:.0f}s)")
 
+# ---- a stat that seldom comes, from the Well of Souls: its chances are worked out, not drawn a few thousand times. Drawn, one that comes once in a hundred was off by a sixth, and
+# the sums took the ways where it was too good: a hammer looked 20% too cheap (30 Dec 2026)
+g, P, c = setup("Two Hand Maces", "Massive Greathammer", 82, ("prefix", "LocalPhysicalDamagePercent", 1), ("suffix", "GlobalIncreaseMeleeSkillGemLevelWeapon", 1))
+r = SV.route(g, P, c, price, 5.0, ESS, use={"des", "ancient", "echoes", "light"}, runs=600, work=6000000, easy=0, most=0)
+spread = math.sqrt(sum((x - r.mean_cost()) ** 2 for x in r.costs) / (r.done - 1) / r.done)
+check(r.done == 600 and any("Jawbone" in n for n in r.uses) and abs(r.mean_cost() / r.policy.sol.R - 1) < 3 * spread / r.policy.sol.R + .01, ("a rare stat from the Well", r.policy.sol.R, "played", r.mean_cost(), spread, r.done, list(r.uses)))
+print(f"    hammer from the Well: {r.policy.sol.R:,.0f} calculated, {r.mean_cost():,.0f} +-{spread:,.0f} played ({time.time() - t0:.0f}s)", flush=True)
+
 # ---- the easiest way comes from the same sums: a lot less to do, at most twice as dear, and what it says is what a player spends
 g, P, c = setup(*BELT)
 duo = SV.route(g, P, c, price, 5.0, ESS, ease=SV.EASE, runs=600, work=600000)

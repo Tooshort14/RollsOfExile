@@ -649,61 +649,79 @@ return function(Q, tick)
     return -1
   end
 
-  -- the Well of Souls' offers: sampled per side and what's blocked, as sets of what can be picked
-  local seed = 12345
-  local function rnd() seed = (seed * 16807) % 2147483647; return seed / 2147483647 end
+  -- the Well of Souls' offers, per side and what's blocked, as sets of what can be picked: every way the three options can come, with its exact chance.
+  -- (Drawn 4,000 times instead, a stat that comes once in a hundred was off by a sixth, and the sums chose the ways where it was too good: up to 20% too cheap.)
   local nB = #Q.bones
   local offers = {[0] = {}, [1] = {}}
   local hid = {[0] = {}, [1] = {}}
-  local function sample(k, blocked, ancient, fac)
+  local function offered(k, blocked, ancient, fac)
     local q = Q["side" .. k]
-    local mods, norm, lich, lf = q.mods, {}, {}, {}
-    local function free(m) for _, g in ipairs(m[5]) do if blocked[g] then return false end end return true end
-    for i = 1, #mods do local m = mods[i]
-      if free(m) then
-        if m[4] == 0 then if not ancient or q.ancient[i] == 1 then norm[#norm+1] = m end
-        elseif #Q.lich > 0 then lich[#lich+1] = m; if fac > 0 and m[4] == fac then lf[#lf+1] = m end end
+    -- mods that count for the same and shut out the same are one entry. wN, wL, wF: its weight among the normal mods, the lich ones, and those of the omen's lich
+    local ents, at_, anyL, anyF = {}, {}, false, false
+    for i = 1, #q.mods do local m = q.mods[i]
+      local free = true
+      for _, g in ipairs(m[5]) do if blocked[g] then free = false end end
+      local norm = m[4] == 0
+      if free and (norm and (not ancient or q.ancient[i] == 1) or not norm and #Q.lich > 0) then
+        local gs = {}
+        for _, g in ipairs(m[5]) do gs[#gs+1] = g end
+        table.sort(gs)
+        local key = m[2] .. ":" .. table.concat(gs, ",") .. (norm and "" or ":l")
+        local e = at_[key]
+        if not e then e = {c = m[2] + 1, g = gs, n = 0.0, l = 0.0, f = 0.0}; at_[key] = e; ents[#ents+1] = e end
+        if norm then e.n = e.n + m[1] else e.l = e.l + m[1]; anyL = true; if fac > 0 and m[4] == fac then e.f = e.f + m[1]; anyF = true end end
       end
     end
-    if fac == 0 or #lf == 0 then lf = lich end
-    local function total(t) local x = 0; for i = 1, #t do x = x + t[i][1] end; return x end
-    local tn, tl, tf = total(norm), total(lich), total(lf)
-    local used, got = {}, {}
-    local function pick(t, tot)
-      if #t == 0 then return nil end
-      for try = 1, 40 do
-        local r, m = rnd() * tot, nil
-        for i = 1, #t do r = r - t[i][1]; if r <= 0 then m = t[i]; break end end
-        m = m or t[#t]
-        local ok = not got[m]
-        if ok then for _, g in ipairs(m[5]) do if used[g] then ok = false end end end
-        if ok then got[m] = true; for _, g in ipairs(m[5]) do used[g] = true end; return m end
-      end
-      return nil
+    local E = #ents
+    if not anyF then for i = 1, E do ents[i].f = ents[i].l end end
+    local W, code = {}, {}                        -- W[1] normal, W[2] lich, W[3] the omen's lich
+    for t = 1, 3 do W[t] = ffi.new("double[?]", E + 1) end
+    for i = 1, E do W[1][i], W[2][i], W[3][i], code[i] = ents[i].n, ents[i].l, ents[i].f, ents[i].c end
+    local conf = {}
+    for a = 1, E do conf[a] = ffi.new("uint8_t[?]", E + 1)
+      for b = 1, E do for _, x in ipairs(ents[a].g) do for _, y in ipairs(ents[b].g) do if x == y then conf[a][b] = 1 end end end end
+      conf[a][a] = 1
     end
-    local hist, N = {}, 4000
-    for it = 1, N do
-      used, got = {}, {}
-      local set, cnt = {}, 0
-      local function take(m) if m then cnt = cnt + 1; set[m[2]] = true; return true end end
-      if #lich > 0 then
-        local r, nlich = rnd(), #Q.lich
-        for i = 1, #Q.lich do if r < Q.lich[i] then nlich = i; break end; r = r - Q.lich[i] end
-        if take(pick(lf, tf)) then for i = 1, nlich - 1 do if not take(pick(lich, tl)) then break end end end
+    local hist, by = {}, ffi.new("double[?]", 256)
+    local function put3(a, b, c, pr)              -- the codes as a set, in order; 0: none
+      if a > b then a, b = b, a end; if b > c then b, c = c, b end; if a > b then a, b = b, a end
+      if a == b then a = 0 end; if b == c then b = a; a = 0 end
+      if a > b then a, b = b, a end
+      local key = a * 65536 + b * 256 + c
+      if key > 0 then hist[key] = (hist[key] or 0) + pr end
+    end
+    -- what is drawn next: lich ones first (from the omen's lich the very first), then normal ones, and lich ones again when no normal one is left
+    local function draw(n1, c1, n2, c2, done, nlich, pr)
+      if done == 3 then put3(c1, c2, 0, pr) return end
+      local x1, x2 = n1 > 0 and conf[n1] or nil, n2 > 0 and conf[n2] or nil
+      local function open(w) local t = 0.0; for i = 1, E do if w[i] > 0 and not (x1 and x1[i] == 1) and not (x2 and x2[i] == 1) then t = t + w[i] end end; return t end
+      local w = done == 0 and nlich > 0 and W[3] or done < nlich and W[2] or W[1]
+      local tot = open(w)
+      if tot == 0 and w ~= W[1] then w = W[1]; tot = open(w) end
+      if tot == 0 then w = W[2]; tot = open(w) end
+      if tot == 0 then put3(c1, c2, 0, pr) return end
+      if done == 2 then
+        for c = 0, 255 do by[c] = 0 end
+        for i = 1, E do if w[i] > 0 and not (x1 and x1[i] == 1) and not (x2 and x2[i] == 1) then by[code[i]] = by[code[i]] + w[i] end end
+        for c = 1, 255 do if by[c] > 0 then put3(c1, c2, c, pr * by[c] / tot) end end
+        return
       end
-      while cnt < 3 do if not take(pick(norm, tn)) and not take(pick(lich, tl)) then break end end
-      local kk = {}
-      for c in pairs(set) do kk[#kk+1] = c end
-      table.sort(kk)
-      local s = table.concat(kk, ",")
-      if s ~= "" then hist[s] = hist[s] or {0, kk}; hist[s][1] = hist[s][1] + 1 / N end
+      for i = 1, E do if w[i] > 0 and not (x1 and x1[i] == 1) then
+        if done == 0 then draw(i, code[i], 0, 0, 1, nlich, pr * w[i] / tot) else draw(n1, c1, i, code[i], 2, nlich, pr * w[i] / tot) end
+      end end
+    end
+    if E > 0 then
+      if anyL then for i = 1, #Q.lich do draw(0, 0, 0, 0, 0, i, Q.lich[i]) end else draw(0, 0, 0, 0, 0, 0, 1.0) end
     end
     local names = {}
-    for s in pairs(hist) do names[#names+1] = s end
+    for x in pairs(hist) do names[#names+1] = x end
     table.sort(names)                             -- the same order every time: the same answer every time
-    local off, code, pr = {0}, {}, {}
-    for _, s in ipairs(names) do local h = hist[s]; for _, c in ipairs(h[2]) do code[#code+1] = c end; off[#off+1] = #code; pr[#pr+1] = h[1] end
-    return {n = #pr, off = IA(off), code = IA(code), p = DA(pr)}
+    local off, codes, pr = {0}, {}, {}
+    for _, x in ipairs(names) do
+      for _, c in ipairs({floor(x / 65536), floor(x / 256) % 256, x % 256}) do if c > 0 then codes[#codes+1] = c - 1 end end
+      off[#off+1] = #codes; pr[#pr+1] = hist[x]
+    end
+    return {n = #pr, off = IA(off), code = IA(codes), p = DA(pr)}
   end
   if nB > 0 then
     for k = 0, 1 do
@@ -716,7 +734,7 @@ return function(Q, tick)
           local blocked = {}
           for i = 0, n - 1 do if has(bor(T.good[x], T.bl[x]), i) then for _, g in ipairs(Q.ggr[i+1]) do blocked[g] = true end end end
           offers[k][ids[kk]] = {}
-          for b = 1, nB do offers[k][ids[kk]][b-1] = sample(k, blocked, Q.bones[b][1] == 1, Q.bones[b][2]) end
+          for b = 1, nB do offers[k][ids[kk]][b-1] = offered(k, blocked, Q.bones[b][1] == 1, Q.bones[b][2]) end
         end
         hid[k][x] = ids[kk]
       end
@@ -1444,6 +1462,8 @@ class Solved:
         s.act.frombytes(got[8])
         s.V.frombytes(got[9])
         s.seconds = time.time() - t0
+        if s.easier:
+            s.easier.seconds = s.seconds
         del lua
 
 
