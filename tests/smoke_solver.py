@@ -93,8 +93,9 @@ for name, spec in (("gloves", GLOVE), ("belt", BELT)):
     new = few
     check(new.mean_cost() <= 1.15 * old["cheapest"].mean_cost(), (name, "calculated", new.mean_cost(), "recipes", old["cheapest"].mean_cost()))
     both = SV.join(old, new)
-    check(both["cheapest"].mean_cost() == min(new.mean_cost(), old["cheapest"].mean_cost()) and both["safest"].pct_cost() <= both["cheapest"].pct_cost(), "the cheapest and the safest of both")
-    check(both["simplest"] is None or both["simplest"].mean_cost() <= SV.SIMPLE * both["cheapest"].mean_cost(), "a recipe far dearer isn't shown")
+    ok_ = [x for x in [new] + old["all"] if x.per_item(GD.BASE) <= 1.25 * SV.FAR]
+    check(both["cheapest"].mean_cost() == min(x.mean_cost() for x in ok_), "the cheapest of both, without those that take hundreds of bases")
+    check(both["easiest"] is None or both["easiest"].mean_cost() <= 2.2 * both["cheapest"].mean_cost() and SV.effort(both["easiest"]) <= .7 * SV.effort(both["cheapest"]), "the easiest: a lot less to do, and not far dearer")
     # ---- the written steps: buy, magic, rare, done; every currency that was used is named somewhere
     steps = GD.guide(new, spec[1], spec[2])
     ids = [s["id"] for s in steps]; words = " ".join(t for s in steps for _k, t in s["lines"]) + " ".join(s["title"] for s in steps) + " ".join(n for s in steps for n in s["uses"])
@@ -105,6 +106,16 @@ for name, spec in (("gloves", GLOVE), ("belt", BELT)):
     missing = [n for n in new.uses if n != GD.BASE and new.per_item(n) >= .05 and n not in words]
     check(not missing, (name, "used but not in the steps", missing))
     print(f"  {name}: {new.mean_cost():,.0f} Exalted calculated, {old['cheapest'].mean_cost():,.0f} with the best recipe ({time.time() - t0:.0f}s)")
+
+# ---- the easiest way comes from the same sums: a lot less to do, at most twice as dear, and what it says is what a player spends
+g, P, c = setup(*BELT)
+duo = SV.route(g, P, c, price, 5.0, ESS, ease=SV.EASE, runs=600, work=600000)
+check(duo.easier is not None, "a belt has an easier way")
+for w_, x in (("cheapest", duo), ("easiest", duo.easier)):
+    spread = math.sqrt(sum((v - x.mean_cost()) ** 2 for v in x.costs) / (x.done - 1) / x.done)
+    check(abs(x.mean_cost() - x.policy.sol.R) < 4 * spread + .04 * x.policy.sol.R and x.policy.lost == 0, (w_, "calculated", x.policy.sol.R, "played", x.mean_cost(), spread, x.policy.lost))
+check(duo.mean_cost() < duo.easier.mean_cost() < 2.3 * duo.mean_cost() and SV.effort(duo.easier) < .8 * SV.effort(duo), ("less to do for more", duo.mean_cost(), duo.easier.mean_cost(), SV.effort(duo), SV.effort(duo.easier)))
+print(f"    belt: {duo.mean_cost():,.0f} Exalted with {SV.effort(duo):,.0f} to do, or {duo.easier.mean_cost():,.0f} with {SV.effort(duo.easier):,.0f} ({time.time() - t0:.0f}s)", flush=True)
 
 # ---- a base that costs next to nothing: nobody buys thousands of them to save a little
 g, P, c = setup("Amulets", "Azure Amulet", 75, ("prefix", "IncreasedMana", 2), ("suffix", "GlobalIncreaseSpellSkillGemLevel", 1), ("suffix", "FireResistance", 3))
@@ -130,7 +141,7 @@ low_, high = sorted((m for m in P.base["prefix"] if m[0] == "IncreasedMana"), ke
 check(low_[1] not in high.ids, "the lower tier isn't one of those you want")
 dead = dict(GD.new_item(), rarity="rare", mods=[tuple(low_) + ("prefix",)], locked={low_[1]})
 check(few.policy.look(dead) == -1 and few.policy.next_action(dead)[0] == "restart" and few.policy.look(dict(dead, locked=set())) >= 0, ("throw it away", few.policy.next_action(dead)))
-few.policy.lost = 0
+check(few.policy.lost == 0 and few.policy.t.dead(dead) and not few.policy.t.dead(dict(dead, locked=set())), "that is known, not a gap in the sums")
 
 # ---- two resistances with different tiers wanted, one of them desecrated: a Flux swapped them to and fro for ever (29 Dec 2026)
 g, P, c = setup("Helmets", "Ancestral Tiara", 82, ("suffix", "FireResistance", 4), ("suffix", "LightningResistance", 2), ("suffix", "ColdAndChaosDamageResistance", 1))

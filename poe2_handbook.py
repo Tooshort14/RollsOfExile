@@ -163,11 +163,13 @@ def _craft(full, copy):
         step("Load today's prices.", "Craft planner", "Load prices"),
         step("Do you know what one white base costs? Type it in under \"White base price\". Leave it empty, and the app looks the price up on the trade site."),
         step("Let it search for the best ways.", "Craft planner", "Find routes"),
-        text("You get up to three routes: A is the cheapest, B the safest, C the simplest. Sometimes one route is two of them. A card says what it costs on average, what a bad run costs, and "
-             "how many bases you need for one finished item. Extra cards can show up, for example one that starts from cheaper bases. The title says when such a card is the cheapest."),
-        text(f"When this guide was written, with the prices of {PRICES_OF} and bases for {e['base_price']} Exalted Orbs each, route A cost about {e['average']} Divine on average. In 9 in 10 cases it stayed under {e['unlucky']} Divine, "
+        text("You see what a craft costs next to what a finished one costs. There are up to two ways to craft it: the cheapest, and the easiest, which has a lot less to do and costs more. "
+             "The big number on a card is a range: 8 in 10 crafts cost between the two. Below it are the average and how many bases it takes. The app looks for ways that need about 100 bases at most, "
+             "and warns you when an unlucky craft needs far more."),
+        text(f"When this guide was written, with the prices of {PRICES_OF} and bases for {e['base_price']} Exalted Orbs each, the cheapest way cost about {e['average']} Divine on average. In 9 in 10 cases it stayed under {e['unlucky']} Divine, "
              f"and it took {e['bases'][0]} to {e['bases'][1]} bases for one finished pair. These are estimates, and your numbers will be different."),
-        step("Compare that with the card \"Buy it instead\": let it check the trade site first. Is buying cheaper? Then crafting one to sell can't pay: the buyer sees the same offer. Take other stats, or just buy it."),
+        step("Now click \"Check the trade site\": the app looks up what a finished pair costs. The line above the cards then says what to do. \"Not worth crafting: buy it\"? Then crafting one to sell can't pay: the buyer sees the "
+             "same offer. Take other stats, or just buy it."),
         head("The steps, and why they are in this order"),
         bullet("Buy white bases. The item level decides which tiers can roll: 35% movement speed needs item level 82, 30% needs 65. Bases with a high level cost much more, so only buy the level you need."),
         bullet("Orb of Transmutation: the white base turns blue with one stat. Is it any one of yours? Go on. If not, take the next base."),
@@ -199,7 +201,7 @@ def _craft(full, copy):
                text("After a hit, \"What now?\" says if you should sell the item or finish it first.")),
         head("When to stop"),
         bullet("Before you start, decide what you may lose, and write it down. A tenth of what you own is a good limit for one craft."),
-        bullet("Are you past the \"bad run\" number? Stop and look at the item. Sell it as it is, if it's worth something. The orbs you've used are gone either way, and the next one isn't more likely to hit."),
+        bullet("Have you spent more than the higher number of the range? Stop and look at the item. Sell it as it is, if it's worth something. The orbs you've used are gone either way, and the next one isn't more likely to hit."),
         bullet("Got something good that you didn't plan? Copy it and ask Appraise. Selling it now can beat finishing the plan."),
         careful("Don't use a Vaal Orb to \"make it better\" before you sell. It corrupts the item: nothing can be changed any more, and it can ruin the stats."),
         head("Finish and sell"),
@@ -295,10 +297,11 @@ def _maps(full, copy):
 
 def _numbers(full):
     return Chapter("numbers", "Read the numbers", "Read the numbers", "Every number in the app is an estimate. This chapter says how good they are, so you know when to trust them.", [
-        head("Average and bad run"),
-        text("Average means: if a thousand players did this craft, that's what one finished item would cost them. Bad run means that 9 in 10 of them paid less. One in ten paid more, and there's no limit to how much."),
-        bullet("Is the bad run far higher than the average? Then the craft depends on luck. Do it only if you can pay for the bad run several times."),
-        bullet("\"Very swingy\" means that even the bad run can't be worked out. That's a lottery ticket."),
+        head("The range and the average"),
+        text("A craft costs \"2 to 14 div\"? If ten players do it, eight of them pay something between the two. One pays less, and one pays more, and there's no limit to how much. The average is what one finished "
+             "item costs if you make a lot of them. Compare that one with the price of a finished item."),
+        bullet("Is the higher number far above the average? Then the craft depends on luck. Do it only if you can pay the higher number several times."),
+        bullet("\"Or far more\" means that nobody can say what an unlucky craft costs. That's a lottery ticket."),
         bullet("\"1 in 100\" doesn't mean that it works within 100 tries. After 100 tries, more than a third still have nothing. For 9 in 10 you need about 230."),
         why("Every orb starts from zero. The game doesn't remember that you've missed fifty times."),
         head("Where the chances come from"),
@@ -314,7 +317,7 @@ def _numbers(full):
         head("Why it sometimes waits"),
         text("The trade site answers only 30 questions in ten minutes, and your browser counts, too. The app stays below that and waits by itself. Without it, the site would lock you out for a while."),
         head("How much to risk"),
-        bullet("Never put everything into one craft. If a bad run costs a tenth of your currency, you can take ten of them in a row before you're broke. If it costs half, it's two."),
+        bullet("Never put everything into one craft. If an unlucky craft costs a tenth of your currency, you can take ten of them in a row before you're broke. If it costs half, it's two."),
         bullet("Compare every profit with maps. An hour of clicking for half a Divine isn't worth it if you make one in that time."),
         bullet("Don't chase a loss. The next craft has to pay on its own."),
     ])
@@ -385,7 +388,7 @@ def _basics(copy):
         word("Base", "the kind of item without its stats, for example Sapphire Ring."),
         word("Junk", "any stat on the item that isn't one of yours."),
         word("Open slot", "a free place for a prefix or a suffix."),
-        word("Bad run", "what the craft costs when you're unlucky. 9 in 10 pay less."),
+        word("Unlucky", "9 in 10 crafts cost less than that. It's the higher number of a range."),
         word("DPS", "damage a second. What weapons are sold by."),
         word("Undercut", "somebody sells the same thing for less than you."),
         word("Regex", "a search text for the game's search box that can look for several things at once."),

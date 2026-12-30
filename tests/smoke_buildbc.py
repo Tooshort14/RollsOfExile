@@ -256,22 +256,23 @@ check(fin and (fin[0]["query"].get("type") == rares[0].base or "type" not in fin
 check(p0["url"].startswith("https://www.pathofexile.com/trade2/search/poe2/"), p0["url"])
 check(p0["uses"].get("Exalted Orb") == 20 and p0["uses"].get(f"{rares[0].base} (white)") == 1, p0["uses"])
 lines = a._pb_price_lines(rares[0])
-check(any(t_.startswith("Craft ≈") and "bad run" in t_ for t_, _c in lines), lines)
-check(any("Buy ≈ 1.0 div · 4 sellers" == t_ for t_, _c in lines), lines)
+check(any(t_ == "Craft: 1.2 to 5 div, about 2.0 div on average" for t_, _c in lines), lines)
+check(any("Buy: about 1.0 div (4 sellers)" == t_ for t_, _c in lines), lines)
 # a dear craft says how many white bases it takes, warns when fewer are for sale, and shows the same item with every stat one tier lower
-check(p0["base_listed"] == 5 and p0["bases"] == 1 and not any("white bases" in t_ for t_, _c in lines), ("one base is nothing to talk about", p0["bases"], lines))
+check(p0["base_listed"] == 5 and p0["bases"] == 1 and not any("bases" in t_ for t_, _c in lines), ("one base is nothing to talk about", p0["bases"], lines))
 real_price = a._pb_price_of
 def told(**k):
     a._pb_price_of = lambda item: dict(p0, **k)
     try: return a._pb_price_lines(rares[0])
     finally: a._pb_price_of = real_price
-check(("That takes about 1,805 white bases, and only 462 are for sale", m.ORANGE) in told(bases=1805, base_listed=462), told(bases=1805, base_listed=462))
-check(("That takes about 340 white bases, counted at the price of the cheapest sellers", m.MUTED) in told(bases=340, base_listed=None), "nobody knows how many are for sale: nothing is said about it")
-check(("That takes about 340 white bases, counted at the price of the cheapest sellers", m.MUTED) in told(bases=340.2, base_listed=462), "many bases: the price is the cheapest sellers'")
-low_ = {"craft": 12.0, "bad": 25.0, "unknown": [], "bases": 90}
-check(("Every stat one tier lower: ≈ 12.0 div · bad run ≈ 25.0 div", m.ACCENT) in told(near=low_), told(near=low_))
+check(("⚠ 1 in 10 crafts needs more than 164 bases.", m.ORANGE) in told(bases=75, most=164, base_listed=None) == told(bases=75, most=164, base_listed=600), told(bases=75, most=164, base_listed=600))
+check(("⚠ It takes about 131 bases on average, and 1 in 10 crafts needs more than 300. Only 46 are for sale now.", m.ORANGE) in told(bases=131, most=300, base_listed=46), told(bases=131, most=300, base_listed=46))
+check(not any("bases" in t_ for t_, _c in told(bases=18, most=40, base_listed=600)), "18 bases are nothing to warn about")
+check(("Not worth crafting: buy it", m.ORANGE) in told(craft=5.0) and ("Crafting is cheaper", m.GREEN) in told(craft=.2, low=.1, bad=.4), (told(craft=5.0), told(craft=.2, low=.1, bad=.4)))
+low_ = {"craft": 12.0, "low": 2.0, "bad": 25.0, "unknown": [], "bases": 90}
+check(("With every stat one tier lower: 2 to 25 div, about 12.0 div on average", m.ACCENT) in told(near=low_), told(near=low_))
 check(not any("one tier lower" in t_ for t_, _c in told(near=dict(low_, unknown=["Regal Orb"]))), "a price that's missing: the second cost isn't shown as if it were whole")
-check(("Cheaper to buy", m.GREEN) in lines, lines)
+check(("Buying is cheaper", m.GREEN) in lines, lines)
 t, rows = a._pb_saveup_data()
 want = sum(m.PC.item_choice(a._pb_price_of(it))[1] for it in rares)
 check(abs(t["mix"] - want) < 1e-9 and not t["unknown"] and t["buy_in_mix"] >= 1.0, (t, want))
@@ -359,9 +360,9 @@ def box(): texts.clear(); a._pb_show_saveup(st); return dict(zip(texts[::2], tex
 texts, plain = [], m.tk.Label; m.tk.Label = lambda *x, **k: (texts.append(str(k.get("text"))), plain(*x, **k))[1]
 all_ = json.loads(a.vars["pb_prices"].get()); none = {a._pb_key(it): dict(allp[key], sig=a._pb_sig(a._pb_targets(it)), t=int(m.time.time()), craft=None, bad=None, buy=None, sellers=0, uses={}, unknown=[]) for it in rares}
 a.vars["pb_prices"].set(json.dumps(none)); got = box(); n = len(rares)
-check(all(got[k].startswith("unknown") and "≈" not in got[k] for k in ("Cheapest mix", "Bad run", "Craft all", "Buy all", "Collect")), ("nothing priced", got))
+check(all(got[k].startswith("unknown") and "≈" not in got[k] for k in ("On average", "Craft all", "Buy all", "Collect")), ("nothing priced", got))
 one = dict(none); one[a._pb_key(rares[0])] = dict(none[a._pb_key(rares[0])], craft=2.0, bad=5.0, uses={"Exalted Orb": 40}); a.vars["pb_prices"].set(json.dumps(one)); got = box()
-if n > 1: check(got["Cheapest mix"].startswith("≈ 2.0 div") and "unknown" in got["Cheapest mix"] and "≈ 5.0 div" in got["Bad run"] and "unknown" in got["Bad run"] and got["Buy all"].startswith("unknown") and "Exalted Orb" in got["Collect"] and "unknown" in got["Collect"], ("one of them priced: that and the rest unknown", got))
+if n > 1: check(got["On average"].startswith("≈ 2.0 div") and "unknown" in got["On average"] and " to " in got["Usually"] and "unknown" in got["Usually"] and got["Buy all"].startswith("unknown") and "Exalted Orb" in got["Collect"] and "unknown" in got["Collect"], ("one of them priced: that and the rest unknown", got))
 m.tk.Label = plain; a.vars["pb_prices"].set(json.dumps(all_))
 # a white base from one seller isn't a market price: the estimate says so
 FakeClient.listings_orig = FakeClient.listings

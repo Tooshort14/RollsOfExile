@@ -57,7 +57,7 @@ class TooBig(Exception):
 class Tables:
     """Everything the calculation needs about one goal on one base, as plain numbers."""
 
-    def __init__(s, goal, pool, cls, price, base_price, essences, crafts=1, limit=900000, use=None, buckets=3, allowed=None, easy=0.0, start=None, most=0.0, ease=0.0):
+    def __init__(s, goal, pool, cls, price, base_price, essences, crafts=1, limit=600000, use=None, buckets=3, allowed=None, easy=0.0, start=None, most=0.0, ease=0.0):
         s.goal, s.pool, s.cls, s.essences, s.crafts, s.base, s.easy = goal, pool, cls, essences or {}, crafts, float(base_price or 0), easy
         s.most, s.ease = float(most or 0), float(ease or 0)
         s.price, s.start = _once(price), start
@@ -336,6 +336,10 @@ class Tables:
         if min(a) < 0 or L >= s.nl:
             return None
         return ("magic" if item["rarity"] == "magic" else "rare", L, D if D < s.nd else 0, min(c, s.mc), a[0], a[1])
+
+    def dead(s, item):
+        """Is a modifier fixed on it that blocks one of the stats (a lower tier of it, say), or did a reforge fix two or more and miss? Then this item is finished with."""
+        return len(item["locked"]) > 1 or any(m[1] in item["locked"] and s._want_of(k, m[1]) is None and s.kind(k, m)[1] for m in item["mods"] for k in (0 if m[5] == "prefix" else 1,))
 
     def _like(s, k, m):
         """The kind an unwanted mod that isn't in the base's list (another league's, say) comes closest to."""
@@ -1289,7 +1293,7 @@ return function(Q, tick)
   end
   charge(Q.least)
   local rounds = 0
-  for it = 1, 14 do sweep(true, true); rounds = rounds + 1; if tick then tick(it) end end
+  for it = 1, 4 do sweep(true, true); rounds = rounds + 1; if tick then tick(it) end end
   local K, offBy = 0, 0
   local function values() for f = 0, TOT - 1 do if valid[f] == 1 and fin[f] == 0 then V[f] = uo[f] + q[f] * R end end end
   local function improve(exact)
@@ -1354,7 +1358,7 @@ return function(Q, tick)
       for go = 1, 7 do
         toll = x; charge(fee0)
         evaluate(false); R = start(); values()
-        improve(1e-3)
+        improve(1e-2)
         evaluate(true)
         local r1, n1, b1 = start()
         local m = r1 - fee * n1 - toll * b1
@@ -1381,10 +1385,10 @@ return function(Q, tick)
   if Q.ease > 0 and R < Q.R0 then
     local A1, V1, T1, R1, fee1 = ffi.string(act, TOT * 4), ffi.string(V, TOT * 8), tr, R, fee
     local share, best1 = 1.0, todo * 0.7
-    for go = 1, 5 do
+    for go = 1, 4 do
       charge(fee1 + share * money / todo)
       evaluate(false); R = start(); values()
-      improve(2e-3)
+      improve(1e-2)
       evaluate(true)
       local r1, n1, b1 = start()
       local m = r1 - fee * n1 - toll * b1
@@ -1393,7 +1397,7 @@ return function(Q, tick)
         best1 = n1
         more = {m, tr, ffi.string(act, TOT * 4), ffi.string(V, TOT * 8), R, n1, b1}
       end
-      share = share * 3
+      share = share * 4
     end
     ffi.copy(act, A1, TOT * 4); ffi.copy(V, V1, TOT * 8)
     tr, R = T1, R1
@@ -1506,7 +1510,7 @@ class Best(GD.Policy):
             return "reveal", {"use": "Reveal", "echoes": p._echoes(item), "choose": p.choose_reveal}, "reveal it at the Well of Souls"
         f = p.look(item)
         if f < 0:
-            p.lost += 1
+            p.lost += not t.dead(item)
             return "restart", None, "not worth going on"
         step = p.decode(p.sol.act[f], item)
         if step[0] == "flux":

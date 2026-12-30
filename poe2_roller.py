@@ -12915,7 +12915,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         out = []
         if PC.craft_known(p):
             out.append((f"Craft: {self._pb_range(p, p['craft'])}", TEXT))
-            warn = CH.base_warning(p.get("bases") or 0, p.get("most") or (p.get("bases") or 0), p.get("base_listed"))
+            warn = CH.base_warning(p.get("bases") or 0, p.get("most"), p.get("base_listed")) if p.get("bases") else ""
             if warn:
                 out.append(("⚠ " + warn, ORANGE))
             low = p.get("near")
