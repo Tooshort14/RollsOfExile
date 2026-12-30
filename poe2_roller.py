@@ -1162,7 +1162,8 @@ class SideNav(tk.Frame):
 
     # how much air there is above and under a page's name, a section's title and a row: from a tall window to a low one. In the lowest two the sections have
     # no title, only a gap. The labels themselves have no edge (bd=0): by itself Windows puts 2 points around each, and with 22 rows that hid the last pages.
-    AIR = ((6, (13, 5), 1), (4, (9, 4), 1), (2, (5, 3), 1), (1, (3, 1), 0), (0, (1, 0), 0), (1, None, 0), (0, None, 0))
+    AIR = ((6, (13, 5), 1), (4, (9, 4), 1), (2, (5, 3), 1), (1, (3, 1), 0), (0, (1, 0), 0), (1, None, 0), (0, None, 0), (0, None, 0))
+    SMALL = 7                       # from this one on the names are smaller, too: 24 rows on a laptop with text at 150% (30 Dec 2026)
 
     def _fit_height(self, e=None):
         """As much air between the rows as the window has room for, so every page stays in view, and the line that say() shows now and then."""
@@ -1186,6 +1187,8 @@ class SideNav(tk.Frame):
         self._tight, (name, head, row) = tight, self.AIR[tight]
         for p in self._pages:
             p["label"].configure(pady=name)
+            p["icon"].configure(font=("Segoe UI Symbol", self._letters()))
+            self._paint(p)
             if not p["hidden"]:
                 p["row"].pack_configure(pady=row)
         for g in self.groups.values():
@@ -1242,7 +1245,10 @@ class SideNav(tk.Frame):
             w.configure(bg=bg)
         p["bar"].configure(bg=p["color"] if on else bg)
         p["label"].configure(fg=TEXT if on else (TEXT if hover else MUTED),
-                             font=("Segoe UI Semibold", 10) if on else ("Segoe UI", 10))
+                             font=("Segoe UI Semibold" if on else "Segoe UI", self._letters()))
+
+    def _letters(self):
+        return 9 if (self._tight or 0) >= self.SMALL else 10
 
     def _find(self, target):
         if isinstance(target, int):
