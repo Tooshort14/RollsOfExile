@@ -1,6 +1,6 @@
 # Weapons by what they do: the damage a second (as the trade site counts it), "hits hard", Appraise's searches by DPS, the stash pages' keepers, and which item types can be
 # one. Stubbed tkinter, no network. The type list in a real window is at the end (window_types.py). Run: python tests/smoke_dps.py
-import os, sys, json, re, subprocess, tempfile
+import importlib.machinery, os, sys, json, re, subprocess, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); os.environ.setdefault("POE2ROLLER_EDITION", "safe")
 __file__ = os.path.join(HERE, "smoke_chaos.py")
 exec(open(__file__, encoding="utf-8").read().split("a=m.App()")[0])
@@ -137,7 +137,9 @@ m.CONFIG_FILE = keep_
 sys.path.insert(0, HERE)
 import own_screen
 screen = own_screen.before("1300x1000")
-if screen is not None:
+if not all(importlib.machinery.PathFinder.find_spec(n) for n in ("tkinter", "_tkinter")):     # the real one, not the stand-in above. A cloud machine or some Macs: the numbers count, the windows aren't checked
+    print("WINDOWS NOT TESTED HERE: this computer has no tkinter")      # the same words as NO_WINDOWS in run_all.py, which lists it
+elif screen is not None:
     for file, edition, text in (("window_types.py", "safe", "1"), ("window_types.py", "full", "1"), ("window_dps.py", "safe", "1"), ("window_dps.py", "safe", "1.5")):
         r = subprocess.run(screen + [sys.executable, os.path.join(HERE, file), tempfile.mkdtemp()], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300, env=dict(os.environ, POE2ROLLER_EDITION=edition, TEXT_SIZE=text))
         check(not r.returncode and "checks passed" in r.stdout, (file, edition, text, (r.stdout + r.stderr)[-1500:]))

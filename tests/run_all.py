@@ -33,6 +33,14 @@ def not_here(out, has_tk=importlib.util.find_spec("tkinter") is not None):
     return not has_tk and "ModuleNotFoundError: No module named 'tkinter'" in out
 
 
+NO_WINDOWS = "WINDOWS NOT TESTED HERE: this computer has no tkinter"     # printed by a test that checked everything else
+
+
+def windows_left_out(out):
+    """The test passed, but without the part that opens real windows."""
+    return NO_WINDOWS in out
+
+
 def main():
     quick = "--quick" in sys.argv[1:]
     tests = sorted(glob.glob(os.path.join(HERE, "smoke_*.py")) + glob.glob(os.path.join(HERE, "test_*.py")))
@@ -47,6 +55,9 @@ def main():
     failed = [r for r in results if not r[1] and r[0] not in missed]
     if missed:
         print("NOT TESTED HERE, this computer has no tkinter:", ", ".join(missed))
+    part = [r[0] for r in results if r[1] and windows_left_out(r[3])]
+    if part:
+        print("WINDOWS NOT TESTED HERE (the rest passed), this computer has no tkinter:", ", ".join(part))
     for name, _ok, secs, out in failed:
         print(f"FAIL {name} ({secs:.1f}s)")
         print("   " + "\n   ".join(out.strip().splitlines()[-8:]))

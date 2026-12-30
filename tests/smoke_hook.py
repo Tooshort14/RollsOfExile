@@ -51,6 +51,13 @@ check(stop(True)[0] == 0 and stop(False)[0] == 0, "repaired")
 put("app.py", "a = 3\n"); put("how", "bad")
 check("1 of 3" in stop(True, "s2")[1], "the tries of another session or an earlier failure don't count")
 
+# a new session counts only its own edits: code fetched from GitHub since the last green run was tested there (owner, 30 Dec 2026)
+put("app.py", "a = 5\n"); put("how", "bad"); n = runs()
+subprocess.run([sys.executable, HOOK], input=json.dumps({"hook_event_name": "SessionStart"}).encode(), cwd=P, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+check(stop(False, "s3")[0] == 0 and runs() == n, "a session that changed nothing doesn't run the tests")
+put("app.py", "a = 6\n")
+check(stop(False, "s3")[0] == 2 and runs() == n + 1, "its own edit does")
+
 put("app.py", "a = 4\n"); put("how", "hang"); t = time.time()
 code, said, _ = stop(False, CHECK_LIMIT="1")
 check(code == 2 and "took longer" in said and time.time() - t < 15, ("cut off counts as a failure, not as passed", code, said))
@@ -65,5 +72,8 @@ check(hook.LIMIT + 30 <= given, (hook.LIMIT, given))
 spec = importlib.util.spec_from_file_location("run_all", os.path.join(ROOT, "tests", "run_all.py")); ra = importlib.util.module_from_spec(spec); spec.loader.exec_module(ra)
 gone, other = "Traceback\nModuleNotFoundError: No module named 'tkinter'", "FAIL 1 is not 2"
 check(ra.not_here(gone, has_tk=False) and not ra.not_here(gone, has_tk=True) and not ra.not_here(other, has_tk=False), "only a missing tkinter is excused, and only where it is missing")
+# a test that checked its numbers but had to leave its windows out passes, and the runner names it
+check(ra.windows_left_out("OK smoke_dps 40\n" + ra.NO_WINDOWS) and not ra.windows_left_out("OK smoke_dps 40"), "windows left out are named")
+check(ra.NO_WINDOWS in open(os.path.join(ROOT, "tests", "smoke_dps.py"), encoding="utf-8").read(), "smoke_dps says it in the same words")
 shutil.rmtree(P, ignore_errors=True)
 print(f"{ok} checks passed")

@@ -11,3 +11,4 @@ One line each, with the date.
 - 25 Dec 2026: from the PoE1 app (poe1-scout): "What's new" once after each update, with the Discord notes instead of the virus scan; a small panel over the game during a run (orbs used, pause and stop keys;
   clicks go through it); loot filters followed on the website in the filter list (`onlinefilters`); waystone odds counted from the player's own rolls (per orb, or they come out up to five times too good);
   a money limit for runs; pause on a whisper.
+- 30 Dec 2026 (wild): cloud checks run the window tests too: Xvfb is there, and uv can fetch a Python with tkinter from GitHub. All 77 quick tests in the cloud; costs 1 to 2 minutes of setup and longer runs.

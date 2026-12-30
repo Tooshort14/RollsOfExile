@@ -107,7 +107,7 @@ check(tree.find("selectfont/rejectfont/pattern/patelt").get("name") == "color", 
 try:
     from fontTools.ttLib import TTFont
     have = set(TTFont(os.path.join(fonts, "DejaVuSans.ttf")).getBestCmap()) | set(TTFont(os.path.join(fonts, "selawk.ttf")).getBestCmap())
-    src = "".join(open(os.path.join(ROOT, f), encoding="utf-8").read() for f in os.listdir(ROOT) if f.startswith("poe2_") and f.endswith(".py") and f != "poe2_lang.py")
+    src = "".join(open(os.path.join(ROOT, f), encoding="utf-8").read() for f in os.listdir(ROOT) if f.startswith("poe2_") and f.endswith(".py") and f not in ("poe2_lang.py", "poe2_clientlog.py"))   # clientlog: patterns for the game's log, never drawn
     odd = {c for c in src if 0x2000 < ord(c) and not 0x3000 <= ord(c) <= 0x9fff and not 0xac00 <= ord(c) <= 0xd7ff}
     check(not {c for c in odd if ord(DK.sign(c, "linux")) not in have}, ("signs without a picture", {c for c in odd if ord(DK.sign(c, "linux")) not in have}))
 except ImportError:

@@ -1,7 +1,7 @@
 """Claude Code runs this by itself (see .claude/settings.json). It never changes the app.
 
 After an edit:         a Python file must still parse and a JSON file must still load.
-When Claude finishes:  if the app, tests or data changed since the last pass, run the quick tests. A failure goes
+When Claude finishes:  if the app, tests or data changed in this session (or since a failed run), run the quick tests. A failure goes
                        back to Claude to be fixed. After the third failed try he has to stop and tell the owner what is
                        wrong. Tests that take too long count as failed.
 Exit code 2 = show the message to Claude; 0 = fine.
@@ -113,7 +113,7 @@ def when_finished(session, again):
 def main():
     event = json.loads(sys.stdin.buffer.read().decode("utf-8") or "{}")
     name = event.get("hook_event_name")
-    if name == "SessionStart" and not os.path.exists(SEEN):
+    if name == "SessionStart":                            # only this session's edits count: code fetched since was tested where it was made
         remember(fingerprint())
     elif name == "PostToolUse":
         after_edit((event.get("tool_input") or {}).get("file_path"))

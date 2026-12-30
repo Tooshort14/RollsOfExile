@@ -1469,7 +1469,8 @@ gives one answer on top ("Craft it, then sell it", "Sell it now, or gamble", "Se
   Owner: on his PC first (second monitor, never while the game runs), else GitHub's Windows (job `verify` in windows-test.yml, branch windows-test, a yes for each push).
 - It can't try: clicks in the game, trade searches, live prices, the player's hotkeys. Clicking with a stand-in for the game is `tests/window_bench.py` (GitHub only).
 - `.claude/hooks/check.py` sends a failure back 3 times (it was once), then Claude has to stop and say what's wrong. Too slow (540 s) counts as failed; before, the hook was cut off at 300 s and that passed silently.
-- `run_all.py` lists tests that need tkinter as "NOT TESTED HERE" where a computer has none (the cloud), never as passed.
+- `.claude/hooks/check.py` counts only the session's own edits (30 Dec 2026): each session start notes the code as it is, so a cloud check that changes nothing runs no tests. Before, code fetched since the last green run set them off, and a 2-processor cloud machine needs about 9 minutes for the quick tests.
+- `run_all.py` lists tests that need tkinter as "NOT TESTED HERE" where a computer has none (the cloud), never as passed. smoke_dps checks its numbers there and leaves out its windows: listed as "WINDOWS NOT TESTED HERE". smoke_desktop's font check skips poe2_clientlog.py (its Chinese signs are patterns for the game's log, never drawn).
 - Tests: smoke_hook, smoke_verify_app.
 
 **1 Divine is "unknown" until prices load** (27 Dec 2026, the owner chose it over "marked as old"):
