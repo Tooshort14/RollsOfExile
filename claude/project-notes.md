@@ -1515,3 +1515,21 @@ jumps (`Busy` in tests/smoke_shop.py), not on the real trade site.
 **Stats from the Genesis Tree** (29 Dec 2026, a player: "missing for rings"; 0.29.1, not released). `AX.GENESIS` / `AX.genesis`: the stat picker and the gear list of Search regex say "Genesis Tree only" when a
 search names one, under "NOT FROM ORBS"; such a line can't be picked. An ordinary stat of that item type never shows there. Two (Remnants, Damage taken from Mana on amulets) can come from the Well of Souls, too.
 Rebuild: the wiki's table on The_Genesis_Tree; "ring 0" / "belt 0" in its tags means never there.
+
+**Calculated way** (29 Dec 2026, the owner: "INSANELY expensive ... 20k divine listings"; `poe2_solver.py`, 0.30.0, not released). Guide builds with six good stats per item came out at 15,000 to 45,000 Divine. The
+recipes of `poe2_guide.best_routes` were the cause, not the odds: a recipe goes on with every base, puts the dear omens on a half-empty item and never says "this one goes in the bin".
+- *How:* `Tables` turns a goal into numbers: every kind of item the craft can pass through (which wanted stats are on, what kinds of unwanted mods, the fixed, the desecrated and the crafted mod). `LUA` (LuaJIT from
+  lupa, already in the exe for the damage check) finds the cheapest next step for each of them by policy iteration, new bases included. `Best` plays it as a normal route.
+- *The price shown is never the calculated one:* `route()` plays it with `poe2_guide.simulate`, like every other route. What the calculation simplifies (a wanted stat counts as its lowest accepted tier, unwanted
+  mods only by level bucket, group and what a Flux makes of them) can only pick a step that's a bit worse, not make a price too low. The two agree: see the study below.
+- *The work counts:* with bases for nothing the cheapest way throws tens of thousands away. `WORK`: 1,000 things to do count as a Divine Orb, `TRIP`: a base as 5 of them, `EASY`: up to a tenth dearer for less to
+  do. The price shown is orbs and bases only. The first step says so.
+- *Where:* the build's prices (`_craft_cost`, with `near` = every stat one tier lower from 3 Divine on), Craft planner (`SV.join`: the recipes stay as "simplest" when they cost less than 2.5 times as much), Appraise,
+  the upgrade path, the live helper (`stage`, `words`, `offers`: which of the Well's three to take). No library, more than 900,000 kinds of item or a stat it can't do: the recipes, as before.
+- *Found on the way:* basic Forgemarks were used above item level 64; one Forgemark was counted for all lines; the recipes paid for a Crystallisation omen that does nothing on a full side; a Flux swapped two
+  resistances to and fro for ever (a wanted one counts as the worst thing its tiers can become, `_worst`, and `_instead` breaks what is left); jewels get the Well's stats at any item level.
+- *Build files:* the ones from the game's planner don't mark where a stat is from. One line can be the Well's or an essence's (`PC.unmarked`), "+4 to skills" on an amulet is a +3 with quality, "=== ... ===" lines
+  are notes.
+- *Checked with:* the gear of 13 builds (the owner's four, seven new ones and one extra), 156 different rares, each calculated and played 300 times; asking prices of finished ones and white bases on the trade site
+  (his browser, 29 Dec). Tests: smoke_solver (sums by hand, every way of crafting alone, loops, limits), smoke_pobcraft, smoke_buildbc. Not tried in the game: a whole craft by these steps.
+

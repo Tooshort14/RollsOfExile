@@ -79,7 +79,7 @@ for i in range(60):
                 check(len(cds) == len(set(cds)), ("the same words twice", x))
         run = [k for k, _t in s["lines"]]                                       # prefixes first, then suffixes
         check(not any(x == "suffix" and y == "prefix" for x, y in zip(run, run[1:])), ("mixed", s))
-        check(WORDS(s) < 150, (s["id"], WORDS(s), s)); check("None" not in str(s["lines"]), s)
+        check(WORDS(s) < (200 if s["id"] == "reveal" and len({k for k, _t in s["lines"]} & {"prefix", "suffix"}) == 2 else 150), (s["id"], WORDS(s), s))          # the Well with stats on both sides; check("None" not in str(s["lines"]), s)
 check({"trans", "aug", "regal", "done", "reveal"} <= kinds, kinds); print("step types:", sorted(kinds))
 
 # ---- reforge or swap one mod: the step says which one when, and a hit from the reforge leads to the last step

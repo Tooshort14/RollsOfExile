@@ -91,8 +91,9 @@ around whatever got locked; discard the base if it locked junk. High-value chest
 
 ### 2.12 League: Forgemarks (Conquerors of Wraeclast) — poe2db item texts, read 2026-12-19
 How it works: right-click a material, left-click the item and select the lines to replace; they become Forgemarks
-(each line keeps its stats until you reforge). One material covers every line you select, up to all six (owner, in
-game, 2026-12-19; poe2db's text says "a modifier"). At the
+(each line keeps its stats until you reforge). Each line takes a material of its own: the item texts say "a modifier of your
+choice", ConquestCapped lists the "cost per mark" and RaidDex says one each (read 29 Dec 2026). Until then the app counted one for
+all lines, from the owner's first look on 19 Dec; asked again on 29 Dec he wasn't sure. Not tried in the game since. At the
 Reforging Bench every Forgemark turns into a new random modifier from the item's normal pool, and the new line is
 Fractured. An item that already has a Fractured modifier can't be Forgemarked, so it's one reforge per item.
 | Item type | Forgemark (max item level 64) | Greater (new line level 35+) | Perfect (new line level 50+) |
@@ -109,7 +110,7 @@ Fractured. An item that already has a Fractured modifier can't be Forgemarked, s
   minimum modifier level 65. Bloodmarks and Forgemarks can go on the same item before one reforge (the sword post).
 - Confirmed by the owner in game (2026-12-19): you pick which lines get marked (one or all of them); the reforge
   gives no choice, every new line is random.
-- Planner: Forgemark/Greater/Perfect on every junk line of a full item (one material in all), and Upgrading
+- Planner: Forgemark/Greater/Perfect on every junk line of a full item (one material per line), and Upgrading
   Forgemarks on low-level items. Bloodforged modifiers aren't in the planner's data yet.
 
 ## 3. Item recipes (what the meta makes, built from the techniques)
@@ -156,8 +157,8 @@ and much cheaper bases. The planner's "Money saver" tip names the rarest stat.
 - Bones: Rib for all armour, shields and foci; Jawbone for weapons and quivers; Collarbone for amulets, rings and
   belts; Cranium for jewels; Spine for waystones. Faction omens (Liege, Sovereign, Blackblooded) work on weapons
   and jewellery only, not on armour or foci (owner's search; matches the planner).
-- Forgemarks (owner, in game): one Forgemark = one attempt, marking as many lines as that Forgemark allows (up to
-  six); a fractured item can't be marked.
+- Forgemarks: one reforge per item, for as many lines as you marked, up to six (how many materials: 2.12); a fractured item
+  can't be marked.
 - Craft of Exile has no weight estimates for desecrated mods yet: every one is listed at 1 (main site 1.0 data,
   248 desecrated mods).
 
@@ -236,8 +237,8 @@ Confirmed (two or more sources agree, or the owner saw it in game):
   the bone that replaces it gives higher tiers (owner; modelled as a level 40 floor).
 - Whittling removes the lowest MODIFIER LEVEL mod (not tier): a junk mod of a higher level than your stat protects
   the junk and hits your stat.
-- Forgemarks: you choose the lines, the result is random and fractured; one reforge per item; one material covers all
-  marked lines (owner; ConquestCapped says one per line). Bloodmarks: one suffix, one per item, item level 65+.
+- Forgemarks: you choose the lines, the result is random and fractured; one reforge per item; one material per marked
+  line (2.12). Bloodmarks: one suffix, one per item, item level 65+.
 - Fluxes: Blazing/Chilling/Crackling/Void turn one random other-element resistance into theirs (same tier).
 - Sanctify (Omen of Sanctification + Divine): every mod x0.78-1.22, item locked. Divine first.
 - Quality cap 50%; Catalysts boost matching jewellery mods; Essence of the Breach gives +20% max quality as a
@@ -246,3 +247,31 @@ Estimates the planner still relies on: Craft of Exile weights; Well of Souls spl
 Bloodforged mods; Abyss Mark floor 40.
 Open: Altered Collarbone's Otherworldly odds; Catalysing Exaltation's exact boost; Greater Annulment and Alchemy
 omens not yet modelled (rarely the cheapest).
+
+## 11. How good crafters decide (two guides and five videos the owner sent, read 29 Dec 2026)
+The logic, not recipes. Sources: Maxroll's crafting guide (11 Dec 2026), a beginners' guide the owner sent as a PDF, and five videos (two from June, version 0.5: older
+rules and prices; one from two days before 1.0; two first tries, weak evidence).
+- **Item level:** what the worst tier you'd accept needs, not the highest. A sister base that is a little weaker can be much cheaper.
+- **Order:** first the stat that is rarest and that nothing can guarantee later (movement speed, + levels), on a cheap magic item or a bought one. On attack weapons the damage prefixes
+  first: the suffixes multiply them.
+- **Bin or repair:** compare what the item is worth now with the price of the next try. A bad start goes in the bin after one or two cheap orbs. Repair when most of it is good, or when the good
+  side can't be hit.
+- **Third stat:** the better the item already is, the more a sure one (essence) beats a gamble (Regal), even at a lower tier.
+- **A full side is a tool:** the next mod has to land on the other one, and a Perfect Essence for the full side takes from that side only: no omen needed.
+- **Cheap or dear:** Greater Transmutation and Augmentation always; plain orbs while nearly anything is fine; omens and Perfect orbs once the item is worth protecting. Greater Exaltation pays as soon as
+  it costs less than a second orb.
+- **A bone beats the last Exalted Orb:** three looks, or six with Echoes. The side with several stats you'd take gets the bone, the other one the plain orb. Buy the side omen before the bone,
+  not after: a second bone doesn't fit on it.
+- **Reveal last:** a bone can go on early, hold its place, and be revealed when the other lines are known (not in the planner).
+- **Perfect Essence before Forgemarks:** reforged lines are locked, so a later essence can only take a good one.
+- **Stop when it's good:** look up the price after every lucky hit. The plan isn't a duty.
+- **Budget:** price the materials first. One better base, or several cheap ones.
+
+What the videos have wrong or out of date, so nobody copies it: + levels of wands, staves and sceptres are prefixes since 1.0; 30% movement speed needs item level 65, not 70 (game file); a Greater or
+Perfect orb never cuts off a whole stat, its best tier stays; Echoes replace the three offers, they don't add three; a faction omen guarantees one of that lord's stats, not the one you want.
+
+## 12. What the planner does since 29 Dec 2026 (poe2_solver.py)
+Sections 1 and 2 describe recipes. A good crafter doesn't follow one, and the planner's recipes made six good stats look 10 to 100 times dearer than they are. Now it works out the cheapest next step
+for every kind of item a craft can pass through, bases thrown away on the way included. How it's built and tested: `claude/project-notes.md`, "Calculated way".
+Not in it yet: Liquid Emotions on rare jewels (they work like Perfect Essences), a bone now and the reveal later, Omen of Whittling with an Erasure omen, Alchemy, Forgemarks on items that
+aren't full, buying a half-good rare, a bone on a full item (the owner's rule: only with the Abyss Mark).

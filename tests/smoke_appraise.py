@@ -589,5 +589,9 @@ p_ = lambda n: {"Exalted Orb": .03, "Greater Exalted Orb": .05, "Perfect Exalted
 two_ = [dict(add=ad, sell=7.0, sellers=6, unknown=[], **k) for ad, k in (([life_], {}), ([life_, es_], {"any": True}))]
 for f in two_: a._ap_craft(job_, f, p_, 2.0)
 check(2 < two_[1]["cost"] < two_[0]["cost"] and two_[1]["bad"] < two_[0]["bad"], ("any one of two is cheaper than one of them", [(f["cost"], f["bad"]) for f in two_]))
+# the cost counts more items like his: the page says how many, at what price, and what the chance is with only his
+check(all(f["again"] == max(0, f["route"].per_item(m.GD.BASE) - 1) and (f.get("alone") is None) == (f["again"] < AP.MORE) for f in two_), [(f["again"], f.get("alone")) for f in two_])
+check(AP.more_like_it({"again": 4.2, "value": 1.0, "alone": .19}, lambda x: f"{x:g} div") == "The cost counts about 4 more like yours at 1 div each: when one goes wrong, you buy another. With only yours, the chance is about 1 in 5.", AP.more_like_it({"again": 4.2, "value": 1.0, "alone": .19}, str))
+check(AP.more_like_it({"again": .1, "value": 1.0}) == "" == AP.more_like_it({}) and "about one more like yours at 1 div:" in AP.more_like_it({"again": .8, "value": 1.0, "alone": .5}, lambda x: f"{x:g} div"), "hardly ever, one, many")
 steps_ = AP.plain_steps(m.GD.guide(two_[1]["route"], B_, 82)); check(steps_ and all(w and h and "step " not in w and "white" not in w for w, h, _o in steps_), steps_)
 print(ok, "checks passed")

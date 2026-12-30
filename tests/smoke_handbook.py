@@ -65,9 +65,13 @@ if not edition:
     goal = G.Goal([(k, [G.make_want(pool, side, fam, 2, label) for side, fam, label in ws]) for k, ws in EX["groups"]])
     PRICES = json.load(open(os.path.join(HERE, "handbook_prices.json")))        # poe.ninja's, in Exalted Orbs, on the day the chapter names
     price = lambda name: PRICES.get(name.lower())
-    R = G.best_routes(goal, pool, EX["cls"], price=price, base_price=EX["base_price"], essences=G.load_essences(), screen_runs=30, final_runs=400,
-                      allowed=lambda name: price(name) is not None)          # the app's own rule
-    r = R["cheapest"]
+    import poe2_solver as SV
+    r = SV.route(goal, pool, EX["cls"], price, EX["base_price"], G.load_essences(), runs=600)          # as the planner does it
+    if r is None:
+        check(not SV.available(), "the example can be crafted"); print("the example's numbers weren't checked: no lupa here")
+        class r:                                                       # what the chapter says
+            cost_unknown, per_base = (), 2 / sum(EX["bases"])
+            mean_cost, pct_cost = staticmethod(lambda: EX["average"] * price("Divine Orb")), staticmethod(lambda: EX["unlucky"] * price("Divine Orb"))
     near = lambda got, said, by: abs(got - said) <= by * said
     check(not r.cost_unknown, ("nothing without a price counts as free", r.cost_unknown))
     check(near(r.mean_cost() / price("Divine Orb"), EX["average"], .2), ("average", r.mean_cost() / price("Divine Orb"), EX["average"]))

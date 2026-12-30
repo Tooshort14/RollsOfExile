@@ -357,6 +357,31 @@ low = PC.PobItem("Helmet", "Rarity: RARE\nX\nBeaded Circlet\nImplicits: 0\n+8 to
 ml, ll = PC.match_item(low, pool.data["Helmets"]["Beaded Circlet"], extra.names)
 check(not ll and {m.family: m.tier for m in ml}.get("LocalEnergyShield") == len(next(m for m in ml if m.family == "LocalEnergyShield").fam.tiers),
       [(m.family, m.tier) for m in ml])
+# a build file doesn't say where a stat is from: one that only the Well of Souls gives is still read (one at most, and only where a rare has room for it)
+def from_file(cls, base, *stats):
+    it = PC.PlannerBuild([("x.build", planner("Late - [1.0] Sun", [{"additional_text": base + "\n" + "\n".join(f"{i}. {x}" for i, x in enumerate(stats, 1)), "inventory_id": "Helm1", "slot_x": 0, "slot_y": 0}]).encode())]).stages[0].items[0]
+    return it, PC.match_item(it, pool.data[cls][base], extra.names, extra.desecrated_pool(cls, base), pool.slots(cls, base))
+WELL = "+13% to Cold and Chaos Resistances"
+it_, (mw, lw) = from_file("Helmets", "Ancestral Tiara", "+160 to maximum Life", "+42% to Fire Resistance", WELL)
+check(PC.unmarked(it_) and not lw and [m.family for m in mw if m.fam.desecrated] == ["ColdAndChaosDamageResistance"] and mw[-1].flags == {"desecrated"}, ([m.family for m in mw], lw))
+_it, (mw, lw) = from_file("Helmets", "Ancestral Tiara", "+42% to Fire Resistance", "+41% to Cold Resistance", "+40% to Lightning Resistance", WELL)
+check(lw == [WELL] and len(mw) == 3, ("three suffixes are on it already: no room", [m.family for m in mw], lw))
+marked = PC.PobItem("Helmet", "Rarity: RARE\nX\nAncestral Tiara\nImplicits: 0\n{crafted}+42% to Fire Resistance\n" + WELL)
+check(not PC.unmarked(marked) and PC.match_item(marked, pool.data["Helmets"]["Ancestral Tiara"], extra.names, extra.desecrated_pool("Helmets", "Ancestral Tiara"))[1] == [WELL], "Path of Building marks them: what has no mark isn't one")
+# +4 to skills on an amulet is a +3 with quality on it; +5 is nothing we know
+_it, (mw, lw) = from_file("Amulets", "Gold Amulet", "+4 to Level of all Spell Skills", "+35 to Spirit")
+check(not lw and next((m.tier, m.above) for m in mw if "SkillGemLevel" in m.family) == (1, True), ([m.family for m in mw], lw))
+check(from_file("Amulets", "Gold Amulet", "+5 to Level of all Spell Skills")[1][1] == ["+5 to Level of all Spell Skills"], "+5 isn't read as +3")
+# "===" lines are notes by the build's author
+note = PC.PobItem("Weapon 1", "Rarity: RARE\nX\nDueling Wand\nImplicits: 0\n=== any wand will do ===\n12% increased Cast Speed")
+check([t_ for t_, _f in note.mods] == ["12% increased Cast Speed"], note.mods)
+# ---- the same item with every stat one tier lower
+plan = {"matches": mp, "targets": [{"affix": m.side.capitalize(), "family": m.family, "floor": m.tier, "depth": 1} for m in mp]}
+lower = PC.one_lower(plan)
+check([t["floor"] for t in lower["targets"]] == [min(m.tier + 1, len(m.fam.tiers)) for m in mp] and [t["floor"] for t in plan["targets"]] == [m.tier for m in mp], "one tier lower, the plan itself unchanged")
+last = {"matches": mp, "targets": [{"affix": m.side.capitalize(), "family": m.family, "floor": len(m.fam.tiers), "depth": 1} for m in mp]}
+check(PC.one_lower(last) is None and PC.one_lower(None) is None, "nothing lower: no second price")
+check(PC.short_of_bases({"bases": 1000.0, "base_listed": 460}) and not PC.short_of_bases({"bases": 400.0, "base_listed": 460}) and not PC.short_of_bases({"bases": 400.0}) and not PC.short_of_bases({"bases": 5, "base_listed": 0}), "more bases than are for sale")
 buf = _io.BytesIO()
 with zipfile.ZipFile(buf, "w") as z:
     z.writestr("Campaign - [1.0] Sun Warbringer Guide.build", S1)

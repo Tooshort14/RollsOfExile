@@ -297,7 +297,7 @@ check(said.count("You'd lose: 2 of your 3 charm slots.") == 1 and said.count("I 
 # ---- or craft it
 a._up_craft(); busy = lambda: a.up_crafts["Ring 1"]["busy"]; check(until(lambda: "Finding the cheapest way: 50%" in words(a.up_craft_box)), "how far it is"); check(until(lambda: not busy()), busy()); said = words(a.up_craft_box); check(goals_asked, (said, open(m.ERROR_LOG).read()[-900:] if os.path.exists(m.ERROR_LOG) else "")); go = len(a.up_rows["Ring 1"]["go"]); k = a.up_crafts["Ring 1"]["n"]
 check("≈ 2.5 div" in said and "Unlucky: ≈ 6.0 div" in said and "Damage: " in said and goals_asked[-1] == [(len(a.up_rows["Ring 1"]["keep"]), len(a.up_rows["Ring 1"]["keep"])), (k, go)] and 1 <= k < go, (said, goals_asked[-1], k, go))
-check("With about 24 white" in said and "≈ 40 ex each." not in said and "≈ 2 ex each." in said and "None of the" not in said, said)
+check("With about 24 white" in said and "≈ 40 ex each" not in said and "≈ 2 ex each: the cheapest sellers' price." in said and "Only 3 of them are for sale now." in said and "None of the" not in said, said)
 click(label(a.up_craft_box, f"all {go}")[0]); check(until(lambda: not busy()) and a.up_crafts["Ring 1"]["n"] == go and len(goals_asked) == 2 and len(goals_asked[-1]) == 1 and "with all of them" in words(a.up_craft_box), goals_asked)
 click(label(a.up_craft_box, f"any {k}")[0]); check(a.up_crafts["Ring 1"]["n"] == k and len(goals_asked) == 2, "worked out already")
 def craft(n=None): a.trade_client.brake.known.clear(); a._up_craft(n); check(until(lambda: not busy()), busy()); return words(a.up_craft_box)

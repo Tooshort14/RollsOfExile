@@ -12,3 +12,8 @@ One line each, with the date.
   clicks go through it); loot filters followed on the website in the filter list (`onlinefilters`); waystone odds counted from the player's own rolls (per orb, or they come out up to five times too good);
   a money limit for runs; pause on a whisper.
 - 30 Dec 2026 (wild): cloud checks run the window tests too: Xvfb is there, and uv can fetch a Python with tkinter from GitHub. All 77 quick tests in the cloud; costs 1 to 2 minutes of setup and longer runs.
+- 29 Dec 2026, from the guides and videos the owner sent (docs/crafting_playbook.md, 11 and 12): Liquid Emotions on jewels in the planner; "bone now, reveal last"; Whittling + Erasure; a base with two good
+  stats to start from, or a half-good rare; "I have 30 Exalted, what are my chances?"; "check the price, you may be done" after a lucky hit; a weaker, cheaper sister base.
+- 29 Dec 2026, the owner: "Add everything besides phone app section" from the comparison with ePOE. In this order, each with a design first: a practice bench (craft on a pretend item, undo, running
+  cost); a loot filter that goes by today's prices; the best next passive point or support gem; price history and alerts for currency; a list of what was sold; Ritual rewards and Well of Souls choices
+  read off the screen. Not: buying items, accounts, a phone app. Only the ideas, nothing of theirs.

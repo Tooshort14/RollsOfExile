@@ -573,7 +573,7 @@ gF = G.Goal([(1, [lifew])])
 pF = G.Policy(gF, rpool, {"forge": "Perfect"}, E_, "Rings")
 stF, actF, _ = pF.next_action(G.clone(full))
 check(stF == "forge" and actF["use"] == "Reforge" and actF["marks"], (stF, actF))
-check(pF.cost_names(actF) == ["Eternal Gold"] and len(actF["marks"]) >= 1, ("one material for every marked line", pF.cost_names(actF)))
+check(pF.cost_names(actF) == ["Eternal Gold"] * len(actF["marks"]) and len(actF["marks"]) >= 1, ("a material for each marked line", pF.cost_names(actF)))
 rF = G.simulate(pF, runs=40, seed=8, price=lambda n: 1.0)
 gtxt = str(G.guide(rF, rb, 82)) if rF.done else ""
 check(not rF.done or "Reforging Bench" in gtxt, "forge step written")
@@ -769,6 +769,12 @@ check(a.g_routes.get("lowil") and a.g_routes["lowil"].policy.pool.ilvl == lo8 an
 bk_ = a._g_best_key(a.g_routes)
 check(a.vars["g_route"].get() == bk_ and a.g_routes[bk_].mean_cost() <= a.g_routes["cheapest"].mean_cost(),
       ("a new search shows the cheapest route first", bk_))
+# a base price he typed, and no rate to turn it into Divine Orbs: unknown, not free
+MOD.threading.Thread = SyncThread; MOD.GD.best_routes = lambda *x, **k: orig(*x, **dict(k, screen_runs=10, final_runs=30))
+found_, a.g_routes = a.g_routes, {}
+a.vars["g_base_price"].set("20"); a.vars["ex_per_chaos"].set(""); a._g_find()
+check(a.g_routes.get("base_unknown") and any("rate" in n_ for n_ in a.g_routes["notes"]), ("typed, but no rate", a.g_routes.get("base_unknown"), a.g_routes.get("notes"), a.g_status.kw.get("text")))
+a.vars["ex_per_chaos"].set(_epc); a.vars["g_base_price"].set(""); a.g_routes = found_; MOD.threading.Thread = real; MOD.GD.best_routes = orig; a.vars["g_route"].set(bk_)
 st_p = G.guide(a.g_routes["part"], b8, il8, start_label="Life") if a.g_routes.get("part") else None
 check(st_p is None or any(x_["id"] == "buy" and "magic" in x_["title"] and "Life" in x_["title"] for x_ in st_p),
       "part-done route buys magic bases with the stat")

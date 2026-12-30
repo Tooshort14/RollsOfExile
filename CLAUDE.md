@@ -95,7 +95,7 @@ Done means all eight steps are finished or the report says which one wasn't and 
 - Desecrate a full item only with the Abyss Mark.
 - Abyssal Echoes replace the whole set of options.
 - One crafted (essence) mod per item unless a socketable allows two.
-- One Forgemark material covers every marked line.
+- Forgemarks: a material for each marked line (the guides say so; the owner isn't sure, 29 Dec 2026). Look in the game once.
 - Leave out Putrefaction, and Homogenising Exaltation (out of the drop pool since 0.4).
 
 ## On the owner's PC

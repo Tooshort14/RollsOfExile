@@ -261,6 +261,19 @@ check(p0["uses"].get("Exalted Orb") == 20 and p0["uses"].get(f"{rares[0].base} (
 lines = a._pb_price_lines(rares[0])
 check(any(t_.startswith("Craft ≈") and "bad run" in t_ for t_, _c in lines), lines)
 check(any("Buy ≈ 1.0 div · 4 sellers" == t_ for t_, _c in lines), lines)
+# a dear craft says how many white bases it takes, warns when fewer are for sale, and shows the same item with every stat one tier lower
+check(p0["base_listed"] == 5 and p0["bases"] == 1 and not any("white bases" in t_ for t_, _c in lines), ("one base is nothing to talk about", p0["bases"], lines))
+real_price = a._pb_price_of
+def told(**k):
+    a._pb_price_of = lambda item: dict(p0, **k)
+    try: return a._pb_price_lines(rares[0])
+    finally: a._pb_price_of = real_price
+check(("That takes about 1,805 white bases, and only 462 are for sale", m.ORANGE) in told(bases=1805, base_listed=462), told(bases=1805, base_listed=462))
+check(("That takes about 340 white bases, counted at the price of the cheapest sellers", m.MUTED) in told(bases=340, base_listed=None), "nobody knows how many are for sale: nothing is said about it")
+check(("That takes about 340 white bases, counted at the price of the cheapest sellers", m.MUTED) in told(bases=340.2, base_listed=462), "many bases: the price is the cheapest sellers'")
+low_ = {"craft": 12.0, "bad": 25.0, "unknown": [], "bases": 90}
+check(("Every stat one tier lower: ≈ 12.0 div · bad run ≈ 25.0 div", m.ACCENT) in told(near=low_), told(near=low_))
+check(not any("one tier lower" in t_ for t_, _c in told(near=dict(low_, unknown=["Regal Orb"]))), "a price that's missing: the second cost isn't shown as if it were whole")
 check(("Cheaper to buy", m.GREEN) in lines, lines)
 t, rows = a._pb_saveup_data()
 want = sum(m.PC.item_choice(a._pb_price_of(it))[1] for it in rares)
@@ -275,6 +288,12 @@ check(seen_ and "Checking" in seen_[0][0][0] and seen_[0][0][1] and (seen_[0][1]
 check(card(rares[0]) == ("Check again", False), card(rares[0]))
 half = dict(a._pb_price_of(rares[0]), buy=None, why_buy=""); a._pb_store_price(a._pb_key(rares[0]), half); check(card(rares[0]) == ("Check the trade site", False), ("only crafted so far: never checked", card(rares[0])))
 a._pb_price_stage(only=rares[0]); del routes_calls[:], searches[:]
+# Find routes for this item: every number on its tile is the new one, none of the old ones stays beside it
+key_ = a._pb_key(rares[0]); saved_ = a.vars["pb_prices"].get(); old_ = json.loads(saved_); old_[key_].update(bases=300.0, base_listed=40, near={"craft": 7.0, "bad": 9.0, "unknown": [], "bases": 90}); a.vars["pb_prices"].set(json.dumps(old_))
+cur_ = a._pb_current_item; a._pb_current_item = lambda: rares[0]
+a._pb_store_planner({"cheapest": FakeRes(4.0, 6.0), "goal": None, "base_few": 0, "base_listed": 12}); a._pb_current_item = cur_
+got_ = json.loads(a.vars["pb_prices"].get())[key_]
+check(got_["craft"] == 4.0 and got_["bases"] == 1 and got_["base_listed"] == 12 and "near" not in got_, ("the tile after Find routes", got_)); a.vars["pb_prices"].set(saved_)
 # Done takes an item out of the total
 a._pb_toggle_done(rares[0])
 t, _r = a._pb_saveup_data()

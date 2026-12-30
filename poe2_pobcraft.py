@@ -146,7 +146,7 @@ class PobItem:
         n_impl = n_impl or 0
         for i, l in enumerate(body):
             text, flags = mod_line(l)
-            if not text:
+            if not text or text.startswith("==="):            # a note by the build's author, not a stat
                 continue
             if i < n_impl or "implicit" in flags or "enchant" in flags:
                 self.implicits.append((text, flags))
@@ -467,7 +467,27 @@ def match_item(item, pool_one, names, des_one=None, slots=(3, 3)):
         out.append(Match(f, tier, [text for _v, text, _fl in mine], False, set().union(*[fl for _v, _x, fl in mine]), other))
     out.sort(key=lambda m: (m.side != "prefix", min(item_index(item, l) for l in m.lines) if m.lines else 99))
     used = {l for m in out for l in m.lines}
-    return out, [l[2] for l in lines if l[2] not in used]
+    left = [l for l in lines if l[2] not in used]
+    room = lambda f: sum(m.side == f.side for m in out) < dict(zip(("prefix", "suffix"), slots))[f.side] and not any(m.fam.groups & f.groups for m in out)
+    for t, v, text, flags in list(left):                  # +4 to skills on an amulet: a +3 one that quality made +4 (poe2_plus_four)
+        f = next((f for f in fams if "SkillGemLevel" in f.family and f.temps == {t} and f.ranges(t, 1) and v == (f.ranges(t, 1)[0][1] + 1,) and room(f)), None)
+        if f is not None:
+            out.append(Match(f, 1, [text], True, flags))
+            left = [l for l in left if l[2] != text]
+    if left and unmarked(item) and not any(m.fam.desecrated for m in out):       # a build file doesn't say which stat is from the Well of Souls: one can be
+        for t, v, text, _flags in list(left):
+            f = next((f for f in fams if f.desecrated and f.temps == {t} and room(f)), None)
+            if f is not None:
+                tier, above = f.tier_of(t, v)
+                out.append(Match(f, tier, [text], above, {"desecrated"}))
+                left = [l for l in left if l[2] != text]
+                break
+    return out, [l[2] for l in left]
+
+
+def unmarked(item):
+    """Does the build say nothing about where its stats are from? Path of Building marks crafted, desecrated and fractured ones, a build file marks none."""
+    return not any(flags - {"custom"} for _text, flags in item.mods)
 
 
 def _apart(cands, temps):
@@ -827,7 +847,29 @@ def buy_known(p):
     return bool(p) and p.get("buy") is not None and p.get("sellers", 0) >= MIN_SELLERS
 
 
-COUNTING = "25 Dec 2026"          # part of every saved price: a new date when prices are worked out another way, and the old ones are asked for again
+COUNTING = "29 Dec 2026"          # part of every saved price: a new date when prices are worked out another way, and the old ones are asked for again
+
+
+NEAR_FROM = 3.0          # Divine Orbs: from this cost on the same item with every stat one tier lower is worked out too
+
+
+def one_lower(plan):
+    """A build item's plan with every stat accepted one tier lower than the build has it, or None when none of them has a lower tier. The item level stays."""
+    if plan is None:
+        return None
+    tiers = {(m.side, m.family): len(m.fam.tiers) for m in plan["matches"]}
+    rows, more = [], False
+    for t in plan["targets"]:
+        n = tiers.get((t["affix"].lower(), t["family"]), 0)
+        if t.get("floor") and t["floor"] < n:
+            t, more = dict(t, floor=t["floor"] + 1, depth=t["depth"] + 1), True
+        rows.append(t)
+    return dict(plan, targets=rows) if more else None
+
+
+def short_of_bases(p):
+    """Does the craft need more white bases than are for sale right now? (None listed is said elsewhere: the base has no price then.)"""
+    return bool(p.get("bases") and p.get("base_listed") and p["bases"] > p["base_listed"])
 
 
 def upgrade_known(p):

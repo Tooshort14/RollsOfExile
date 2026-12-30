@@ -14,12 +14,12 @@ KINDS = ("head", "text", "step", "bullet", "why", "tip", "careful", "word")
 Chapter = namedtuple("Chapter", "id title short intro blocks")
 Block = namedtuple("Block", "kind text show go")
 
-# The example of the craft chapter, worked out by the planner (poe2_guide.best_routes). average and unlucky: Divine Orbs. bases: how many for one finished
-# pair, from and to, because two routes cost nearly the same. Like in the app, nothing without a price is used: counted as free, one orb made this look half as expensive.
+# The example of the craft chapter, worked out by the planner (poe2_solver.route). average and unlucky: Divine Orbs. bases: how many for one finished
+# pair, from and to, because luck decides a lot. Like in the app, nothing without a price is used: counted as free, one orb made this look half as expensive.
 EXAMPLE = {"cls": "Boots", "base": "Tasalian Greaves", "ilvl": 82, "base_price": 20,
            "groups": [(2, [("prefix", "MovementVelocity", "Movement Speed"), ("prefix", "IncreasedLife", "Life")]),
                       (1, [("suffix", "FireResistance", "Fire"), ("suffix", "ColdResistance", "Cold"), ("suffix", "LightningResistance", "Lightning")])],
-           "average": 6, "unlucky": 15, "bases": (13, 25)}
+           "average": 2, "unlucky": 4, "bases": (8, 11)}
 
 
 MORE = ("With many keepers there is more than one search text, and one lights up only a part of them. Does it say \"Search 1 of 2\"? Then press again for the next one before you throw anything "
@@ -172,7 +172,7 @@ def _craft(full, copy):
         bullet("Buy white bases. The item level decides which tiers can roll: 35% movement speed needs item level 82, 30% needs 65. Bases with a high level cost much more, so only buy the level you need."),
         bullet("Orb of Transmutation: the white base turns blue with one stat. Is it any one of yours? Go on. If not, take the next base."),
         bullet("Orb of Augmentation: adds the second stat. No luck? The planner says if you take a new base or remove the miss."),
-        bullet("Regal Orb: the item turns yellow and gets a third stat. Keep it either way."),
+        bullet("Regal Orb: the item turns yellow and gets a third stat. The planner says which ones are worth another orb and which go in the bin."),
         bullet("Exalted Orbs: fill the open slots until your stats are there."),
         bullet("A miss at the end: take one junk stat off and try again. The planner says with what, because it depends on today's prices."),
         why(f"Most bases fail right at the beginning, and that's how it should be. A failed blue base costs you a little. The same bad luck on a finished yellow item costs a lot. "

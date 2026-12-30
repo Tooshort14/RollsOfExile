@@ -61,7 +61,7 @@ OMEN = {"exalt_prefix": "Omen of Sinistral Exaltation", "exalt_suffix": "Omen of
 # desecration (Abyss): faction omens force a lich's mod on weapons and jewellery
 FACTION_OMEN = {"Amanamu": "Omen of the Liege", "Ulaman": "Omen of the Sovereign", "Kurgal": "Omen of the Blackblooded"}
 ABYSS_ESSENCE = "Essence of the Abyss"
-LICH_LEVEL = 65            # lich-only options show from item level 65 (poe2wiki)
+LICH_LEVEL = 65            # lich-only options show from item level 65, on jewels at any level (poe2wiki; the levels in our data say the same, Pool.des goes by them)
 # how many of the three Well of Souls options are lich (desecrated-only) mods: 1, 2 or 3 (Craft of Exile's
 # emulator, poe2.js desecrationModSpawnRate, read 2026-12-19); the rest are the item's normal mods at their weights
 LICH_COUNT = (0.80, 0.15, 0.05)
@@ -124,6 +124,14 @@ def forge_material(cls, tier):
     if not mats:
         return ""
     return mats[("Forgemark", "Greater", "Perfect").index(tier)] or ""
+
+
+PLAIN_MAX_ILVL = 64          # basic Forgemarks and Gnawed bones don't work on items above this level (poe2db's item texts)
+
+
+def forge_ok(cls, tier, ilvl):
+    """Can this Forgemark be used at this item level? The basic ones stop at 64, but the one for jewels has no limit."""
+    return FORGE_MIN[tier] <= ilvl and (tier != "Forgemark" or ilvl <= PLAIN_MAX_ILVL or cls == "Jewels")
 
 
 def bone_kind(cls):
@@ -547,7 +555,7 @@ def reveal_options(pool, item, side, bone="Preserved", faction="", rng=None):
     min_level = 40 if bone == "Ancient" else 0
     normal = [m for m in (eligible(pool.base[side], pool.ilvl, min_level) if min_level else pool.base[side])
               if not (set(m[4]) & blocked)]
-    lich = [m for m in pool.des.get(side, []) if not (set(m[4]) & blocked)] if pool.ilvl >= LICH_LEVEL else []
+    lich = [m for m in pool.des.get(side, []) if not (set(m[4]) & blocked)]
     lich_f = [m for m in lich if lich_of(m[1]) == faction] if faction else lich
     out, used = [], set()
 
@@ -598,6 +606,9 @@ class Sim:
     def draw(self, item, sides, min_level):
         """One random mod for an open side (weighted across both sides), never a blocked group."""
         blocked = groups_on(item)
+        for k in ("desmods", "crafted"):           # what was desecrated or crafted and is gone: the same mod rolled again is an ordinary one
+            if item.get(k):
+                item[k] = item[k] & {m[1] for m in item["mods"]}
         tabs = [(s, self.pool.table(s, min_level)) for s in sides]
         total = sum(t[2] for _s, t in tabs)
         if total <= 0:
@@ -643,6 +654,9 @@ class Sim:
               FORGE_MIN.get(act.get("tier", "Forgemark"), 0) if k == "Reforge" else
               40 if k == "Desecrate" and act.get("bone") == "Ancient" else 0)
         if mn > self.pool.ilvl:
+            return False
+        if self.pool.ilvl > PLAIN_MAX_ILVL and (k == "Desecrate" and act.get("bone") == "Gnawed" or
+                                                k == "Reforge" and act.get("tier", "Forgemark") == "Forgemark" and sum(self.pool.slots.values()) > 4):       # 4: a jewel
             return False
         if k == "Transmutation":
             if r != "normal":
@@ -811,6 +825,9 @@ class Sim:
             if new is None:
                 return False
             item["mods"][item["mods"].index(m)] = tuple(new[:5]) + (m[5],)
+            for k in ("desmods", "crafted"):       # a desecrated or crafted mod stays one (not tried in the game: the careful guess)
+                if m[1] in (item.get(k) or ()):
+                    item[k] = (item[k] - {m[1]}) | {new[1]}
             return True
         if k == "Upgrade":           # Upgrading Forgemarks: each marked mod goes up one tier, then it's fractured
             if r not in ("magic", "rare") or item["locked"] or self.pool.ilvl > UPGRADE_MAX_ILVL:
@@ -956,10 +973,7 @@ class Policy:
         """Mod ids the Well of Souls can offer on this side with this route's bone."""
         mn = 40 if self.o["bone"] == "Ancient" else 0
         ms = eligible(self.pool.base[side], self.pool.ilvl, mn) if mn else self.pool.base[side]
-        out = {m[1] for m in ms}
-        if self.pool.ilvl >= LICH_LEVEL:
-            out |= {m[1] for m in self.pool.des.get(side, [])}
-        return out
+        return {m[1] for m in ms} | {m[1] for m in self.pool.des.get(side, [])}
 
     def _des_act(self, item, side, want=None):
         """The bone for `side` (side omen when the other side is open too; faction omen for a lich stat)."""
@@ -1275,7 +1289,7 @@ class Policy:
             if self.pess and self.pess[0] == s and self.pess[2] in could[s] and not crafted_on(item) \
                     and not (set(self.pess[1][4]) & groups_on(item)):
                 act = {"use": "PerfectEssence", "essence": self.pess[:2], "name": self.o["perfect"]}
-                if self.o["omens"]:
+                if self.o["omens"] and s in opened:              # a full side is always the one it takes from: no omen needed
                     act["side"] = s
                 return f"pess_{s}", act, "replace a bad mod with a wanted one"
             if self.o["fix"] == "whittle":
@@ -1319,8 +1333,8 @@ class Policy:
         elif k == "Reveal":
             return [OMEN["echoes"]] if act.get("echoes") else []
         elif k == "Reforge":
-            # one material marks as many lines as you choose (owner, in game, 2026-12-19)
-            return [forge_material(self.cls, act.get("tier", "Forgemark"))]
+            # one material per marked line (the item texts say "a modifier"; two guides price it per mark, 29 Dec 2026)
+            return [forge_material(self.cls, act.get("tier", "Forgemark"))] * max(1, len(act.get("marks") or ()))
         elif k == "Upgrade":
             return [upgrade_material(self.cls)]
         elif k == "Bloodmark":
@@ -1417,14 +1431,14 @@ def as_made(item, pool, n, seed=5):
 
 
 def simulate(policy, runs=400, seed=1, price=None, base_price=0.0, start=None, max_actions=250, max_bases=400,
-             record=True, budget=None, start_repeat=False, work=None, prune=None):
+             record=True, budget=None, start_repeat=False, work=None, prune=None, then_white=False):
     """Craft `runs` finished items the way a player would: a base that goes wrong (stuck, or more than
     max_actions uses) is put aside and a new one started, and everything spent counts toward the item that finally
     makes it. A run fails only after max_bases bases. price(name) -> cost in exalted orbs or None.
     start: an item to begin from (your own item: no new bases, a dead end fails the run), or a list of them: each new one is the next.
     budget: give a run up once it has spent this much (the search uses it to skip hopeless routes fast).
     start_repeat: `start` is a base you buy (a part-done magic base at base_price): a dead end means buying
-    another one, not failing.
+    another one, not failing. then_white: a dead end means going on with a white base (at base_price).
     work: stop after about this many currency uses in total (a very hard goal then reports fewer runs).
     prune: (runs, cost): after that many runs, stop if the average cost per finished item is already over cost
     (the search uses it to drop a route that is clearly too dear without playing all its runs)."""
@@ -1482,9 +1496,9 @@ def simulate(policy, runs=400, seed=1, price=None, base_price=0.0, start=None, m
             if work and total > 2 * work:
                 break                   # one run alone has used twice the whole cap: give it up
             if step in ("stuck", "restart") or acts >= max_actions:
-                if (start and not start_repeat) or bases >= max_bases:
+                if (start and not start_repeat and not then_white) or bases >= max_bases:
                     break
-                item = clone(next(starts)) if start else new_item()
+                item = clone(next(starts)) if start and not then_white else new_item()
                 bases += 1
                 acts = 0
                 spent += cost(BASE)
@@ -1622,7 +1636,7 @@ def needed_ilvl(goal, pool):
         lv = [pool.by_id[i][1][2] for i in w.ids if i in pool.by_id]
         dv = [pool.des_by_id[i][1][2] for i in w.ids if i in pool.des_by_id]
         if dv:
-            need = max(need, LICH_LEVEL, *dv)
+            need = max(need, *dv)
         if lv:
             need = max(need, *lv)
         if not lv and not dv:
@@ -1638,7 +1652,7 @@ def lowest_ilvl(goal, pool):
         lv = [pool.by_id[i][1][2] for i in w.ids if i in pool.by_id]
         dv = [pool.des_by_id[i][1][2] for i in w.ids if i in pool.des_by_id]
         if dv:
-            need = max(need, LICH_LEVEL, min(dv))
+            need = max(need, min(dv))
         if lv:
             need = max(need, min(lv))
         if not lv and not dv:
@@ -1816,7 +1830,7 @@ def best_routes(goal, pool, cls, price=None, base_price=0.0, essences=None, omen
         if any(v.get("des") for v in variants):
             # desecrate, then a Perfect Forgemark on what's left (seen in player crafts, 2026-12)
             variants.append(dict(des="last", bone="Ancient", echoes=True, forge="Perfect"))
-    if pool.ilvl <= 64 and forge_material(cls, "Forgemark"):
+    if forge_ok(cls, "Forgemark", pool.ilvl) and forge_material(cls, "Forgemark"):
         variants.append(dict(forge="Forgemark"))
     if pool.ilvl <= UPGRADE_MAX_ILVL and upgrade_material(cls):
         variants.append(dict(upgrade=True))
@@ -2018,7 +2032,7 @@ def _act_text(policy, step):
     if step == "fracture":
         return f"Use {a(FRACTURE)}"
     if step == "forge":
-        return (f"Mark every junk line with {forge_material(policy.cls, o['forge'])}, then reforge at the Reforging "
+        return (f"Mark every junk line, each with its own {forge_material(policy.cls, o['forge'])}, then reforge at the Reforging "
                 f"Bench")
     if step == "upgrade":
         return (f"Mark each stat that's one tier short with {upgrade_material(policy.cls)}, then reforge at the "
@@ -2041,6 +2055,8 @@ def _act_text(policy, step):
 
 def summary(res):
     """One line about a route, from the steps it really uses."""
+    if hasattr(res.policy, "in_short"):       # the calculated way (poe2_solver): every item has its own next step
+        return res.policy.in_short(res)
     o = res.policy.o
     used = {s for s, v in res.steps.items() if v[0]}
     t = {"Orb": "", "Greater": "Greater ", "Perfect": "Perfect "}
@@ -2155,6 +2171,8 @@ def guide(res, base_name, ilvl, start_label=None):
     pol = res.policy
     if pol is not None and getattr(pol, "pool", None) is not None:
         ilvl = min(ilvl, pol.pool.ilvl)       # a route worked out on lower item level bases
+    if hasattr(pol, "written"):               # the calculated way (poe2_solver)
+        return pol.written(res, base_name, ilvl, start_label)
     full = sum(pol.pool.slots.values())       # the lines a rare of this base holds
     used = sorted((s for s in res.steps if res.steps[s][0]), key=_rank)
     steps = [{"id": "intro", "title": "Read this first", "lines": intro_lines(pol, base_name), "uses": {}}]
@@ -2422,11 +2440,17 @@ def guide(res, base_name, ilvl, start_label=None):
         st_uses = res.steps.get(s, [0, 0])[0] / res.done if res.done else 0
         names = pol.cost_names(_sample_act(pol, s))
         for nme in names:
-            uses[nme] = st_uses
+            uses[nme] = res.per_item(nme) if s == "forge" else st_uses          # a Forgemark for each marked line
         if s == "lock":
             uses[LOCK] = res.per_item(LOCK)
             uses[DIVINE] = res.per_item(DIVINE)
         steps.append({"id": s, "title": short_act(pol, s), "lines": lines, "uses": uses})
+    return numbered(steps + last_steps(res, used))
+
+
+def last_steps(res, used):
+    """The steps after the craft: what to do with the finished item."""
+    pol, steps = res.policy, []
     done_lines = [("keep", "All your stats are on it." if all(n >= len(ws) for n, ws in pol.goal.groups) else
                    "It has the stats you asked for (of an 'Any of' group: as many as you set).")]
     done_lines.append(("note", f"Low numbers? A {DIVINE} rerolls them. No Vaal Orb: it corrupts the item and ends all crafting."))
@@ -2446,6 +2470,10 @@ def guide(res, base_name, ilvl, start_label=None):
     steps.append({"id": "done", "title": "Done", "lines": done_lines, "uses": {}})
     if raised:                             # after "done": the other steps point to that one by its number
         steps.append({"id": "plus4", "title": f"Optional: make the +3 to {raised} Skills a +4", "uses": {P4.SAFE: 1, P4.ESSENCE: 1, P4.CATALYST[raised]: P4.NEED // P4.PER}, "lines": P4.at_the_end(raised, sum(min(n, sum(w.side == "prefix" for w in ws)) for n, ws in pol.goal.groups))})
+    return steps
+
+
+def numbered(steps):
     k = 0
     for st in steps:
         if st["id"] == "intro":
@@ -2836,8 +2864,9 @@ def advise(policy, item):
     """What the live helper shows: {"step", "action", "why", "names", "chance", "progress"}.
     chance = the chance the next use lands a wanted stat (adds) or removes an unwanted mod (removals)."""
     step, act, why = policy.next_action(item)
-    out = {"step": step, "action": act, "why": why, "names": policy.cost_names(act) if act else [],
-           "progress": policy.goal.progress(item["mods"]), "chance": None, "want": [], "risk": []}          # risk: stats you want that this use can take off
+    out = {"step": step, "action": act, "why": why, "names": list(dict.fromkeys(policy.cost_names(act))) if act else [],
+           "title": policy.words(act, item) if act and hasattr(policy, "words") else "", "stage": policy.stage(item) if hasattr(policy, "stage") else "",
+           "progress": policy.goal.progress(item["mods"]), "chance": None, "want": [], "risk": [], "note": ""}          # risk: stats you want that this use can take off
     if not act:
         return out
     k = act["use"]
@@ -2859,7 +2888,14 @@ def advise(policy, item):
         for _ in range(sim_runs):
             t = clone(item)
             sim.apply(t, act)
+            if k == "Desecrate":                       # the bone alone shows nothing: what the Well of Souls then offers counts
+                shown = policy.next_action(t)[1]
+                if shown and shown["use"] == "Reveal":
+                    sim.apply(t, shown)
             if item_score(g, t) > before:
                 hits += 1
         out["chance"] = hits / sim_runs
+        if not hits and k == "Exalted" and act.get("side") and not out["want"]:
+            other = "prefix" if act["side"] == "suffix" else "suffix"
+            out["note"] = f"This one can't land a stat you want. It fills the {act['side']}es on purpose, so that the next orb has to change a {other}."
     return out

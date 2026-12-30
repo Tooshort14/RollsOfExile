@@ -611,11 +611,11 @@ def looks_price_fixed(prices, full=8):
 CLEAN = {"corrupted": {"option": "false"}, "mirrored": {"option": "false"}, "sanctified": {"option": "false"}}        # nothing can be crafted on a corrupted item, and it sells for less than one like it
 
 
-def base_query(base, ilvl):
-    """Trade query for a plain (normal) base of at least this item level."""
+def base_query(base, ilvl, most=None):
+    """Trade query for a plain (normal) base of at least this item level. most: and at most this one."""
     return {"query": {"status": {"option": MARKET_STATUS}, "type": base,
                       "filters": {"type_filters": {"filters": {"rarity": {"option": "normal"}}},
-                                  "misc_filters": {"filters": {"ilvl": {"min": int(ilvl)}, **CLEAN}}}},
+                                  "misc_filters": {"filters": {"ilvl": {"min": int(ilvl), **({"max": int(most)} if most else {})}, **CLEAN}}}},
             "sort": {"price": "asc"}}
 
 

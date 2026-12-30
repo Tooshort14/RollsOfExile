@@ -1,3 +1,14 @@
+### New in 0.30.0
+
+**Craft costs you can trust more**
+- **Hard items cost far less than the app said:** it used to follow one recipe to the end, so good items came out at thousands of Divine. Now it works out the cheapest next step for every item: cheap orbs first, bad starts go in the bin, expensive omens only when they pay off.
+- **Clearer steps:** what to keep, what to bin and what to use next. The live helper names the step for the item in your hands, and which Well of Souls option to take.
+- **Your build:** each expensive item also shows what it costs with every stat one tier lower, and how many white bases it takes. You see when fewer are for sale than you need.
+- **Appraise** and **Upgrades** use the new costs, too.
+- **Fixed:** basic Forgemarks only work up to item level 64, and each line you mark takes its own stone. No omen is bought for a Perfect Essence that doesn't need one.
+- **Build files:** stats from essences and the Well of Souls are read now.
+- Every cost is still an estimate: the game hides the real odds. The app asks for your build's prices again once.
+
 ### New in 0.29.1
 
 **My shop**
@@ -18,28 +29,3 @@
 
 **Chaos spam**
 - **Fixed:** after a run, a new search in My regex could say "The item itself matches this already" about stats that were gone. The rolling itself was never wrong.
-
-### New in 0.28.1
-
-**Fast mode of Chaos spam**
-- **No more long pauses:** when a new roll looked almost like the last one, the app copied the item again and again, for up to 10 seconds. Now it checks the orb stack and goes on after about a second. The normal way is quicker there, too.
-- **Fixed:** some items ran at a third of the speed, like gloves with Katla's Gloom and a fractured stat. Several stats there share one name, so the stash search lit up on every roll. Now the app searches for your stat itself.
-- **The log says why:** if something else on your item keeps lighting up, you see it there.
-
-**Stash pages**
-- Top tier stats hardly anyone pays for, like reduced attribute requirements or light radius, no longer make an item a keeper.
-
-### New in 0.28.0
-
-**Weapons go by DPS now**
-- **DPS on every weapon:** on Item check, its popup, Appraise and the stash pages. It counts 20% quality, like the trade site does.
-- **Hits hard:** a weapon with a lot of DPS for its type is worth a look now, even with only T3 stats. Before, good swords like that were called "probably not worth crafting on".
-- **Appraise:** compares a hard hitting weapon with all of its type that have about as much DPS or more, on any base.
-- What counts as "a lot" is an estimate, not a price.
-
-**Stash pages: pick your item types**
-- **Only these, or all but these:** tick the types you want, or the ones you never want. Blocked items stay in the list, but they aren't keepers and aren't offered to craft on.
-- **DPS column:** and a switch that also keeps weapons that hit hard.
-
-**Appraise**
-- **Fixed:** long sentences were cut off in small windows or with larger Windows text.

@@ -307,6 +307,19 @@ def fill_verdict(r, value, money=str):
     return ("worth" if r["p"] >= 0.9 else "gamble"), "without a hit you lose the orbs and a clean base, but not what's on it"
 
 
+MORE = 0.3              # from this many more items like yours on, Appraise says that they are in the cost
+
+
+def more_like_it(fin, money=str):
+    """What the cost of a way counts besides orbs: buying another item like yours when yours goes wrong. "" when that hardly happens."""
+    n = fin.get("again") or 0
+    if n < MORE:
+        return ""
+    many = "about one more" if n < 1.5 else f"about {n:.0f} more"
+    return (f"The cost counts {many} like yours at {money(fin['value'])}{' each' if n >= 1.5 else ''}: when one goes wrong, you buy another." +
+            (f" With only yours, the chance is about {odds(fin['alone'])}." if fin.get("alone") is not None else ""))
+
+
 def odds(p):
     """A chance in words: "1 in 14", and above a quarter "40%", because 1 in 2.5 isn't 1 in 2."""
     return f"{p:.0%}" if p > .25 else f"1 in {max(1, round(1 / max(p, .001)))}"
@@ -348,6 +361,9 @@ def plain_steps(steps):
     out = []
     for st in steps:
         if st["id"] in ("intro", "buy", "done", "plus4"):
+            continue
+        if "plain" in st:                              # the calculated way: what it mostly does with an item this far along
+            out.append((*st["plain"], ""))
             continue
         how = next((t for k, t in st["lines"] if k == "how"), "").removeprefix("How: ")
         odds = next((m.group(0) for _k, t in st["lines"] for m in [re.search(r"about 1 in [\d,.]+|about \d+%", t)] if m), "")

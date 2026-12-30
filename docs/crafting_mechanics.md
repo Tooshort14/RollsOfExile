@@ -130,8 +130,8 @@ has a live market price**, with a setting to allow all.
   comes from that side. It can't be used when the item already has a mod of the same group. Crystallisation omens
   pick the removed side.
 - Essence of the Abyss adds "Mark of the Abyssal Lord"; a bone later replaces the Mark first, with a desecrated
-  mod "of a higher tier" (poe2wiki). Fracturing with the Mark on the item: the Mark can't be... (see wiki) — used as a
-  1-in-3 fracture trick by guides (mobalytics SSF crafting).
+  mod "of a higher tier" (poe2wiki). The old trick "a hidden desecrated mod makes a fracture 1 in 3" is over: since 1.0 a
+  Fracturing Orb needs four mods that can be fractured, and hidden or desecrated ones don't count.
 - Essence of the Breach (1.0): +20% maximum quality as a fractured mod (rings/amulets).
 - Essence of the Sanguar (staves, wands) and Bloodbound Essence (martial weapons), new in 1.0.1: they work like the specials and add a
   Corrupted Blood suffix, mod level 63 (game files; the item then needs level 50, poe2db, 23 Dec 2026). NOT confirmed: whether they
@@ -162,6 +162,7 @@ Blazing / Chilling / Crackling / Void Flux: turn one random elemental resistance
 lightning / chaos resistance; can't make two of the same type (1.0 notes).
 - What becomes what (poe2db.tw Blazing Flux, "Mod Equivalencies", read 28 Dec 2026): the three elements swap tier for tier. Chaos has six tiers for their eight:
   6-10 -> 4-7, 11-15 -> 8-11, 16-20 -> 12-15, 21-25 and 26-30 -> 16-19, 31-35 and 36-40 -> 20-23, 41-45 -> 24-27. It can also take the Well's "Fire and Chaos" resistances (not in the planner).
+- A desecrated or essence resistance that a Flux changes: the app counts it as still desecrated or crafted, the careful guess (29 Dec 2026, not tried in the game).
 - Open: does swapping there and back roll a new number in the same tier? Two videos say so, a Reddit poster says no. Not tried in the game.
 - Weapon DPS (28 Dec 2026, read off real listings on the trade site): it counts every weapon at 20% quality, more only when it has more. Quality multiplies all physical damage on the weapon at the end
   (220-510 at 1.00 a second is 438); fire, cold, lightning and chaos damage don't change with it.
