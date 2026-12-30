@@ -347,6 +347,20 @@ Checked 22 Dec 2026.
   Equivalent" is the choice that names none).
 - An attribute passive gives +5 to Strength, Dexterity or Intelligence and can be changed later for Gold (maxroll.gg, 11 Dec 2026: at half the usual price).
 
+## What a whole set needs (30 Dec 2026, a full set put on a level 89 character in the game)
+- The character without gear plus every item's stats gives exactly the character sheet's resistances, attributes and Spirit: checked piece by piece, all four resistances. Without gear he had -45% to
+  the three elements and 8% chaos; what that is depends on the campaign's rewards and the passives.
+- Support gems: each one in use takes 5 of its attribute, all skills together. 39 Strength has room for 7, 86 Dexterity for 17, 191 Intelligence for 38 (the gem window's own numbers).
+- A skill gem's attribute requirement: Path of Building's formula, (5 + (character level the gem level needs - 3) x 1.7) x (share / 100) ^ 0.9 + 4 (CalcTools.lua, 0.27.0), a half goes up. Seen in
+  the game: gem level 18 needs level 78 and 137 Intelligence.
+- Refunding a passive costs Gold by character level: 2,904 at 80, 4,829 at 89, 5,081 at 90, 10,129 at 100 (Path of Building's Misc.lua; 4,829 seen in the game). In the ascendancy five times as much. A
+  refunded attribute passive takes its 5 away from the requirements, too.
+- Buying from another player costs Gold as well: 8,000 to 31,000 for each item at this level. On the currency exchange it goes by what you want: 120 for an Exalted Orb, 450 for an essence, 500 for a soul
+  core, 540 for a bone, 1,000 for an omen.
+- In an armour socket: Greater Desert, Glacial or Storm Rune +18% (Perfect 22%), Greater Robust, Adept or Resolve Rune +12 (Perfect 15), Soul Core of Tacati +13% to Chaos Resistance (read in the game and in
+  Path of Building's ModRunes.lua).
+- Sunsplinter since 1.0: +2 to the level of Fire, Cold or Lightning Skills and +1 to the two others, never 3 any more (Path of Building's data). Older guides still write 1, 2 and 3.
+
 ## Sources
 poe2db.tw (item headers and essence/alloy tables), poe2wiki.net (Essence, Desecrated modifier, Mark of the
 Abyssal Lord, Hinekora's Lock, Recipe), mobalytics.gg (essences, abyss crafting, SSF crafting, omen crafting),

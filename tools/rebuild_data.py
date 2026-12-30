@@ -28,7 +28,7 @@ NEEDED = ("data/mods.json", "data/mods_by_base.json", "data/base_items.json", "d
     f"data/{folder}/{name}" for folder in FOLDERS.values() for name in ("mods.json", "item_classes.json", "base_items.json", "uniques.json"))
 # later steps read what earlier ones write
 STEPS = ("build_tiers.py", "build_mod_pool.py", "build_mod_extra.py", "build_bloodforged.py", "build_corruption.py",
-         "build_essences.py", "build_rune_mods.py", "build_base_stats.py", "patch_weights.py", "build_lang_mods.py")
+         "build_essences.py", "build_rune_mods.py", "build_base_stats.py", "build_set_data.py", "patch_weights.py", "build_lang_mods.py")
 
 
 def fetch():

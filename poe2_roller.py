@@ -64,6 +64,7 @@ import poe2_engine as EN
 import poe2_upgrades as UG
 import poe2_why as WY
 import poe2_dps as DP
+import poe2_setcheck as FT
 
 # Game input. Missing libraries leave the window usable and say what to do.
 INPUT_ERROR = None
@@ -546,6 +547,8 @@ DEFAULTS = {
     "pb_file": "",                   # My build: the build file (Mobalytics .zip / game .build) it came from
     "pb_done": "[]",                 # My build: items ticked Done (keys), left out of the stage totals
     "pb_floors": "{}",               # My build: {item key: {"side|family": tier floor}} the player chose
+    "pb_own": "{}",                  # My build: {item key: the player's own item for that place, as he copied it} (JSON)
+    "pb_bare": "{}",                 # My build: his character without gear: {"Fire": -45, "Str": 19, "level": 89} (JSON); what he hasn't typed isn't in it
     "pb_prices": "{}",               # My build: {item key: craft and buy estimates, with the time they were made}
     "g_box_view": "low",             # Craft planner stats box: low / best / range / build
     "game_lang": "English",          # the game's language, as the last copied item had it
@@ -12245,12 +12248,19 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         self._save_config(quiet=True)
         self._pb_show()
 
+    def guide_floor(self, fam):
+        """(the tier picked on the page for a chosen stat, 1 = best, how many it has), or None: then its depth counts."""
+        r = next((r for r in self._g_rows() if r.get("family") == fam.family and (r.get("affix") or "").lower() == fam.affix.lower() and r.get("floor")), None)
+        f = self._g_fam(self.vars["g_class"].get(), self.vars["g_base"].get(), fam.affix, fam.family) if r else None
+        return (max(1, min(int(r["floor"]), len(f.tiers))), len(f.tiers)) if f else None
+
     def guide_set(self, cls, rows, base, rune, need):
+        """rows: (family, depth, group) or (family, depth, group, the tier picked on the page)."""
         self.vars["g_class"].set(cls)
         self.vars["g_base"].set(base or "")
         self.vars["g_rune"].set(rune or "")
-        self.vars["g_targets"].set(json.dumps([{"affix": f.affix, "family": f.family, "depth": d, "group": g}
-                                               for f, d, g in rows]))
+        self.vars["g_targets"].set(json.dumps([{"affix": f.affix, "family": f.family, "depth": d, "group": g, **({"floor": more[0]} if more and more[0] else {})}
+                                               for f, d, g, *more in rows]))
         self.vars["g_any_need"].set(max(1, int(need or 1)))
         self._save_config(quiet=True)
         self.g_routes = None
@@ -12518,9 +12528,10 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         self.pb_box.grid(row=4, column=0, columnspan=2, sticky="ew", pady=(10, 0))
         for i in range(4):
             self.pb_box.columnconfigure(i, weight=1, uniform="pbt")
+        self._sf_build(f, 7)
         # save up: what the shown stage costs (cheapest mix of crafting and buying) and what to collect
         self.pb_save = tk.Frame(f, bg=FIELD, highlightthickness=1, highlightbackground=BORDER, padx=14, pady=10)
-        self.pb_save.grid(row=7, column=0, columnspan=2, sticky="ew", pady=(8, 0))
+        self.pb_save.grid(row=8, column=0, columnspan=2, sticky="ew", pady=(8, 0))
         self.pb_save.columnconfigure(0, weight=1)
         sh = tk.Frame(self.pb_save, bg=FIELD)
         sh.grid(row=0, column=0, sticky="ew")
@@ -12839,6 +12850,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         self.pb_tiles = []
         if not self.pb:
             self.pb_save.grid_remove()
+            self.sf_box.grid_remove()
             return
         cur = self.pb.stage(self.vars["pb_stage"].get())
         for s in self.pb.stages:
@@ -12850,6 +12862,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             t.bind("<Button-1>", lambda e, title=s.title: self._pb_stage(title))
         for i, item in enumerate(cur.items):
             self.pb_tiles.append(self._pb_tile(i, item))
+        self._sf_show()
         self._pb_show_saveup(cur)
         if cur.title in self._pb_added_titles():
             self.pb_remove_btn.pack(side="left", pady=(2, 0))
@@ -12869,10 +12882,14 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         tk.Label(top, text=slot.upper(), bg=bg, fg=MUTED, font=("Segoe UI", 8)).pack(side="left")
         if sel:
             tk.Label(top, text="● Planning below", bg=bg, fg=ACCENT, font=("Segoe UI", 8)).pack(side="right")
-        tk.Label(t, text=item.name, bg=bg, fg=self.PB_RARITY.get(item.rarity, TEXT), font=("Segoe UI Semibold", 11),
+        known = FT.find_unique(item.name, self._sf_data()) if item.rarity == "unique" else None
+        tk.Label(t, text=known[0] if known else item.name, bg=bg, fg=self.PB_RARITY.get(item.rarity, TEXT), font=("Segoe UI Semibold", 11),
                  anchor="w").pack(fill="x", pady=(2, 0))
-        if item.rarity == "unique":
-            sub, note, col = item.base, "Unique: bought, not crafted.", MUTED
+        if known:
+            more = item.name[len(known[0]):].strip(" ()") if item.name.lower().startswith(known[0].lower()) else item.name
+            sub, note, col = known[1]["b"], "Unique: bought, not crafted. Point here for its stats." + (f" The guide wrote: {more}." if more and more != "equipment" else ""), MUTED
+        elif item.rarity == "unique":
+            sub, note, col = "" if item.base == item.name else item.base, "Unique: bought, not crafted. Its stats aren't known.", MUTED
         elif not cls:
             sub, note, col = item.base, "This item type can't be planned yet.", MUTED
         elif not ms:
@@ -12892,8 +12909,12 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         if getattr(item, "levels", None):                  # from a build file: when the guide has you wear it
             tk.Label(t, text=f"Worn from character level {item.levels[0]}", bg=bg, fg=MUTED, font=("Segoe UI", 9),
                      anchor="w").pack(fill="x")
-        tk.Label(t, text=note, bg=bg, fg=col, font=("Segoe UI", 9), anchor="w", justify="left",
-                 wraplength=grown(220)).pack(fill="x", pady=(8, 0))
+        nl = tk.Label(t, text=note, bg=bg, fg=col, font=("Segoe UI", 9), anchor="w", justify="left")
+        nl.pack(fill="x", pady=(8, 0))
+        wraps_in(nl, least=120)
+        if known:
+            some = known[1].get("o", [])
+            Tooltip(nl, f"{known[0]} as it drops today:\n" + "\n".join(known[1]["l"]) + ("\n\nOnly some of them have:\n" + "\n".join(some[:12]) + ("\n..." if len(some) > 12 else "") if some else ""))
         done = self._pb_key(item) in self._pb_done_keys()
         if item.rarity == "rare" and cls and ms:
             if done:
@@ -12911,12 +12932,16 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 Tooltip(wl, "\n\n".join(warn))
         for w in [t, top] + list(t.winfo_children()) + list(top.winfo_children()):
             w.bind("<Button-1>", lambda e, n=i: self._pb_pick(n))
-        if item.rarity == "rare" and cls and ms:
+        try:
+            self._sf_tile(t, bg, item)
+        except Exception as e:                           # a damaged setting never takes the page with it
+            log_error("own item on a tile", type(e), e, e.__traceback__)
+        if item.rarity == "unique" or item.rarity == "rare" and cls and ms:
             dl = tk.Label(top, text=("☑ Done" if done else "☐ Done"), bg=bg, fg=GREEN if done else MUTED,
                           font=("Segoe UI", 8), cursor="hand2")
             dl.pack(side="right", padx=(0, 8))
             dl.bind("<Button-1>", lambda e, it=item: (self._pb_toggle_done(it), "break")[1])
-            Tooltip(dl, "Tick it when you have this item: it's left out of the stage's save-up total.")
+            Tooltip(dl, "Tick it when you have this item: it's left out of the stage's save-up total." if item.rarity == "rare" else "Tick it when you have this item. A unique isn't part of the save-up total.")
         return t
 
     def _pb_price_lines(self, item):
@@ -13005,6 +13030,260 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
     def _pb_alone(rows):
         """The save-up total for a player who starts at this stage and has nothing to craft on."""
         return PC.save_up([(label, {k: v for k, v in (p or {}).items() if k != "up"} or None, d) for label, p, d in rows])
+
+    # ---- does the whole set fit? (poe2_setcheck.py)
+    def _sf_data(self):
+        """Every unique's stats, what the gems need, what a refund costs. {} when the file isn't there."""
+        if "_sf_known" not in self.__dict__:
+            self._sf_known = FT.load()
+        return self._sf_known
+
+    def _sf_build(self, f, row):
+        """The box under the items: everything the set brings and needs, added up."""
+        self.sf_box = box = tk.Frame(f, bg=FIELD, highlightthickness=1, highlightbackground=BORDER, padx=14, pady=10)
+        box.grid(row=row, column=0, columnspan=2, sticky="ew", pady=(8, 0))
+        box.columnconfigure(0, weight=1)
+        head = tk.Frame(box, bg=FIELD)
+        head.grid(row=0, column=0, sticky="ew")
+        tk.Label(head, text="DOES THE WHOLE SET FIT?", bg=FIELD, fg=ACCENT, font=("Segoe UI Semibold", 10)).pack(side="left")
+        tipped(head, ttk.Button, "Fills the first row from your own character: the Path of Building file or code you gave the Upgrades page. Path of Building works out what is left "
+                                 "when every item is taken off.", text="From my character", style="Accent.TButton", command=self._sf_from_own).pack(side="right")
+        self.sf_from = tk.Label(box, text="", bg=FIELD, fg=MUTED, font=("Segoe UI", 9), anchor="w", justify="left")
+        self.sf_from.grid(row=1, column=0, sticky="ew", pady=(2, 6))
+        wraps_in(self.sf_from)
+        g = tk.Frame(box, bg=FIELD)
+        g.grid(row=2, column=0, sticky="w")
+        names = {"Str": "Strength", "Dex": "Dexterity", "Int": "Intelligence"}
+        for c, k in enumerate(FT.FIELDS, 1):
+            tk.Label(g, text=names.get(k, k), bg=FIELD, fg=MUTED, font=("Segoe UI", 9)).grid(row=0, column=c, padx=6)
+            g.columnconfigure(c, minsize=grown(84))
+        tk.Label(g, text="Your level", bg=FIELD, fg=MUTED, font=("Segoe UI", 9)).grid(row=0, column=len(FT.FIELDS) + 1, padx=6)
+        bare = self._sf_bare()
+        self.sf_in, self.sf_cells = {}, {}
+        lead = tk.Frame(g, bg=FIELD)
+        lead.grid(row=1, column=0, sticky="w", padx=(0, 10))
+        tk.Label(lead, text="You without gear", bg=FIELD, fg=TEXT, font=("Segoe UI", 9)).pack(side="left")
+        InfoIcon(lead, "Take your items and jewels off and read your character sheet (or take off what they give from what it shows), and type it here. Your resistances are "
+                       "below zero then, for example -45. The Spirit is all you have, not only what is free. An empty box counts as unknown, never as 0.", bg=FIELD).pack(side="left", padx=(5, 0))
+        for c, k in enumerate(FT.FIELDS + ("level",), 1):
+            v = self.sf_in[k] = tk.StringVar(value="" if bare.get(k) is None else str(bare[k]))
+            e = ttk.Entry(g, textvariable=v, width=6, justify="center")
+            e.grid(row=1, column=c, pady=2)
+            e.bind("<KeyRelease>", lambda ev: self._sf_typed())
+            e.bind("<FocusOut>", lambda ev: self._sf_typed(save=True))
+            e.bind("<Return>", lambda ev: self._sf_typed(save=True))
+        for r, (key, label) in enumerate((("set", "This set brings"), ("total", "Together"), ("need", "Needed"), ("miss", "Still missing")), 2):
+            tk.Label(g, text=label, bg=FIELD, fg=TEXT if key != "need" else MUTED, font=("Segoe UI", 9)).grid(row=r, column=0, sticky="w", pady=1)
+            for c, k in enumerate(FT.FIELDS, 1):
+                w = self.sf_cells[key, k] = tk.Label(g, text="", bg=FIELD, fg=TEXT, font=("Segoe UI Semibold" if key == "miss" else "Segoe UI", 10))
+                w.grid(row=r, column=c)
+        self.sf_notes = tk.Frame(box, bg=FIELD)
+        self.sf_notes.grid(row=3, column=0, sticky="ew", pady=(8, 0))
+        self.sf_notes.columnconfigure(0, weight=1)
+        self.sf_said = ""
+        box.grid_remove()
+
+    def _sf_bare(self):
+        """His character without gear from the settings, only what makes sense: a damaged file never stops the page."""
+        return {k: v for k, v in self._pb_json("pb_bare", {}).items() if k in FT.FIELDS + ("level",) and isinstance(v, int) and not isinstance(v, bool) and abs(v) < 10000
+                and (k != "level" or 1 <= v <= 100)}
+
+    def _sf_own(self):
+        """{item key: the text of his own item}"""
+        return {k: v for k, v in self._pb_json("pb_own", {}).items() if isinstance(v, str)}
+
+    def _sf_typed(self, save=False):
+        """What he typed about his character. A box without a number is left out: unknown."""
+        bare = {}
+        for k, v in self.sf_in.items():
+            m = re.fullmatch(r"([+-]?\d{1,4})\s*%?", (v.get() or "").strip().replace("\u2212", "-"))
+            if m and (k != "level" or 1 <= int(m.group(1)) <= 100):
+                bare[k] = int(m.group(1))
+        new = json.dumps(bare)
+        if new != self.vars["pb_bare"].get():
+            self.vars["pb_bare"].set(new)
+            self._sf_show()
+        if save:
+            self._save_config(quiet=True)
+
+    def _sf_from_own(self):
+        """The first row from his own character, worked out by Path of Building's engine with every item taken off."""
+        if not self.vars["own_split"].get() or not self._own():
+            self._sf_say("Give the Upgrades page your own character first (your Path of Building file or code). Or type the numbers yourself.", ORANGE)
+            return
+        if not self._en_need():
+            self._sf_say("Path of Building's engine isn't ready: see the Build page. You can type the numbers yourself.", ORANGE)
+            return
+        try:
+            xml = FT.without_gear(BD.decode(self._own()))
+        except Exception as e:
+            self._sf_say(f"Your character couldn't be read ({type(e).__name__}). Type the numbers yourself.", RED)
+            return
+        self._sf_say("Path of Building is working it out: a few seconds...")
+        self._en_ask(self.en.look, xml, then=self._sf_got_own)
+
+    def _sf_got_own(self, r, err):
+        if err or not (r or {}).get("now"):
+            self._sf_say(f"Path of Building couldn't work it out{': ' + err[:160] if err else ''}. Type the numbers yourself.", RED)
+            return
+        now, got = r["now"], {}
+        sure = r.get("quests") or (self.en_level or 0) >= 60                       # an old file of a low character doesn't say which campaign rewards he has
+        for k in FT.FIELDS:
+            v = now.get(k + "ResistTotal" if k in FT.RESISTANCES else k)
+            if v is not None and (sure or k in FT.ATTRIBUTES):
+                got[k] = round(v)
+        if self.en_level:
+            got["level"] = int(self.en_level)
+        for k, v in self.sf_in.items():
+            v.set(str(got[k]) if k in got else "")
+        if not sure:
+            self._sf_say("From your own character, but that file doesn't say which campaign rewards you have: type the resistances and Spirit yourself.", ORANGE)
+        else:
+            self._sf_say("From your own character, as you last gave it to the app.", GREEN)
+        self._sf_typed(save=True)
+
+    def _sf_say(self, text, fg=MUTED):
+        self.sf_said = text
+        self.sf_from.config(text=text, fg=fg)
+
+    def _sf_pieces(self, st):
+        """Every item of the stage: his own where he read one, or the guide's. After them a code's second weapon set, for what it needs."""
+        if "base_stats" not in self.__dict__:
+            self.base_stats = PC.load_base_stats()
+        own, bases = self._sf_own(), self.base_stats
+        return [FT.own_piece(own[self._pb_key(i)], i) if self._pb_key(i) in own else FT.guide_piece(i, self._sf_data(), bases) for i in st.items + st.swap]
+
+    def _sf_show(self):
+        """Everything added up again: another stage, another item of his own, another number typed."""
+        st = self.pb.stage(self.vars["pb_stage"].get()) if self.pb else None
+        if st is None:
+            self.sf_box.grid_remove()
+            return
+        self.sf_box.grid()
+        try:
+            self._sf_fill(st)
+        except Exception as e:                                       # an odd build: the box says so, and the page with "Forget build" stays
+            log_error("the whole set", type(e), e, e.__traceback__)
+            for w in list(self.sf_cells.values()):
+                w.config(text="?", fg=MUTED)
+            for w in self.sf_notes.winfo_children():
+                w.destroy()
+            self.sf_from.config(text=f"This set couldn't be added up ({type(e).__name__}).", fg=ORANGE)
+
+    def _sf_fill(self, st):
+        bare = self._sf_bare()
+        level = bare.get("level")                                    # his own: the guide's level says nothing about him
+        pieces, data = self._sf_pieces(st), self._sf_data()
+        r = self.sf_last = FT.fit(pieces, bare, FT.skills_need(st.skills, data, level), self._up_goals(), level)
+        mine, many = sum(p.src == "own" for p in pieces), len(st.items)
+        if not self.sf_said:
+            self.sf_from.config(fg=MUTED, text=f"{st.title}: {mine} of {many} items are your own" + (". " if mine == many else ", the others count with the guide's numbers. ")
+                                + ("" if mine == many else "Copy an item in the game and click \"Read mine\" on its tile."))
+        self.sf_said = ""
+        for k in FT.FIELDS:
+            per = "%" if k in FT.RESISTANCES else ""
+            put = lambda row, text, fg: self.sf_cells[row, k].config(text=text, fg=fg)
+            put("set", f"{r['set'][k]:+.0f}{per}" if r["set"][k] else "0", TEXT)
+            put("total", "?" if r["total"][k] is None else f"{r['total'][k]:.0f}{per}", MUTED if r["total"][k] is None else TEXT)
+            more = "+" if k == "Spirit" and (r["skills"] or {}).get("open") else ""                    # at least that much
+            put("need", "–" if r["need"][k] is None else f"{r['need'][k]:.0f}{per}{more}", MUTED)
+            miss = r["miss"][k]
+            put("miss", "?" if miss is None and r["need"][k] is not None else "–" if miss is None else f"{miss:.0f}{per}" if miss else "✓",
+                MUTED if miss is None else ORANGE if miss else GREEN)
+        for w in self.sf_notes.winfo_children():
+            w.destroy()
+        for n, (text, fg) in enumerate(self._sf_words(r, pieces, data)):
+            w = tk.Label(self.sf_notes, text=text if len(text) < 1500 else text[:1500] + "...", bg=FIELD, fg=fg, font=("Segoe UI", 9), anchor="w", justify="left")
+            w.grid(row=n, column=0, sticky="ew", pady=1)
+            wraps_in(w)
+
+    def _sf_words(self, r, pieces, data):
+        """[(line, colour)] under the numbers: the answer first, then what helps, then where the needs come from."""
+        names, out, level, sk = FT.LONG, [], r["char"], r["skills"]
+        full = lambda k: names.get(k, k)
+        if any(r["miss"].values()):
+            out.append(("Not yet: " + ", ".join(FT.what(k, r["miss"][k]) for k in FT.FIELDS if r["miss"][k]) + " missing.", ORANGE))
+        elif r["fits"]:
+            out.append(("It fits: resistances, attributes and Spirit are enough, and your level is high enough.", GREEN))
+        elif r["nothing"] and not r["unknown"]:
+            out.append(("Nothing is missing in what can be added up, but not everything can:", TEXT))
+        if r["unknown"] or not level:
+            out.append(("Unknown until you fill in the first row: " + ", ".join([full(k) for k in r["unknown"]] + ([] if level else ["your level"])) + ".", MUTED))
+        if level and r["level"][0] > level:
+            out.append((f"{r['level'][1]} needs level {r['level'][0]}, and you are {level}.", ORANGE))
+        if r["lost"]:
+            out.append(("Not known: " + "; ".join(f"{p.name} ({p.unknown})" for p in pieces if p.unknown) + ".", ORANGE))
+        if sk and sk["open"]:
+            out.append((f"{', '.join(dict.fromkeys(sk['open']))}: how much Spirit that takes depends on how many you use or what you put in. Only the least is counted: check it in the game.", ORANGE))
+        if sk and sk["unknown"]:
+            out.append((f"{len(sk['unknown'])} gem{'s' if len(sk['unknown']) != 1 else ''} of this build aren't known: what they need isn't counted.", ORANGE))
+        if not sk:
+            out.append(("This build doesn't say its skills: what the gems need, and the Spirit they use, isn't counted.", ORANGE))
+        odd = r["odd"] + [f"{p.name}: {n}" for p in pieces for n in p.notes]
+        if odd:
+            out.append(("Can't be added up, so it isn't counted: " + "; ".join(odd[:5]) + (f"; and {len(odd) - 5} more" if len(odd) > 5 else "") + ". A \"?\" above means that it could change the answer.", ORANGE))
+        out += [(t, TEXT) for t in FT.help_lines(r, pieces)]
+        who = [f"{full(k)} {r['by'][k][0][0]:.0f} for {r['by'][k][0][1]}" for k in FT.ATTRIBUTES + ("Spirit",) if r["by"][k]]
+        if who:
+            out.append(("Needed: " + "; ".join(who) + (f". You have to be level {r['level'][0]} for {r['level'][1]}" if r["level"][0] else "") + ".", MUTED))
+        top = FT.highest(r)
+        if top:
+            out.append(("Your items raise what counts of a resistance: " + ", ".join(f"{k} up to {v}%" for k, v in top.items()) + ".", MUTED))
+        if sk and sk["gems"]:
+            short = [k for k, n in sk["gems"].items() if r["total"][k] is not None and r["total"][k] < n]
+            out.append((f"Skill gems at level {sk['gem_level']}, the highest you can use: " + ", ".join(f"{n} {full(k)}" for k, n in sk["gems"].items())
+                        + (". You have less, so they stay at a lower level" if short else "") + ".", ORANGE if short else MUTED))
+        uni = [p.name for p in pieces if p.src == "unique" and not p.unknown]
+        if uni:
+            out.append((f"{', '.join(uni)}: counted with the lowest roll it can drop with today.", MUTED))
+        out.append(("Not known here: passives that change what your items give, like \"20% less Attributes\" or \"Cannot gain Spirit from Equipment\".", MUTED))
+        gold = FT.refund(level, data)
+        if gold:
+            out.append((f"Changing your passives for this build at level {level}: {gold:,} gold for each one you refund ({gold * 5:,} in the ascendancy, about half of {gold:,} to switch an "
+                        "attribute). Buying items from other players costs gold too.", MUTED))
+        return out
+
+    def _sf_tile(self, t, bg, item):
+        """The line at the bottom of an item's tile: read his own, or which one was read."""
+        key, own = self._pb_key(item), self._sf_own()
+        row = tk.Frame(t, bg=bg)
+        row.pack(fill="x", side="bottom", pady=(6, 0))
+        small = ("Segoe UI", 8)
+        if key in own:
+            p = FT.own_piece(own[key], item)
+            x = tk.Label(row, text="✕", bg=bg, fg=MUTED, font=small, cursor="hand2")
+            x.pack(side="right")
+            x.bind("<Button-1>", lambda e: (self._sf_forget(item), "break")[1])
+            Tooltip(x, "Forget it: the guide's item counts again.")
+        w = tk.Label(row, text="Read again" if key in own else "Read mine", bg=bg, fg=ACCENT, font=small, cursor="hand2")
+        w.pack(side="right", padx=(0, 8 if key in own else 0))
+        w.bind("<Button-1>", lambda e: (self._sf_read(item), "break")[1])
+        if key in own:                                               # last: a long name gets the room that is left, and a second line
+            n = tk.Label(row, text=f"Yours: {p.name}", bg=bg, fg=GREEN, font=small, anchor="w", justify="left")
+            n.pack(side="left", fill="x", expand=True)
+            wraps_in(n, least=60)
+            Tooltip(n, "Counted with your own numbers:\n" + "\n".join(p.lines[:16]))
+        Tooltip(w, f"Copy your own item for this place in the game ({copy_name()}), then click here. \"Does the whole set fit?\" counts it instead of the guide's.")
+
+    def _sf_read(self, item):
+        text = self._clip_get()
+        why = FT.wrong_place(text, item.slot)
+        if why:
+            self.pb_note.config(text=f"Not read: {why}. Copy your item in the game ({copy_name()}), then click Read mine again.", fg=RED)
+            return
+        name, own = FT.own_piece(text, item).name, self._sf_own()
+        own[self._pb_key(item)] = text
+        self.vars["pb_own"].set(json.dumps(own, ensure_ascii=False))
+        self._save_config(quiet=True)
+        self.pb_note.config(text=f"Read {name}: it counts for {item.label.lower()} now.", fg=GREEN)
+        self._pb_show()
+
+    def _sf_forget(self, item):
+        own = self._sf_own()
+        own.pop(self._pb_key(item), None)
+        self.vars["pb_own"].set(json.dumps(own, ensure_ascii=False))
+        self._save_config(quiet=True)
+        self._pb_show()
 
     def _pb_show_saveup(self, st):
         for w in self.pb_save_body.winfo_children():
@@ -21489,9 +21768,14 @@ class StatPicker(tk.Toplevel):
         self.search_var = tk.StringVar(value="")
         if self.guide:
             self.chosen = []
+            self.floor_of = {}                # family -> (what its box shows, the tier picked on the page): kept as long as the box isn't changed
             for fam, depth, group in app.guide_chosen():
                 if fam.cls == self.cls:
-                    self.chosen.append((fam, tk.StringVar(value=GUIDE_DEPTHS.get(depth, "T1 or T2"))))
+                    text, floor = GUIDE_DEPTHS.get(depth, "T1 or T2"), app.guide_floor(fam)
+                    if floor:
+                        text = "Any tier" if floor[0] >= floor[1] else GUIDE_DEPTHS.get(floor[0]) or f"T{floor[0]} or better"
+                        self.floor_of[fam] = (text, floor[0], app.vars["g_base"].get())
+                    self.chosen.append((fam, tk.StringVar(value=text)))
                     self.group_of[fam] = tk.StringVar(value=group)
         else:
             self.chosen = [(t.family, tk.StringVar(value="T1 only" if t.tiers == ("T1",) else "T1 or T2"))
@@ -22120,8 +22404,11 @@ class StatPicker(tk.Toplevel):
                          "Essence", bg=FIELD, fg=BLUE,
                          font=("Segoe UI", 9), width=12, pady=2).pack(side="left")
             else:
-                cb = ttk.Combobox(row, textvariable=var, state="readonly", width=9,
-                                  values=list(GUIDE_DEPTHS.values()) if self.guide else ["T1 only", "T1 or T2"])
+                picks = list(GUIDE_DEPTHS.values()) if self.guide else ["T1 only", "T1 or T2"]
+                own = self.floor_of.get(fam, ("",))[0] if self.guide else ""
+                if own and own not in picks:                                      # "T5 or better", picked on the page
+                    picks.insert(-1, own)
+                cb = ttk.Combobox(row, textvariable=var, state="readonly", width=11 if self.guide else 9, values=picks)
                 cb.pack(side="left")
                 cb.bind("<<ComboboxSelected>>", lambda e: self._recalc())
             affix_tag(row, fam.affix).pack(side="left", padx=(10, 0))
@@ -22466,8 +22753,11 @@ class StatPicker(tk.Toplevel):
 
     def _ok(self):
         if self.guide:
-            rows = [(f, GUIDE_DEPTH_OF.get(v.get(), 2), self.group_of[f].get() if f in self.group_of else "Must have")
-                    for f, v in self.chosen]
+            rows = []
+            for f, v in self.chosen:
+                text, floor, base = self.floor_of.get(f, ("", 0, ""))
+                same = text and v.get() == text and (text != "Any tier" or base == self.variant_var.get())          # another base can have more tiers
+                rows.append((f, GUIDE_DEPTH_OF.get(v.get(), floor or 2), self.group_of[f].get() if f in self.group_of else "Must have", floor if same else None))
             try:
                 need = int(self.need_var.get())
             except Exception:

@@ -1557,6 +1557,25 @@ the game writes an unrevealed modifier as "Veiled" / "Desecrated Prefix" and the
 Reading the clipboard failed once while another program had it (`_clip_get` tries for a tenth of a second). "Done." and the old item's name stayed after another item was chosen (`_g_item_note`).
 What the planner should learn from it: claude/ideas.md, 30 Dec.
 
+**Does the whole set fit?** (30 Dec 2026, `poe2_setcheck.py`, 0.30.0, not released; the owner: "make better changes to the app to understand someone's full build sheet"). A box under the items of My build: all
+pieces of the stage added up against what the items, the support gems (5 each) and the skills' Spirit need. What came out of the owner's own set: the guide's items alone leave Fire 20% and Lightning 9% short,
+and 16 Strength and 56 Dexterity, which the build file doesn't say anywhere.
+- *Without gear:* he types it (`pb_bare`), or "From my character" lets Path of Building's engine work it out from his own file with everything taken off (`without_gear`). An empty box is unknown, never 0.
+- *Own items:* "Read mine" on a tile keeps the copied text (`pb_own`, by the same key as Done). It counts instead of the guide's item.
+- *Uniques:* `data/PoE2_set_data.json` (tools/build_set_data.py, from Path of Building's data; part of a patch day, after build_engine and build_base_stats). Today's version of each, the lowest roll. Lines that
+  only some of them have are named, not counted. A guide's text behind the name ("(level: 2 cold)") is shown on the tile.
+- *Second weapon set:* needs its attributes, its stats don't count.
+- *Not in it:* "15% increased Strength" and everything "per ..." (named as not counted); jewels a build file doesn't have; charms and flasks.
+- *Checked in the game* (30 Dec): his ten worn items read in with "Read mine" gave 100/96/99/81% resistances, 39/86/191 and 150 Spirit, the character sheet's own numbers. A gem's requirement fits at gem level 18
+  (137 Intelligence); it was 136 until the rounding was fixed.
+- *"It fits" is only green when nothing is open:* his level is typed, every gem and base is known, no skill takes an unsaid amount of Spirit (minions without a number, Blasphemy, companions, spectres) and
+  no line overrides the sum ("You have no Spirit", "Equipment has no Attribute Requirements"). `touches` says which numbers such a line is about: they show "?" and the line is named.
+- *Found by the two checks before the release* (30 Dec): Spirit was counted once for eight minions, a second support gem in a code counted as a skill, Flux advice for runes, implicits, fractured and corrupted
+  items, and an own Spirit goal that means "free". Compared with Path of Building's engine since: 17 skill setups and 15 sets, the same apart from support gems that don't fit the skill they are on. Its 1.0
+  bases differ on 26 body armours by 2 to 8 points; poe2db says what ours say (Conqueror Plate 116).
+- *Long lines:* a build code with a line of 400,000 letters froze the app, at every start again (the released versions, too, with only digits). `PobItem` leaves out lines over 500 letters.
+- *Fixed on the way:* "Choose stats..." wrote "T1 or T2" over a tier picked on the page (`floor_of`). Tests: smoke_setcheck with window_setcheck, smoke_guide.
+
 **The trade site without a login** (measured 29 Dec 2026): it refuses a search that costs more than 50: "Query is too complex ... Logging in will increase this limit". Four days earlier far larger ones went through.
 What a search costs: 10, +5 for the base's name, +5 if there are filters and 5 for each group and each filter, +5 if there are stats and 5 for each group and each stat, +5 for a group with a value (`TR.cost`,
 checked against his logged-in browser: 120/95/90/110/65). `TR.slims` makes smaller questions and the app checks the listings itself (`_find`), at most two pages. A ring or amulet is never priced by one base:

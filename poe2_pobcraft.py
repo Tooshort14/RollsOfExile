@@ -98,16 +98,28 @@ def mod_line(raw):
     return s.strip(), flags
 
 
+LINE = 500                            # letters: no line of an item comes near it
+LINES = 120                           # ... and no item has as many
+SKILLS, GEMS, JEWELS = 200, 50, 60    # what is read of a build: no real one comes near it, and a code made to hurt can have 100,000 of each in a few thousand letters
+
+
+def short_title(text, most=80):
+    """The name of a stage, a set or a class as it is shown: one line, never longer than fits, without Path of Building's own tag ("Early maps {2}")."""
+    return " ".join(re.sub(r"\{[^{}]*\}", " ", (text if isinstance(text, str) else "")[:200]).split())[:most].strip()
+
+
 class PobItem:
     def __init__(self, slot, text):
-        self.slot, self.raw = slot, text or ""
+        self.slot = slot
+        self.raw = "\n".join(l for l in (text or "").replace("\r", "").split("\n") if len(l) <= LINE).strip()      # a code can bring a line of a million letters: reading that takes minutes
         self.rarity = self.name = self.base = ""
         self.ilvl, self.quality = None, 0
         self.implicits, self.mods, self.mod_ids = [], [], []      # mods: [(text, flags)]; ids: [(side, id)]
         self.runes = []                                             # socketed rune names ("Kolr's Hunt")
         self.levels = None                                          # (from, to) character levels: Build Planner
+        self.short = False                                          # from a build file, which leaves out what its base has anyway
         self.corrupted = self.sanctified = False
-        lines = [l.strip() for l in self.raw.replace("\r", "").split("\n") if l.strip()]
+        lines = [l.strip() for l in self.raw.split("\n") if l.strip()][:LINES]
         if lines and lines[0].lower().startswith("rarity:"):
             self.rarity = lines[0].split(":", 1)[1].strip().lower()
             lines = lines[1:]
@@ -167,9 +179,11 @@ def _int(line):
 
 
 class Stage:
-    """code: the Path of Building code it is from ("": a build file, which has no numbers), own: its name in there."""
-    def __init__(self, title, items, code="", own=""):
-        self.title, self.items, self.code, self.own = title, items, code, own
+    """code: the Path of Building code it is from ("": a build file, which has no numbers), own: its name in there.
+    skills: [(gem's id, its level or None, [its support gems' ids], how many of it or None)], [] when the build doesn't say. swap: a code's items of the
+    second weapon set (not on the page: only what they need counts)."""
+    def __init__(self, title, items, code="", own="", skills=(), swap=()):
+        self.title, self.items, self.code, self.own, self.skills, self.swap = title, items, code, own, list(skills), list(swap)
 
 
 class PobBuild:
@@ -182,6 +196,7 @@ class PobBuild:
         self.cls = (b.get("ascendClassName") or b.get("className") or "") if b is not None else ""
         if self.cls in ("None", "nil"):
             self.cls = b.get("className") or ""
+        self.cls = short_title(self.cls, 60)
         items = root.find("Items")
         texts = {}
         self.stages, self.active = [], 0
@@ -189,13 +204,13 @@ class PobBuild:
             return
         for it in items.findall("Item"):
             texts[it.get("id")] = it.text or ""
-        jewels = self._jewels(root, texts)
+        jewels, skills = self._jewels(root, texts), self._skills(root)
         sets = items.findall("ItemSet")
         if not sets:
             sets = [items]
         active = items.get("activeItemSet")
         for n, s in enumerate(sets, 1):
-            title = re.sub(r"\s*\{[^}]*\}\s*", " ", s.get("title") or "").strip()     # "Early maps {2}": loadout tag
+            title = short_title(s.get("title"))
             title = title or ("Default" if len(sets) == 1 else f"Set {s.get('id') or n}")
             slots = {sl.get("name"): sl.get("itemId") for sl in s.findall("Slot")}
             got = []
@@ -207,7 +222,31 @@ class PobBuild:
             if got:
                 if s.get("id") == active:
                     self.active = len(self.stages)
-                self.stages.append(Stage(title, got, code, title))
+                swap = [PobItem(n, texts[slots[n]]) for n in ("Weapon 1 Swap", "Weapon 2 Swap") if slots.get(n) in texts]
+                self.stages.append(Stage(title, got, code, title, skills.get(title, skills.get("", [])), swap))
+
+    @staticmethod
+    def _skills(root):
+        """{skill set title: its skills}, "" for the set in use: a stage gets the skills of the set with the same title."""
+        box, out = root.find("Skills"), {}
+        if box is None:
+            return out
+        sets = box.findall("SkillSet") or [box]
+        for s in sets:
+            got = []
+            for group in s.findall("Skill")[:SKILLS]:
+                gems = [g for g in group.findall("Gem")[:GEMS] if g.get("enabled") != "false" and g.get("gemId")] if group.get("enabled") != "false" else []
+                helps = [g.get("gemId") for g in gems if "/SupportGem" in g.get("gemId") or g.get("gemId").endswith("Support")]
+                num = lambda g, k: int(g.get(k)) if re.fullmatch(r"[1-9]\d{0,2}", g.get(k) or "") else None
+                for i, g in enumerate(g for g in gems if g.get("gemId") not in helps):
+                    got.append((g.get("gemId"), num(g, "level"), [] if i else helps, num(g, "count") or 1))                  # the supports are counted once
+                if len(got) >= SKILLS:
+                    break
+            got = got[:SKILLS]
+            out[short_title(s.get("title"))] = got
+            if s.get("id") == box.get("activeSkillSet") or len(sets) == 1:
+                out[""] = got
+        return out
 
     @staticmethod
     def _jewels(root, texts):
@@ -223,11 +262,11 @@ class PobBuild:
             js = []
             for so in sp.iter("Socket"):
                 iid = so.get("itemId")
-                if iid and iid != "0" and iid in texts:
+                if iid and iid != "0" and iid in texts and len(js) < JEWELS:
                     js.append(texts[iid])
             if not js:
                 continue
-            out.setdefault(re.sub(r"\s*\{[^}]*\}\s*", " ", sp.get("title") or "").strip(), js)
+            out.setdefault(short_title(sp.get("title")), js)
             if str(i) == str(act or 1):
                 out[""] = js
         return out
@@ -244,7 +283,7 @@ class PobBuild:
             while t in names:
                 t, n = f"{base} ({n})", n + 1
             names.add(t)
-            self.stages.append(Stage(t, st.items, st.code, st.own))
+            self.stages.append(Stage(t, st.items, st.code, st.own, st.skills, st.swap))
             self.stages[-1].cls, self.stages[-1].level = other.cls, other.level                                # a build file's own name isn't a class
             added.append(t)
         return added
@@ -277,6 +316,7 @@ def planner_item(slot):
             return None
         mods = [re.sub(r"^\d+\.\s*", "", l) for l in lines[1:]]
         item = PobItem(name, "Rarity: RARE\n{0}\n{0}\nImplicits: 0\n{1}".format(lines[0], "\n".join(mods)))
+    item.short = True
     lv = slot.get("level_interval")
     item.levels = tuple(int(x) for x in lv[:2]) if isinstance(lv, (list, tuple)) and len(lv) >= 2 else None
     return item
@@ -284,24 +324,25 @@ def planner_item(slot):
 
 def _stage_title(name, guide):
     """'ACT 4 - Endgame - [1.0] ED Contagion Lic' -> 'ACT 4 - Endgame' (the game cuts names at 40 letters)."""
-    n = (name or "").strip()
+    n = " ".join((name if isinstance(name, str) else "")[:200].split())
     if " - [" in n:
         n = n[:n.rindex(" - [")]
     elif guide and " - " in n and guide[:12] in n:
         n = n[:n.rindex(" - ")]
-    return n.strip() or "Stage"
+    return n.strip()[:80] or "Stage"
 
 
 class PlannerBuild(PobBuild):
     """Stages from Build Planner files: [(file name, bytes)] in order. guide = the guide's name for the header."""
 
     def __init__(self, files, guide=""):                       # pylint: disable=super-init-not-called
-        self.level, self.cls, self.stages, self.active = 0, guide or "", [], 0
+        guide = short_title(guide, 200)
+        self.level, self.cls, self.stages, self.active = 0, guide[:80], [], 0
         self.link = ""
         names = set()
         for fname, raw in files:
             data = json.loads(raw.decode("utf-8-sig") if isinstance(raw, bytes) else raw)
-            self.link = self.link or data.get("link", "")
+            self.link = self.link or (data.get("link") if isinstance(data.get("link"), str) else "")[:300]
             items = [it for it in (planner_item(s) for s in data.get("inventory_slots", []) or []) if it]
             order = list(SLOT_ORDER[:2]) + ["Weapon 1 Swap"] + list(SLOT_ORDER[2:])
             items.sort(key=lambda it: order.index(it.slot) if it.slot in order else len(order))
@@ -312,9 +353,10 @@ class PlannerBuild(PobBuild):
             while t in names:
                 t, k = f"{base} ({k})", k + 1
             names.add(t)
-            self.stages.append(Stage(t, items))
+            named = lambda l: [k for k in (l if isinstance(l, list) else []) if isinstance(k, dict) and isinstance(k.get("id"), str) and k["id"]]
+            self.stages.append(Stage(t, items, skills=[(k["id"], None, [u["id"] for u in named(k.get("support_skills"))[:GEMS]], None) for k in named(data.get("skills"))[:SKILLS]]))
         if not self.cls:
-            self.cls = (self.link.rstrip("/").rsplit("/", 1)[-1].replace("-", " ") if self.link else "Build file")
+            self.cls = short_title(self.link.rstrip("/").rsplit("/", 1)[-1].replace("-", " ")) or "Build file"
 
 
 def load_build_file(path):

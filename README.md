@@ -63,7 +63,8 @@ themselves; they are identical (same SHA-256). New downloads: take the RollsOfEx
   a stat you need lands, so you can roll without copying. When the craft is
   done it shows a **luck card** you can copy to Discord. **Loot filter** makes your base stand out on the ground.
   With your build loaded it plans every item of every stage. An item you wore earlier can be crafted on for a later
-  stage: then only the extra work counts in what to save up.
+  stage: then only the extra work counts in what to save up. **Does the whole set fit?** adds up the resistances, attributes
+  and Spirit of all items of a stage, uniques and your own items included, and says what's missing for its gear and gems and what helps.
 - **Custom route** (full edition): build your own route of orbs, essences and omens; **Run route** clicks
   through it on your item, stopping the moment your stats land.
 - **Search regex**: stash search text for waystones, tablets and gear stats, with saved searches.
@@ -143,7 +144,7 @@ expected, and the text from the **Copy log** button.
 
 ## Thanks to
 
-- [Path of Building 2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2) (MIT): its engine does the damage and survivability numbers.
+- [Path of Building 2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2) (MIT): its engine does the damage and survivability numbers, and the stats of uniques and what gems need come from its data.
 - [Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2) (MIT): the game's words in its other languages.
 - [Craft of Exile](https://www.craftofexile.com) and its community: the roll weights. [poe.ninja](https://poe.ninja): the exchange prices.
 

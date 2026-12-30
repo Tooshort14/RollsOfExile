@@ -396,6 +396,20 @@ def listed(pk):
     pk.tree.insert.reset_mock(); pk._fill()
     return [c.kwargs.get("values", c.args[2] if len(c.args) > 2 else ("",))[0].strip()
             for c in pk.tree.insert.call_args_list]
+# "Choose stats..." keeps the tiers picked on the page: "Any tier" and "T5 or better" came back as "T1 or T2" after "Use these stats" (30 Dec 2026, seen while crafting in the game)
+kept_ = {k: a.vars[k].get() for k in ("g_class", "g_base", "g_targets", "g_any_need")}
+a.vars["g_class"].set("Rings"); a.vars["g_base"].set("Prismatic Ring")
+tiers_ = len(a._g_fam("Rings", "Prismatic Ring", "Prefix", "IncreasedLife").tiers)
+a.vars["g_targets"].set(json.dumps([{"affix": "Prefix", "family": "IncreasedLife", "floor": tiers_, "group": "Must have"}, {"affix": "Suffix", "family": "FireResistance", "floor": 5, "group": "Must have"},
+                                    {"affix": "Suffix", "family": "ColdResistance", "floor": 2, "group": "Must have"}, {"affix": "Suffix", "family": "LightningResistance", "depth": 3, "group": "Must have"}]))
+pk0 = m.StatPicker(a, "guide")
+check([v.get() for _f, v in pk0.chosen] == ["Any tier", "T5 or better", "T1 or T2", "T1 to T3"], [v.get() for _f, v in pk0.chosen])
+pk0._ok()
+check([(r["family"], r.get("floor"), r["depth"]) for r in json.loads(a.vars["g_targets"].get())][:2] == [("IncreasedLife", tiers_, 99), ("FireResistance", 5, 5)] and [a._g_row_floor(r) for r in a._g_rows()][:3] == [tiers_, 5, 2],
+      a.vars["g_targets"].get())
+pk0 = m.StatPicker(a, "guide"); pk0.chosen[1][1].set("T1 only"); pk0._ok()
+check([a._g_row_floor(r) for r in a._g_rows()][:2] == [tiers_, 1] and "floor" not in a._g_rows()[1], ("a tier picked in the window counts", a.vars["g_targets"].get()))
+for k, v_ in kept_.items(): a.vars[k].set(v_)
 hys_a = a.affixes.family("Gloves", "Suffix", "CriticalStrikeMultiplier", essence=True)
 pk2 = m.StatPicker(a, "guide")
 pk2._select_class("Gloves")

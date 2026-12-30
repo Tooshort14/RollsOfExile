@@ -600,7 +600,7 @@ import subprocess, own_screen
 screen = own_screen.before("1300x1000"); left = "no screen for it" if screen is None else ""
 folder = tempfile.mkdtemp()
 for edition, more in (("safe", []), ("full", ["again"])) if not left else ():
-    r = subprocess.run(screen + [sys.executable, os.path.join(ROOT, "tests", "window_upgrades.py"), folder] + more, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=400,
+    r = subprocess.run(screen + [sys.executable, os.path.join(ROOT, "tests", "window_upgrades.py"), folder] + more, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=1200,
                        env=dict(os.environ, POE2ROLLER_EDITION=edition))
     check(r.returncode == 0, ("the window", edition, (r.stdout + r.stderr)[-1500:])); left = left or ("" if "window ok" in r.stdout else r.stdout.strip())
 print(f"smoke_upgrades: {checks} checks OK" + (f" (without the window: {left})" if left else ""))

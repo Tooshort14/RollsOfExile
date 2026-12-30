@@ -32,3 +32,8 @@ One line each, with the date.
   ones from 2 Chaos. (2) A rare with all but one stat, above all one with the wrong element: a body armour with Fire where Cold should be was 1 Divine, the cheapest finished one 6, and two Fluxes made it right.
   Both need new trade site searches: ask first. (3) When "My item" gets lost, begin again with another one like it, not with white bases. (4) A way that needs 93 of a base when 3 are for sale shouldn't come
   first. (5) An item that is one step from done still waits minutes for "Find routes": work out only what's left of it.
+- 30 Dec 2026, from putting on a whole set of a guide in the game (10 items, bought and crafted, 6 Divine). Built from it: "Does the whole set fit?". To pick from: (1) stats that are "nice to have", with what
+  they are worth to you: a miss doesn't lose the item then. The helper wanted 2.5 Divine for a last step that two orbs from the stash did. (2) "I already have": orbs, runes and omens from the stash count as paid.
+  (3) "What can I get for 2 to 4 Divine?" for one item: which stats to keep, which to let go. (4) The whole stage as one shopping list, the pieces with fixed stats first, every next search only for what is
+  still missing; a unique with a rune or corruption that closes a gap counts as better. Needs new trade site searches: ask first. (5) The guide's own text: which stats can stand in for each other ("Fire, Cold or
+  Lightning, any"), quality and runes. (6) "Respec with the gold you have": which old passives go first, which of the build's come first.

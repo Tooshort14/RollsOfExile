@@ -114,7 +114,7 @@ def read_file(path):
 
 
 def _clean(title):
-    return re.sub(r"\s*\{[^}]*\}\s*", " ", title or "").strip()
+    return PC.short_title(title)                                    # the same as the stages' names: they are compared
 
 
 def _links(title):
