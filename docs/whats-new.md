@@ -1,13 +1,18 @@
 ### New in 0.30.0
 
+**Craft planner: craft it or buy it?**
+- **The answer comes first:** one line says if crafting pays or if you should buy the item. Both stand next to each other. "Not worth crafting: buy it" also names the stat to accept a tier lower.
+- **Costs are a range:** 8 in 10 crafts cost between the two numbers. Odds are written both ways: 1 in 24 (4%).
+- **Two ways to craft it:** the cheapest, and the easiest with a lot less to do.
+- **No more thousands of bases:** it looks for ways that need about 100 at most, and warns you when an unlucky craft needs far more.
+- **Short steps:** what to use and what to keep. "More" shows the rest.
+
 **Craft costs you can trust more**
-- **Hard items cost far less than the app said:** it used to follow one recipe to the end, so good items came out at thousands of Divine. Now it works out the cheapest next step for every item: cheap orbs first, bad starts go in the bin, expensive omens only when they pay off.
-- **Clearer steps:** what to keep, what to bin and what to use next. The live helper names the step for the item in your hands, and which Well of Souls option to take.
-- **Your build:** each expensive item also shows what it costs with every stat one tier lower, and how many white bases it takes. You see when fewer are for sale than you need.
-- **Appraise** and **Upgrades** use the new costs, too.
-- **Fixed:** basic Forgemarks only work up to item level 64, and each line you mark takes its own stone. No omen is bought for a Perfect Essence that doesn't need one.
-- **Build files:** stats from essences and the Well of Souls are read now.
-- Every cost is still an estimate: the game hides the real odds. The app asks for your build's prices again once.
+- **Hard items cost far less than the app said:** it used to follow one recipe to the end. Now it works out the cheapest next step for every item, and the live helper names it for the one in your hands.
+- **Your build:** the same ranges, warnings and answers for every item and for a whole stage. The app asks for your build's prices again once.
+- **Prices again:** the trade site now refuses large searches from apps that aren't logged in. The app asks smaller ones and checks the rest itself. If a price stays unknown, one click opens the search in your browser.
+- **Fixed:** every modifier you mark takes its own Forgemark material, and basic ones only work up to item level 64.
+- Every number is still an estimate: the game hides the real odds.
 
 ### New in 0.29.1
 
@@ -18,14 +23,3 @@
 
 **Choose stats**
 - **Not from orbs:** search for a stat that only the Genesis Tree gives, like Mana Cost Efficiency of Spells on rings, and the list says so.
-
-### New in 0.29.0
-
-**A guide in the app**
-- **New page, Guide:** how to earn currency with the app, step by step. Sell what you have, craft something that pays, swaps at the bench, your own gear, faster maps, and how to read the numbers.
-- **Show me:** opens the right page and puts a gold frame around the button. It never clicks: you do.
-- **One craft from start to finish,** with the average and the unlucky cost. New to crafting? See the last chapter.
-- **Something doesn't work?** The usual problems and their fixes are in there, and you can search the whole guide.
-
-**Chaos spam**
-- **Fixed:** after a run, a new search in My regex could say "The item itself matches this already" about stats that were gone. The rolling itself was never wrong.

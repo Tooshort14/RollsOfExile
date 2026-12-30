@@ -1524,8 +1524,8 @@ recipes of `poe2_guide.best_routes` were the cause, not the odds: a recipe goes 
   mods only by level bucket, group and what a Flux makes of them) can only pick a step that's a bit worse, not make a price too low. The two agree: see the study below.
 - *The work counts:* with bases for nothing the cheapest way throws tens of thousands away. `WORK`: 1,000 things to do count as a Divine Orb, `TRIP`: a base as 5 of them, `EASY`: up to a tenth dearer for less to
   do. The price shown is orbs and bases only. The first step says so.
-- *Where:* the build's prices (`_craft_cost`, with `near` = every stat one tier lower from 3 Divine on), Craft planner (`SV.join`: the recipes stay as "simplest" when they cost less than 2.5 times as much), Appraise,
-  the upgrade path, the live helper (`stage`, `words`, `offers`: which of the Well's three to take). No library, more than 900,000 kinds of item or a stat it can't do: the recipes, as before.
+- *Where:* the build's prices (`_craft_cost`, with `near` = every stat one tier lower from 3 Divine on), Craft planner, Appraise,
+  the upgrade path, the live helper (`stage`, `words`, `offers`: which of the Well's three to take). No library, more than 600,000 kinds of item or a stat it can't do: the recipes, as before.
 - *Found on the way:* basic Forgemarks were used above item level 64; one Forgemark was counted for all lines; the recipes paid for a Crystallisation omen that does nothing on a full side; a Flux swapped two
   resistances to and fro for ever (a wanted one counts as the worst thing its tiers can become, `_worst`, and `_instead` breaks what is left); jewels get the Well's stats at any item level.
 - *Build files:* the ones from the game's planner don't mark where a stat is from. One line can be the Well's or an essence's (`PC.unmarked`), "+4 to skills" on an amulet is a +3 with quality, "=== ... ===" lines
@@ -1533,3 +1533,21 @@ recipes of `poe2_guide.best_routes` were the cause, not the odds: a recipe goes 
 - *Checked with:* the gear of 13 builds (the owner's four, seven new ones and one extra), 156 different rares, each calculated and played 300 times; asking prices of finished ones and white bases on the trade site
   (his browser, 29 Dec). Tests: smoke_solver (sums by hand, every way of crafting alone, loops, limits), smoke_pobcraft, smoke_buildbc. Not tried in the game: a whole craft by these steps.
 
+**Craft it or buy it** (29-30 Dec 2026, ten questions answered by the owner; `poe2_choice.py`, 0.30.0, not released). His answers: a cost is a range; odds both ways, "1 in 24 (4%)"; buying and crafting side by
+side; two routes, the cheapest and the easiest; short steps, the rest on a click; about 100 bases at most with a clear warning ("Why would we tell people that they need 2679 bases"); "Not worth crafting: buy
+it" with the reason and the stat to accept a tier lower; unknown and why.
+- *Range:* `span`, 10% to 90% of the played crafts. The average stays on the card: that is what counts against a price. A stage of a build: `together` draws from every item's 20 steps (`kept`: "low", "bad",
+  "most", "q" in the saved prices), so it isn't the sum of all the bad ends.
+- *Answer:* `verdict`. Three times the price of a finished one = not worth it (`WORTH`), within 15% = the same. The steps are hidden then, "Show steps" brings them back.
+- *Bases:* `MANY` 100, `FAR` 200. In `LUA` a base gets dearer until about 100 are needed (Q.most); somewhat more is fine when it saves a lot (twice as many has to be four times as cheap). Fewer when hardly
+  any are for sale (`most_bases`). Of 132 items from guides, 86 took more than 100 before.
+- *Easiest:* the same calculation with a higher price for the work, up to twice the money (Q.ease, `Result.easier`), only shown when it's 30% less to do (`effort`). The fixed recipes only run where the
+  calculation can't: where both could, they cost 10 to 100 times as much.
+- *Words:* the game's own (modifier, prefix, suffix, open), never "line", "bin", "room" or "junk" (the owner: "If the game calls it that why did you change it"). tests/smoke_solver.py looks for them.
+- *Found on the way:* a fractured lower tier of a wanted stat made an item hopeless, but the live helper went on throwing bones at it (`Tables.dead`). The Well's three options were drawn 4,000 times, so a stat
+  that comes once in a hundred was off by a sixth and the sums picked where it was too good: a hammer looked 20% too cheap; now `offered` works them out exactly. An essence card at 1,264 Divine beside 2.5.
+
+**The trade site without a login** (measured 29 Dec 2026): it refuses a search that costs more than 50: "Query is too complex ... Logging in will increase this limit". Four days earlier far larger ones went through.
+What a search costs: 10, +5 for the base's name, +5 if there are filters and 5 for each group and each filter, +5 if there are stats and 5 for each group and each stat, +5 for a group with a value (`TR.cost`,
+checked against his logged-in browser: 120/95/90/110/65). `TR.slims` makes smaller questions and the app checks the listings itself (`_find`), at most two pages. A ring or amulet is never priced by one base:
+246 ex on Sapphire Rings, 52 on any ring. The Upgrades page needs larger ones: it says so and opens the search in the browser. The same in the released 0.29.1.

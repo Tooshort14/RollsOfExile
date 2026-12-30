@@ -14034,6 +14034,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         warn = CH.base_warning(mean, hi, R.get("base_listed") if way in ("cheapest", "easiest") else None)
         if warn:
             text("⚠ " + warn, ORANGE, ("Segoe UI", 9), pady=(8, 0))
+        if "blood" in res.steps:
+            text("⚠ " + GD.BLOOD_ODDS, ORANGE, ("Segoe UI", 9), pady=(8, 0))
         fill = tk.Frame(inner, bg=CARD)
         fill.pack(fill="both", expand=True)
         ttk.Button(inner, text="Showing steps" if on else "Show steps", style="Hero.TButton" if on else "TButton",

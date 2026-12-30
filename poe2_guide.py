@@ -2131,6 +2131,7 @@ def signature(res):
     return tuple(sorted(n for n in res.uses if res.uses[n] / max(1, res.done) > 0.02))
 
 
+BLOOD_ODDS = "Nobody knows the odds of a Bloodvial. The app counts every stat in it as equally likely, but a player got the one he wanted only 7 times in 288 tries. It can cost far more."
 BASICS = ("how", "basics")          # the lines of a step that explain how to click and what the words mean
 
 
@@ -2398,7 +2399,7 @@ def guide(res, base_name, ilvl, start_label=None):
         elif s == "fracture":
             lines.append(("when", "When: 4 or more modifiers (the desecrated one doesn't count), at least half of them yours."))
             lines += listed(pol.goal.wants, f"Locks one modifier at random, for good. Want, {one_in(hit) if hit else 'often'}:")
-            lines.append(("miss", "Junk locked: that slot is lost for good. Think twice on an expensive base."))
+            lines.append(("miss", "An unwanted one locked: that slot is lost for good. Think twice on an expensive base."))
         elif s == "forge":
             mn = FORGE_MIN[pol.o["forge"]]
             lines.append(("when", f"When: the item is full ({full} modifiers), some are unwanted, nothing is fractured."))
@@ -2415,6 +2416,7 @@ def guide(res, base_name, ilvl, start_label=None):
             lines.append(("when", "When: rare, with an unwanted suffix, nothing fractured yet. Do it early."))
             if v and pol.bw:
                 lines += listed(pol.bw[:1], f"The unwanted suffix becomes a random one from {v[1]}'s list, locked for good. Want, {one_in(v[2])}:")
+                lines.append(("miss", BLOOD_ODDS))
             lines.append(("miss", "Another one: it can't be removed, so new base."))
             skip = tuple(b for b in nx if b in ("restart", "stuck"))
         elif s == "upgrade":

@@ -634,6 +634,8 @@ junk_s = next(m_ for m_ in spool.base["suffix"])
 bi_["mods"] = [tuple(junk_s) + ("suffix",)]
 st_b, act_b, _w = pB.next_action(bi_)
 check(st_b == "blood" and act_b["mark"] == junk_s[1] and pB.cost_names(act_b) == ["Bloodvial of Komaki"], (st_b, act_b))
+rB = G.simulate(pB, runs=20, seed=2, price=lambda n_: 1.0)
+check(any(G.BLOOD_ODDS in t_ for s_ in G.guide(rB, sw_b, 82) if s_["id"] == "blood" for _k, t_ in G.short_lines(s_)), "nobody knows a Bloodvial's odds: the step says so")
 hits_ = 0
 for k_ in range(300):
     t_ = G.clone(bi_)
