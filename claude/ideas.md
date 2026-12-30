@@ -23,5 +23,7 @@ One line each, with the date.
   tries); "is this omen worth it?"; a craft diary (spent, sold, "listed for a day, look again"); a "base with the rare modifier" finder; what the misses still sell for, taken off a route's cost.
   To check in the game first: marks put on before a Fracturing Orb and reforged after (three locked modifiers?); how many options at the Well are its own after Echoes; what a Flux does to the number.
 - 30 Dec 2026 (owner, "future not now"): a page that rolls Orbs of Chance over a whole tab of white items: inventory, normal tab or quad tab, picked on the grid as on Transmute & Augment. The orbs come from the
-  inventory (they stack to 10 only), with a pick spot for each stack, up to 30, used one after the other. To settle first: 30 stacks are 300 orbs, and a quad tab has 576 cells, so it has to pause for a refill; an item can be
+  inventory (they stack to 10 only), with a pick spot for each stack, up to 30, used one after the other. Owner, 03:56: "most people are chancing 2x1 items (belts) to get magebloods/headhunters", and it should hold all the orbs a tab needs.
+  It does: a quad tab (24 x 24) of 2x1 belts is 288 items = 29 stacks; of 1x1 amulets 576 items = 58 stacks, and the inventory has 60 cells. So no pick spot for each stack: the inventory's own grid, tick the cells with orbs.
+  To settle first: an item can be
   destroyed by the orb, so an empty cell afterwards is normal and must not stop the run; it stops or marks the cell when a unique comes up; Full only, emergency stop key; cost per try and the odds are unknown.
