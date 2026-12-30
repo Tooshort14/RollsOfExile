@@ -65,6 +65,9 @@ import poe2_upgrades as UG
 import poe2_why as WY
 import poe2_dps as DP
 import poe2_setcheck as FT
+import poe2_rounds as RO
+import poe2_tablets as TB
+import poe2_chance as CH
 
 # Game input. Missing libraries leave the window usable and say what to do.
 INPUT_ERROR = None
@@ -72,7 +75,7 @@ from poe2_edition import EDITION
 SAFE = EDITION == "safe"
 # Pages that click or type in the game. The Safe edition builds them (other pages share their settings) but
 # never shows them, and every function that sends input refuses to run (see App._no_input).
-AUTO_PAGES = ("Chaos spam", "Transmute & Augment", "Waystone roller", "Forgemaster's Bench", "Stash scanner")
+AUTO_PAGES = ("Chaos spam", "Transmute & Augment", "Waystone roller", "Tablets", "Orb of Chance", "Forgemaster's Bench", "Stash scanner")
 # Pages the Safe edition also hides: Net worth only gets items from the Stash scanner, and the Custom route is the
 # older second planner (its Run in game card is Full-only anyway). Built, never listed.
 SAFE_HIDDEN = tuple(p for p in AUTO_PAGES if p != "Stash scanner") + ("Custom route", "Net worth")      # it has the Stash sweep instead
@@ -637,12 +640,19 @@ DEFAULTS = {
     "rx_state": "{}",                # chosen mods (JSON)
     "rx_saved": "{}",                # saved searches by name (JSON)
     # Waystone roller
-    "wr_table": "Waystones",         # Waystones or Tablet
+    "wr_table": "Waystones",         # Waystones. Until 0.30 also Tablet: they have a page of their own now
     "wr_mode": "stash",              # single, inventory, stash, quad
     "wr_item_x": 0, "wr_item_y": 0,
     "wr_use_alch": True, "wr_use_exalt": False,
     "wr_max_chaos": 30, "wr_max_total": 400,
     "wr_on_hit": "Keep going",
+    # Tablets: where they are, what happens to the good and the bad ones, how many "Want" a good one has (blue, and after an Alchemy), the marks, where the orbs are
+    "tb_mode": "stash", "tb_type": "Breach Tablet", "tb_marks": "{}", "tb_regal": True, "tb_exalt": False, "tb_alch": "alch", "tb_need": 2, "tb_need_rare": 2,
+    "tb_limit": 20,                  # "Always keep" from this price on (Exalted Orbs)
+    "tb_orbs": "inventory",          # or currency: the Currency tab, with the tablets in the inventory
+    "tb_trans_x": 0, "tb_trans_y": 0, "tb_aug_x": 0, "tb_aug_y": 0, "tb_regal_x": 0, "tb_regal_y": 0, "tb_exalt_x": 0, "tb_exalt_y": 0, "tb_alch_x": 0, "tb_alch_y": 0,
+    # Orb of Chance
+    "ch_mode": "quad", "ch_size": "belts", "ch_max": 100,
     # My regex: a roller's goal is the player's own search text ("regex") instead of the picked stats ("stats")
     "chaos_goal": "stats", "chaos_rx": "", "chaos_rx_cls": "", "chaos_rx_base": "",
     "ta_goal": "stats", "ta_rx": "", "ta_rx_cls": "", "ta_rx_base": "",
@@ -1058,12 +1068,12 @@ def tipped(parent, cls, tip, **kw):
 # The sidebar: sections in their colour, and which section each page sits in.
 NAV_SECTIONS = (("craft", "CRAFT", ACCENT), ("items", "ITEMS", BLUE), ("market", "MARKET", GREEN),
                 ("trade", "TRADE & MAPS", SUFFIX_C))
-NAV_ICONS = {"Home": "⌂", "Guide": "?", "Chaos spam": "◈", "Transmute & Augment": "✧", "Waystone roller": "⬢", "Forgemaster's Bench": "⚒",
+NAV_ICONS = {"Home": "⌂", "Guide": "?", "Chaos spam": "◈", "Transmute & Augment": "✧", "Waystone roller": "⬢", "Tablets": "▤", "Orb of Chance": "☘", "Forgemaster's Bench": "⚒",
              "Craft planner": "⎔", "Custom route": "✎", "Item check": "◎", "Appraise": "⚖", "Vaal": "Ψ", "Stash scanner": "▦", "Stash sweep": "▦", "Search regex": DK.sign("⌕"),
              "Build": "⚔", "Upgrades": "▲", "Prices": "◆", "Net worth": "◔", "Sales": "✉", "My shop": "¤",
              "Map tracker": DK.sign("⌖"), "Hotkeys": "⌨", "Is it safe?": "✓", "Settings": "⚙"}
 NAV_PAGES = {"Home": "top", "Guide": "top", "Chaos spam": "craft", "Transmute & Augment": "craft", "Waystone roller": "craft",
-             "Forgemaster's Bench": "craft", "Craft planner": "craft", "Custom route": "craft",
+             "Tablets": "craft", "Orb of Chance": "craft", "Forgemaster's Bench": "craft", "Craft planner": "craft", "Custom route": "craft",
              "Item check": "items", "Appraise": "items", "Vaal": "items", "Stash scanner": "items", "Stash sweep": "items", "Search regex": "items", "Build": "items", "Upgrades": "items",
              "Prices": "market", "Net worth": "market",
              "Sales": "trade", "My shop": "trade", "Map tracker": "trade", "Hotkeys": "trade",
@@ -2234,8 +2244,12 @@ class App(tk.Tk):
         saved_targets = data.pop("targets", [])
         saved_ta = data.pop("ta_targets", [])
         self.ta_cells, self.wr_cells, self.sc_cells, self.pl_cells, self.st_cells, self.bn_cells = {}, {}, {}, {}, {}, {}
+        self.tb_cells, self.ch_cells, self.tbo_cells, self.cho_cells = {}, {}, {}, {}                # tbo, cho: the cells of the inventory with orbs
+        self.orb_lbl, self.orb_pos, self.orb_count = {}, {}, {}
+        data["wr_table"] = "Waystones"
         for prefix, store in (("ta", self.ta_cells), ("wr", self.wr_cells), ("sc", self.sc_cells),
-                              ("pl", self.pl_cells), ("st", self.st_cells), ("bn", self.bn_cells)):
+                              ("pl", self.pl_cells), ("st", self.st_cells), ("bn", self.bn_cells),
+                              ("tb", self.tb_cells), ("ch", self.ch_cells), ("tbo", self.tbo_cells), ("cho", self.cho_cells)):
             for area in TA_GRIDS:
                 raw = data.pop(f"{prefix}_cells_{area}", None)
                 try:
@@ -2325,7 +2339,7 @@ class App(tk.Tk):
                     data[k] = DEFAULTS.get(k)
             data["targets"] = [t.to_json() for t in self.targets]
             data["ta_targets"] = [t.to_json() for t in self.ta_targets]
-            for prefix in ("ta", "wr", "sc", "pl", "st", "bn"):
+            for prefix in ("ta", "wr", "sc", "pl", "st", "bn", "tb", "ch", "tbo", "cho"):
                 for area, cells in getattr(self, f"{prefix}_cells", {}).items():
                     if cells is not None:
                         data[f"{prefix}_cells_{area}"] = sorted([list(x) for x in cells])
@@ -2412,6 +2426,8 @@ class App(tk.Tk):
         self._build_pl_tab()
         self._build_rx_tab()
         self._build_wr_tab()
+        self._build_tb_tab()
+        self._build_ch_tab()
         self._build_bn_tab()
         self._build_sc_tab()
         self.check_tab_index = self.tabs.index("end")
@@ -2619,7 +2635,7 @@ class App(tk.Tk):
         except Exception:
             name = ""
         return {"Chaos spam": "chaos", "Transmute & Augment": "ta", "Waystone roller": "wr", "Custom route": "pl",
-                "Stash scanner": "sc", "Stash sweep": "sc", "Forgemaster's Bench": "bn"}.get(
+                "Stash scanner": "sc", "Stash sweep": "sc", "Forgemaster's Bench": "bn", "Tablets": "tb", "Orb of Chance": "ch"}.get(
             name, self.run_kind or self.work_kind)
 
     def _view(self, kind=None):
@@ -7303,6 +7319,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         put("wr_exalt_x", "wr_exalt_y", "exalted orb")
         put("wr_alch_x", "wr_alch_y", "orb of alchemy")
         done.append("Waystone roller orbs")
+        self._tb_fill_currency(sw, sh, ui)
+        done.append("Tablets orbs")
         pos = self._pl_positions()
         n = 0
         for name, what in TL.run_slots(getattr(self, "pl_steps", [])):
@@ -10605,15 +10623,12 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         root.rowconfigure(1, weight=1)
         head = tk.Frame(root, bg=BG)
         head.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 14))
-        self._head(head, "Waystone roller", "Roll waystones or tablets until they have the mods you want.")
+        self._head(head, "Waystone roller", "Roll waystones until they have the mods you want.")
         left = tk.Frame(root, bg=BG)
         left.grid(row=1, column=0, sticky="ns", padx=(0, 14))
 
         c0, f0 = self._card(left, "WHAT AND WHERE")
         c0.pack(fill="x", pady=(0, 12))
-        for i, (v, t) in enumerate((("Waystones", "Waystones"), ("Tablet", "Tablets"))):
-            ttk.Radiobutton(f0, text=t, value=v, variable=self.vars["wr_table"],
-                            command=self._wr_show_goal).grid(row=1, column=i, sticky="w", padx=(0, 14))
         for i, (key, text) in enumerate(TA_MODES):
             ttk.Radiobutton(f0, text=text, value=key, variable=self.vars["wr_mode"],
                             command=self._wr_mode_changed).grid(row=2 + i // 2, column=i % 2, sticky="w",
@@ -10631,8 +10646,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         ck = ttk.Checkbutton(f2, text="Exalt to fill open slots", variable=self.vars["wr_use_exalt"],
                              command=self._wr_mode_changed)
         ck.grid(row=2, column=0, columnspan=7, sticky="w")
-        Tooltip(ck, "Before each Chaos Orb, adds mods with Exalted Orbs while a waystone has fewer than 6 or a tablet "
-                    "fewer than 4.")
+        Tooltip(ck, "Before each Chaos Orb, adds mods with Exalted Orbs while a waystone has fewer than 6.")
         self._spin_row(f2, 3, "Chaos per item", "wr_max_chaos", 1, 500, 5,
                        "Gives up on a waystone after this many Chaos Orbs and moves on.")
         self._spin_row(f2, 4, "Chaos in total", "wr_max_total", 1, 5000, 10, "The run stops after this many.")
@@ -10753,7 +10767,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                     "" if stacks == 1 else f", stack {i} (in your inventory). Unused stacks: leave at 0, 0."))
                 row += 1
         if mode == "single":
-            self._pos_row(f, row, "Item", "wr_item_x", "wr_item_y", "The waystone or tablet you are rolling.")
+            self._pos_row(f, row, "Item", "wr_item_x", "wr_item_y", "The waystone you are rolling.")
             self.wr_grid_card.grid_remove()
         else:
             name = dict(TA_MODES)[mode].lower()
@@ -11137,6 +11151,880 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                     self.q.put(("status", "ERROR", RED, str(e)))
             threading.Thread(target=work, daemon=True).start()
         self._countdown(self._num("start_delay", 0, 10), lambda: (self._game_first(), go()), "Reading the first item in {}... (nothing is used)")
+
+    # =====================================================================
+    # Tablets and Orb of Chance: one kind of orb at a time with Shift held (poe2_rounds). What gets an orb: poe2_tablets and poe2_chance
+    # =====================================================================
+    ORB_PAGES = {"tb": ("Tablets", RO.TABLET), "ch": ("Orb of Chance", ("chance",))}
+    ORB_MODES = (("inventory", "Inventory"), ("stash", "Stash tab"), ("quad", "Quad stash tab"))
+
+    def _orb_grid(self, kind):
+        return self.tbo_grid if kind == "tb" else self.cho_grid
+
+    def _spots(self, area, cells):
+        """{(row, column): (x, y)} of these cells, top row first."""
+        cols, rows = TA_GRIDS[area]
+        x1, y1, x2, y2 = (self._num(f"{area}_{k}") for k in ("x1", "y1", "x2", "y2"))
+        return {(r, c): (round(x1 + (x2 - x1) * c / (cols - 1)), round(y1 + (y2 - y1) * r / (rows - 1))) for r, c in sorted(cells)}
+
+    def _pick_one(self, parent, key, choices, command=None):
+        """Small labels side by side, the chosen one in gold (as on Upgrades). Returns the frame."""
+        seg = tk.Frame(parent, bg=CARD)
+        labels = {}
+
+        def paint():
+            for v, lbl in labels.items():
+                on = str(v) == str(self.vars[key].get())
+                lbl.config(bg="#3a2f1b" if on else CARD, fg=ACCENT if on else MUTED)
+
+        def pick(v):
+            if self._running():
+                return
+            self.vars[key].set(v)
+            paint()
+            if command:
+                command()
+            self._save_config(quiet=True)
+        for i, (v, text) in enumerate(choices):
+            lbl = tk.Label(seg, text=text, bg=CARD, fg=MUTED, font=("Segoe UI", 9), padx=9, pady=3, cursor="hand2", highlightthickness=1, highlightbackground=BORDER)
+            lbl.grid(row=0, column=i, padx=(0, 4))
+            lbl.bind("<Button-1>", lambda e, v=v: pick(v))
+            labels[v] = lbl
+        seg.paint = paint
+        paint()
+        return seg
+
+    def _orbs_card(self, parent, kind, cells, title="YOUR ORBS"):
+        """YOUR ORBS: the inventory, with the cells that hold orbs ticked by hand or by "Find my orbs". Returns (the card, its frame, the grid)."""
+        card, f = self._card(parent, title)
+        card.pack(fill="x", pady=(0, 12))
+        if cells.get("inventory") is None:
+            cells["inventory"] = set()                      # nothing is an orb by default
+        inner = ttk.Frame(f, style="Card.TFrame")
+        inner.grid(row=2, column=0, columnspan=6, sticky="ew")
+        grid = CellGrid(self, inner, cells, lambda: "inventory", legend=(("Orbs", "sel"), ("Not used", "off")), size=18, all_=False,
+                        tip="Left-drag over the cells of your inventory that hold orbs, right-drag to take the tick off. Or let Find my orbs do it.", changed=lambda: self._orbs_changed(kind))
+        b = ttk.Button(inner, text="Find my orbs", style="Accent.TButton", command=lambda: self.find_orbs(kind))
+        b.grid(row=5, column=0, columnspan=2, sticky="w", pady=(8, 0))
+        Tooltip(b, "Moves the mouse over your inventory once, reads every cell and ticks those with an orb this page uses. Nothing is clicked.")
+        lbl = tk.Label(inner, text="", bg=CARD, fg=MUTED, font=("Segoe UI", 9), anchor="w", justify="left", wraplength=grown(330))
+        lbl.grid(row=6, column=0, columnspan=2, sticky="ew", pady=(6, 0))
+        self.orb_lbl[kind] = lbl
+        grid.draw()
+        return card, f, grid
+
+    def _orbs_changed(self, kind):
+        """The ticks were changed by hand: how many orbs there are isn't known any more."""
+        self.orb_count.pop(kind, None)
+        self._orbs_say(kind)
+
+    def _orb_words(self, kind):
+        """"52 Orbs of Transmutation  ·  20 Regal Orbs", from the last look."""
+        n = self.orb_count.get(kind) or {}
+        return "  ·  ".join(f"{n[k]} {RO.ORBS[k] if n[k] == 1 else RO.MANY[k]}" for k in self.ORB_PAGES[kind][1] if n.get(k))
+
+    def _orbs_say(self, kind):
+        self.orb_lbl[kind].config(text=self._orb_words(kind) or "Every stack is used up before the next one, row by row.")
+
+    def find_orbs(self, kind):
+        """The Find my orbs button: reads the inventory and ticks the orbs. No clicks."""
+        if self._no_input() or self._running() or self._countdown_job:
+            return
+        if INPUT_ERROR:
+            self._log(INPUT_ERROR, RED, kind=kind)
+            return
+        if self._not_picked(self._grid_spots("inventory"), kind, ' or use "Fill from screen size"'):
+            return
+        cols, rows = TA_GRIDS["inventory"]
+        cells, cfg = self._spots("inventory", {(r, c) for r in range(rows) for c in range(cols)}), self._waits()
+        self.run_kind = kind
+
+        def go():
+            self.stop_event.clear()
+            self.pause_event.clear()
+            self.run_started = time.time()
+            self._run_buttons(True)
+            self._set_status("READING", GREEN, "Looking for orbs in your inventory. Nothing is clicked.", kind=kind)
+            self.worker = threading.Thread(target=self._find_run, args=(kind, dict(cfg, dry_run=True), cells), daemon=True)
+            self.worker.start()
+        self._countdown(self._num("start_delay", 0, 10), lambda: (self._game_first(), go()), "Reading your inventory in {}... (nothing is clicked)")
+
+    def _find_run(self, kind, cfg, cells):
+        try:
+            found = RO.find(_OrbHands(self, cfg), cells, self.ORB_PAGES[kind][1])
+            self.q.put(("orbs_found", kind, found, "" if "looks" not in cfg or cfg["looks"].read else self.__dict__.get("_item_lang", "") or "?"))
+        except _Stopped:
+            self.q.put(("orbs_over", kind, "STOPPED", ACCENT, "Stopped by you. Nothing was clicked."))
+        except Exception as e:
+            self.q.put(("orbs_over", kind) + self._run_error(e))
+
+    def _orbs_found(self, kind, found, unread=""):
+        """found: {cell: (kind of orb, how many)}. unread: nothing at all could be read (the game's language, or "?")."""
+        if unread:
+            return self._orbs_over(kind, "NO ITEMS", RED, cant_read("" if unread == "?" else unread, "Nothing could be read. Is your inventory open, and the game in front? Check the cells with Test positions."))
+        grid, count = self._orb_grid(kind), Counter()
+        for orb, n in found.values():
+            count[orb] += n
+        grid.cells["inventory"] = set(found)
+        grid.clear_states()
+        self.orb_count[kind] = dict(count)
+        self._orbs_say(kind)
+        self._save_config(quiet=True)
+        self._orbs_over(kind, *(("ORBS FOUND", GREEN, self._orb_words(kind)) if found else
+                                ("NO ORBS", RED, f"There are no {' or '.join(RO.MANY[k] for k in self.ORB_PAGES[kind][1])} in your inventory. Greater and Perfect ones don't count.")))
+
+    def _orbs_over(self, kind, label, color, detail):
+        self._set_status(label, color, detail, kind=kind)
+        self._log(f"{label}: {detail}", color, kind=kind)
+        self._run_finished()
+
+    def _orb_controls(self, left, kind, tip="", top=None):
+        """Start, Pause and Stop, and the small buttons under them. top: where the three stand instead, on a page with a long list."""
+        ctl = tk.Frame(top or left, bg=BG)
+        ctl.pack(fill="x")
+        v = {}
+        v["start_btn"] = ttk.Button(ctl, text=f"▶ Start ({hk_show(HOTKEYS['start'])})", style="Start.TButton", command=lambda: self.start(kind=kind))
+        v["start_btn"].pack(side="left", fill="x", expand=True, padx=(0, 5))
+        if tip:
+            Tooltip(v["start_btn"], tip)
+        v["pause_btn"] = ttk.Button(ctl, text=f"Pause ({hk_show(HOTKEYS['pause'])})", style="Pause.TButton", command=self.toggle_pause, state="disabled")
+        v["pause_btn"].pack(side="left", fill="x", expand=True, padx=(0, 5))
+        v["stop_btn"] = ttk.Button(ctl, text=f"■ Stop ({hk_show(HOTKEYS['stop'])})", style="Stop.TButton", command=self.stop, state="disabled")
+        v["stop_btn"].pack(side="left", fill="x", expand=True)
+        diag = tk.Frame(left, bg=BG)
+        diag.pack(fill="x", pady=(0 if top else 8, 0))
+        for i, (text, tip_, cmd) in enumerate((
+                ("Test positions", "Moves the mouse over your orbs and the first and last item. No clicks.", lambda: self.orb_test_positions(kind)),
+                ("Copy log", "Copies the log to your clipboard.", self.copy_log), ("Save", "Saves positions and options. Also saved when you close.", self._save_config))):
+            b = ttk.Button(diag, text=text, command=cmd)
+            b.grid(row=0, column=i, sticky="ew", padx=(0, 6) if i < 2 else 0)
+            Tooltip(b, tip_)
+            diag.columnconfigure(i, weight=1)
+        self._ready_button(diag, kind, 1)
+        return v
+
+    def _orb_positions(self, kind):
+        """The rows of SCREEN POSITIONS that this page needs now."""
+        f, mode, row = self.orb_pos[kind], self.vars[f"{kind}_mode"].get(), 1
+        for w in f.grid_slaves():
+            if int(w.grid_info().get("row", 0)) > 0:
+                w.destroy()
+        if kind == "tb" and self._tb_orbs_in() == "currency":
+            for k in RO.TABLET:
+                self._pos_row(f, row, TB.Run.DOING[k], f"tb_{k}_x", f"tb_{k}_y", f"Your {RO.MANY[k]} in the Currency tab.")
+                row += 1
+        for area in dict.fromkeys((mode, "inventory") if kind == "ch" or self._tb_orbs_in() == "inventory" else (mode,)):
+            name = dict(self.ORB_MODES)[area]
+            for n, corner, arrow in ((1, "top left", "↖"), (2, "bottom right", "↘")):
+                self._pos_row(f, row, f"{name.replace(' stash', '').replace(' tab', '')} {arrow}", f"{area}_x{n}", f"{area}_y{n}", f"The centre of the {corner} cell of your {name.lower()} (shared with the other pages).")
+                row += 1
+        b = ttk.Button(f, text="Fill from screen size", command=lambda: self._orb_fill_positions(kind))
+        b.grid(row=row, column=0, columnspan=7, sticky="w", pady=(8, 0))
+        Tooltip(b, "Works out all of these from your screen size. Check them with Test positions, and Pick the ones that are off.")
+
+    def _orb_fill_positions(self, kind):
+        sw, sh, ui = self._cal_args()
+        for area in {self.vars[f"{kind}_mode"].get(), "inventory"}:
+            for n, (x, y) in enumerate(CB.grid(area, sw, sh, ui), 1):
+                self.vars[f"{area}_x{n}"].set(x)
+                self.vars[f"{area}_y{n}"].set(y)
+        if kind == "tb":
+            self._tb_fill_currency(sw, sh, ui)
+        self._save_config(quiet=True)
+        self._set_status("IDLE", MUTED, f"Filled in for a {sw} × {sh} screen. Check them with Test positions.", kind=kind)
+
+    def _tb_fill_currency(self, sw, sh, ui):
+        for k in RO.TABLET:
+            p = CB.currency_slot(RO.ORBS[k], sw, sh, ui)
+            if p:
+                self.vars[f"tb_{k}_x"].set(p[0])
+                self.vars[f"tb_{k}_y"].set(p[1])
+
+    def _shift_busy(self):
+        """What the game does when Shift is held while an item is copied, in the game's words. "": nothing, so an orb can stay on the mouse."""
+        busy = KY.in_the_way(True)
+        if self.vars["shift_empty"].get():
+            busy = [b for b in busy if b not in KY.slots(busy)]
+        return KY.words(busy) if busy else ""
+
+    def _orb_kinds(self, kind):
+        """The orbs a run on this page can use, by the choices on it."""
+        if kind == "ch":
+            return ("chance",)
+        on = {"regal": self.vars["tb_regal"].get(), "exalt": self.vars["tb_regal"].get() and self.vars["tb_exalt"].get(), "alch": self.vars["tb_alch"].get() == "alch"}
+        return tuple(k for k in RO.TABLET if on.get(k, True))
+
+    def _orb_spots(self, kind):
+        """[(name, x, y)] of every position this page needs, for _not_picked."""
+        out = self._grid_spots(self.vars[f"{kind}_mode"].get())
+        if kind == "tb" and self._tb_orbs_in() == "currency":
+            return [(TB.Run.DOING[k], self._num(f"tb_{k}_x"), self._num(f"tb_{k}_y")) for k in self._orb_kinds("tb")] + out
+        return out + self._grid_spots("inventory")
+
+    def _orb_page_ready(self, kind, grid):
+        """What both pages need before a run."""
+        if INPUT_ERROR:
+            self._log(INPUT_ERROR, RED, kind=kind)
+            return False
+        if self._not_picked(self._orb_spots(kind), kind, ' or use "Fill from screen size"'):
+            return False
+        if (kind == "ch" or self._tb_orbs_in() == "inventory") and not self._orb_grid(kind).selected("inventory"):
+            self._set_status("NO ORBS", RED, "Where are your orbs? Put them in your inventory and press Find my orbs.", kind=kind)
+            return False
+        if not grid.selected(self.vars[f"{kind}_mode"].get()):
+            self._set_status("NO CELLS", RED, "Choose the cells that hold your items on the grid.", kind=kind)
+            return False
+        return True
+
+    def _orb_cfg(self, kind):
+        """The settings of a run for _OrbHands. held: the orb stays on the mouse with Shift."""
+        busy = self._shift_busy()
+        cfg = dict(self._waits(), dry_run=bool(self.vars["dry_run"].get()), held=not busy, gap=ORB_GAP, must_hold=kind == "ch", cells=self._spots(self.vars[f"{kind}_mode"].get(), self._item_grid(kind).selected()),
+                   orbs=self._spots("inventory", self._orb_grid(kind).selected("inventory")), kinds=self._orb_kinds(kind))
+        if busy and not cfg["dry_run"]:
+            self._log(f"In the game, {busy}. Holding Shift for the orb would set that off and close your stash, so this run right-clicks every orb instead, and reads every tablet right after it. "
+                      "Give it another key in the game (Options > Input) and it is a lot faster.", ACCENT, kind=kind)
+        return cfg
+
+    def _item_grid(self, kind):
+        return self.tb_grid if kind == "tb" else self.ch_grid
+
+    def _orb_stacks(self, hands, cfg):
+        """{kind: [spots]} of the orbs in the ticked cells, and a line in the log about what is there."""
+        found, stacks, count = RO.find(hands, cfg["orbs"], cfg["kinds"]), {}, Counter()
+        for cell in sorted(found):
+            stacks.setdefault(found[cell][0], []).append(cfg["orbs"][cell])
+            count[found[cell][0]] += found[cell][1]
+        if count:
+            self.q.put(("log", "Your orbs: " + ", ".join(f"{count[k]} {RO.ORBS[k] if count[k] == 1 else RO.MANY[k]}" for k in cfg["kinds"] if count[k]) + ".", MUTED))
+        return stacks
+
+    def _orb_run_begins(self, kind, stats):
+        self.stop_event.clear()
+        self.pause_event.clear()
+        setattr(self, f"{kind}_stats", stats)
+        self.run_started = time.time()
+        self._item_grid(kind).clear_states()
+        self._view(kind)["progress"].config(value=0)
+        self._run_buttons(True)
+
+    def _orb_run_error(self, e, spent):
+        """(label, color, detail) of what ended a run on these pages early. spent: what was used until then, in words."""
+        if isinstance(e, _Stopped):
+            return "STOPPED", ACCENT, "Stopped by you." + spent
+        if isinstance(e, _Gone):
+            return "ERROR", RED, "An item is gone from its cell: " + GONE + spent
+        if isinstance(e, _ShiftSkill):
+            return "SHIFT IN THE WAY", RED, ("Your items can't be read any more since the app pressed Shift. Most likely a skill or the dodge is on Shift or Shift + Ctrl in the game: using it closes your "
+                                             "stash. Give it another key there (Options > Input)." + spent)
+        return self._run_error(e)
+
+    def orb_test_positions(self, kind):
+        if self._no_input() or INPUT_ERROR or self._running() or self._countdown_job:
+            return
+        if self._not_picked(self._orb_spots(kind), kind, ' or use "Fill from screen size"'):
+            return
+        mode, orbs = self.vars[f"{kind}_mode"].get(), self._spots("inventory", self._orb_grid(kind).selected("inventory"))
+        cells = list(self._spots(mode, self._item_grid(kind).selected(mode)).values())
+        spots = [(TB.Run.DOING[k], (self._num(f"tb_{k}_x"), self._num(f"tb_{k}_y"))) for k in self._orb_kinds("tb")] if kind == "tb" and self._tb_orbs_in() == "currency" else \
+            [("the first orbs", list(orbs.values())[0]), ("the last orbs", list(orbs.values())[-1])] if orbs else []
+        spots += [("the first item", cells[0]), ("the last item", cells[-1])] if cells else []
+
+        def go():
+            def work():
+                try:
+                    for lbl, (x, y) in spots:
+                        self.q.put(("log", f"Mouse on {lbl} ({x}, {y})", BLUE))
+                        pyautogui.moveTo(x, y, duration=0.25)
+                        time.sleep(1.0)
+                    self.q.put(("status", "IDLE", MUTED, "Positions shown. Nothing was clicked."))
+                except Exception as e:
+                    self.q.put(("status", "ERROR", RED, str(e)))
+            threading.Thread(target=work, daemon=True).start()
+        self.run_kind = None
+        self._countdown(self._num("start_delay", 0, 10), go, "Showing positions in {}... (no clicks)")
+
+    def _orbs_cost(self, used):
+        """"40 Transmutation, 12 Regal: about 25 ex (estimate)". used: {kind: how many}"""
+        used = {k: n for k, n in used.items() if n}
+        if not used:
+            return ""
+        words = ", ".join(f"{n} {TB.Run.DOING.get(k, 'Chance')}" for k, n in used.items())
+        try:
+            prices = json.loads(self.vars["orb_prices"].get() or "{}")
+        except Exception:
+            prices = {}
+        cpd, epc = self._rates_shown()
+        if not cpd or not epc:
+            return words + " (price unknown)"
+        each = {k: 1 / (cpd * epc) if k == "exalt" else prices.get(RO.ORBS[k].lower()) for k in used}
+        if any(p is None for p in each.values()):
+            return words + " (price unknown)"
+        return f"{words}: about {self._ex_words(sum(each[k] * n for k, n in used.items()) * cpd * epc)} (estimate)"
+
+    def _ex_words(self, ex):
+        """A price in Exalted Orbs in words: "40 ex", "2.1 div" from one Divine on."""
+        cpd, epc = self._rates_shown()
+        if cpd and epc and ex >= cpd * epc:
+            return f"{ex / (cpd * epc):,.1f} div"
+        return f"{ex:,.0f} ex" if ex >= 10 else f"{ex:,.1f} ex".replace(".0 ex", " ex")
+
+    # ---------- Tablets ----------
+    TB_COLS = (("affix", "Affix", 300), ("price", "Asking", 76), ("n", "Sellers", 60), ("keep", "Always keep", 104), ("want", "Want", 70), ("dead", "Dead", 70))
+
+    def _build_tb_tab(self):
+        root = self._tab("Tablets")
+        root.columnconfigure(0, weight=0)
+        root.columnconfigure(1, weight=1)
+        head = tk.Frame(root, bg=BG)
+        head.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 14))
+        run = tk.Frame(head, bg=BG)                            # above the long list, so it's always in sight
+        run.pack(side="right", anchor="s")
+        words = tk.Frame(head, bg=BG)
+        words.pack(side="left", anchor="w")
+        self._head(words, "Tablets", "Transmutes and augments every tablet, then does what you want with the good and the bad ones.")
+
+        c5, f5 = self._card(root, "1. WHICH AFFIXES DO YOU WANT?")
+        c5.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(0, 12))
+        f5.columnconfigure(0, weight=1)
+        self._pick_one(f5, "tb_type", [(b, b.split()[0]) for b in TB.TYPES], self._tb_fill).grid(row=1, column=0, columnspan=2, sticky="w", pady=(0, 10))
+        tv = ttk.Treeview(f5, columns=[c[0] for c in self.TB_COLS], show="headings", height=13, selectmode="none")
+        for key, title, _w in self.TB_COLS:
+            tv.heading(key, text=title, anchor="w" if key == "affix" else "center")
+            tv.column(key, anchor="w" if key == "affix" else "center")
+        fit_columns(tv, {key: w for key, _t, w in self.TB_COLS}, "affix", (), 200)
+        for tag, opts in (("keep", {"foreground": ACCENT}), ("want", {"foreground": GREEN}), ("dead", {"foreground": TEXT}), ("head", {"foreground": MUTED, "font": ("Segoe UI Semibold", 8)})):
+            tv.tag_configure(tag, **opts)
+        tv.grid(row=2, column=0, sticky="ew")
+        sb = ttk.Scrollbar(f5, orient="vertical", command=tv.yview)
+        sb.grid(row=2, column=1, sticky="ns")
+        tv.configure(yscrollcommand=sb.set)
+        tv.bind("<Button-1>", self._tb_click)
+        self.tb_tree, self.tb_rows, self.tb_tip = tv, {}, RowTip(tv)
+        r1 = ttk.Frame(f5, style="Card.TFrame")
+        r1.grid(row=3, column=0, columnspan=2, sticky="w", pady=(10, 0))
+        self.tb_price_btn = ttk.Button(r1, text="Look up prices", command=self.tb_prices)
+        self.tb_price_btn.pack(side="left")
+        Tooltip(self.tb_price_btn, "Asks the trade site for the cheapest full tablets with each affix, for all eight kinds, this one first. That takes about an hour and a half in the background: the site allows only a few "
+                                   "searches in ten minutes, and some are left for your own price checks. Each affix is asked at most once a day, and you can stop and go on later.")
+        b = ttk.Button(r1, text="Mark by price", command=self.tb_use_prices)
+        b.pack(side="left", padx=(6, 14))
+        Tooltip(b, f"Marks the affixes by their price: Always keep from the price beside this button on, Want from {TB.CLEAR} times a plain tablet on, else Dead. What you marked yourself stays as it is.")
+        ttk.Label(r1, text="Always keep from").pack(side="left")
+        ttk.Spinbox(r1, textvariable=self.vars["tb_limit"], from_=1, to=100000, increment=5, width=7).pack(side="left", padx=6)
+        ttk.Label(r1, text="Exalted Orbs on").pack(side="left")
+        self.tb_note = tk.Label(f5, text="Prices are what the cheapest sellers ask, not what tablets sold for.", bg=CARD, fg=MUTED, font=("Segoe UI", 9), anchor="w", justify="left")
+        self.tb_note.grid(row=4, column=0, columnspan=2, sticky="ew", pady=(6, 0))
+        self._fit_wrap(self.tb_note)
+
+        left = tk.Frame(root, bg=BG)
+        left.grid(row=2, column=0, sticky="ns", padx=(0, 14))
+        c3, f3 = self._card(left, "2. WHEN IS ONE GOOD?")
+        c3.pack(fill="x", pady=(0, 12))
+        lbl = tk.Label(f3, text="With one \"Always keep\", or with this many \"Want\":", bg=CARD, fg=MUTED, font=("Segoe UI", 9), anchor="w")
+        lbl.grid(row=1, column=0, columnspan=2, sticky="w", pady=(0, 6))
+        ttk.Label(f3, text="Blue, 2 modifiers").grid(row=2, column=0, sticky="w")
+        self._pick_one(f3, "tb_need", ((1, "1"), (2, "2")), self._tb_choice).grid(row=2, column=1, sticky="w", padx=(14, 0))
+        ttk.Label(f3, text="After an Alchemy, 4 modifiers").grid(row=3, column=0, sticky="w", pady=(6, 0))
+        self._pick_one(f3, "tb_need_rare", tuple((n, f"{n}") for n in (1, 2, 3, 4)), self._tb_choice).grid(row=3, column=1, sticky="w", padx=(14, 0), pady=(6, 0))
+        c1, f1 = self._card(left, "3. GOOD ONES")
+        c1.pack(fill="x", pady=(0, 12))
+        tipped(f1, ttk.Checkbutton, "Makes a good blue tablet rare: it keeps its two modifiers and gets a third. Off: it stays blue, ready to sell. Rare tablets need a passive on your Atlas tree.",
+               text="Regal: adds a 3rd modifier", variable=self.vars["tb_regal"], command=self._tb_choice).grid(row=1, column=0, sticky="w")
+        tipped(f1, ttk.Checkbutton, "Adds a fourth modifier after the Regal. It needs both Atlas passives, Reverse Transcription and Partial Translation.",
+               text="Exalt: adds a 4th modifier", variable=self.vars["tb_exalt"], command=lambda: self._tb_choice("exalt")).grid(row=2, column=0, sticky="w", pady=(4, 0))
+        c2, f2 = self._card(left, "4. BAD ONES")
+        c2.pack(fill="x", pady=(0, 12))
+        tipped(f2, ttk.Radiobutton, "Rerolls the whole tablet into a rare one with four new modifiers, and looks at it once more.", text="Alchemy: 4 new random modifiers", value="alch", variable=self.vars["tb_alch"],
+               command=self._tb_choice).grid(row=1, column=0, sticky="w")
+        tipped(f2, ttk.Radiobutton, "No orb. They are red on the grid, ready for the Forgemaster's Bench: three make a new one.", text="Leave them for 3 to 1", value="leave", variable=self.vars["tb_alch"],
+               command=self._tb_choice).grid(row=2, column=0, sticky="w", pady=(4, 0))
+        _card, f6, self.tbo_grid = self._orbs_card(left, "tb", self.tbo_cells, "5. YOUR ORBS")
+        self.tb_orbs_row = self._pick_one(f6, "tb_orbs", (("inventory", "In my inventory"), ("currency", "In the Currency tab")), self._tb_mode_changed)
+        self.tb_orbs_box = [w for w in f6.grid_slaves(row=2)]
+        c4, self.orb_pos["tb"] = self._card(left, "SCREEN POSITIONS")
+        c4.pack(fill="x", pady=(0, 12))
+        v = self._orb_controls(left, "tb", top=run)
+
+        right = tk.Frame(root, bg=BG)
+        right.grid(row=2, column=1, sticky="nsew")
+        right.columnconfigure(0, weight=1)
+        self.tb_grid_card, gf = self._card(right, "6. WHERE ARE THEY?")
+        self.tb_grid_card.grid(row=0, column=0, sticky="ew", pady=(0, 12))
+        self._pick_one(gf, "tb_mode", self.ORB_MODES, self._tb_mode_changed).grid(row=1, column=0, columnspan=6, sticky="w", pady=(0, 10))
+        box = ttk.Frame(gf, style="Card.TFrame")
+        box.grid(row=2, column=0, columnspan=6, sticky="w")
+        self.tb_grid = CellGrid(self, box, self.tb_cells, lambda: self.vars["tb_mode"].get(), legend=(("Selected", "sel"), ("Working", "work"), ("To sell", "hit"), ("3 to 1", "miss"), ("Left alone", "skip"), ("Not used", "off")))
+        v.update(self._status_card(right, 1, ("To sell", "3 to 1", "Orbs used", "Not finished"), "tb"))
+        v.update(self._log_card(right, 2))
+        self.views["tb"] = v
+        self.tb_stats, self.tb_pricing, self.tb_book = {}, None, TB.load_book(self._tb_book_path())
+        self._tb_mode_changed(first=True)
+        self._orbs_say("tb")
+        self._tb_fill()
+
+    def _tb_orbs_in(self):
+        """"inventory" or "currency". With the tablets in a stash tab the Currency tab isn't open."""
+        return "currency" if self.vars["tb_mode"].get() == "inventory" and self.vars["tb_orbs"].get() == "currency" else "inventory"
+
+    def _tb_mode_changed(self, first=False):
+        if self.vars["tb_mode"].get() == "inventory":
+            self.tb_orbs_row.grid(row=1, column=0, columnspan=6, sticky="w", pady=(0, 10))
+        else:
+            self.tb_orbs_row.grid_remove()
+        self.tb_orbs_row.paint()
+        for w in self.tb_orbs_box:
+            (w.grid if self._tb_orbs_in() == "inventory" else w.grid_remove)()
+        self._orb_positions("tb")
+        self.tb_grid.draw()
+        if not first:
+            self._save_config(quiet=True)
+
+    def _tb_choice(self, what=""):
+        """An Exalted Orb only goes on a rare tablet: its tick brings the Regal's, and without a Regal there is none."""
+        if self.vars["tb_exalt"].get() and not self.vars["tb_regal"].get():
+            self.vars["tb_regal" if what == "exalt" else "tb_exalt"].set(what == "exalt")
+        self._save_config(quiet=True)
+
+    def _tb_marks(self):
+        """{affix: ["keep" / "want" / "dead", "me" / "app"]}, only what the app knows."""
+        try:
+            d = json.loads(self.vars["tb_marks"].get() or "{}")
+        except (ValueError, RecursionError):
+            d = {}
+        known = self.mapmods["Tablet"].by_key
+        return {k: m for k, m in (d.items() if isinstance(d, dict) else ()) if k in known and isinstance(m, list) and len(m) == 2 and m[0] in ("keep", "want", "dead") and m[1] in ("me", "app")}
+
+    def tb_mark(self, key, mark):
+        self.vars["tb_marks"].set(json.dumps(dict(self._tb_marks(), **{key: [mark, "me"]})))
+        self._tb_fill()
+        self._save_config(quiet=True)
+
+    def _tb_book_path(self):
+        return os.path.join(DATA_DIR, "tablet_prices.json")
+
+    def _tb_price_of(self, key):
+        """(what the cheapest ask, how many sellers) for the list. Empty: not looked up in this league."""
+        r = self.tb_book["affixes"].get(key) if self.tb_book["league"] == (self.vars["league"].get() or "").strip() else None
+        if not r:
+            return "", ""
+        if r.get("none"):
+            return "no search", ""
+        n = r.get("n") if isinstance(r.get("n"), int) else 0
+        low = r.get("low")
+        return ("unknown" if not isinstance(low, (int, float)) or n < TR.MIN_SELLERS else "~" + self._ex_words(low)), str(n)
+
+    def _tb_fill(self):
+        """The affixes of the chosen kind of tablet, those that ask the most first."""
+        W, marks, tv = self.mapmods["Tablet"], self._tb_marks(), self.tb_tree
+        tv.delete(*tv.get_children())
+        self.tb_rows = {}
+        keys = TB.can_roll(W, self.pool, self.vars["tb_type"].get())
+        low = {k: (self.tb_book["affixes"].get(k) or {}).get("low") if self._tb_price_of(k)[0].startswith("~") else None for k in keys}
+        for side in ("prefix", "suffix"):
+            tv.insert("", "end", values=("PREFIXES" if side == "prefix" else "SUFFIXES", "", "", "", "", ""), tags=("head",))
+            for key in sorted((k for k in keys if W.by_key[k]["kind"] == side), key=lambda k: -(low[k] or 0)):
+                mark = TB.mark_of(marks, key)
+                iid = tv.insert("", "end", values=(self.map_text(W.by_key[key]),) + self._tb_price_of(key) + tuple("●" if mark == m else "○" for m in ("keep", "want", "dead")), tags=(mark,))
+                self.tb_rows[iid] = key
+
+    def _tb_click(self, e):
+        key, col = self.tb_rows.get(self.tb_tree.identify_row(e.y)), self.tb_tree.identify_column(e.x)
+        n = int(col[1:]) - 1 if str(col)[1:].isdigit() else -1
+        if key and 0 <= n < len(self.TB_COLS) and self.TB_COLS[n][0] in ("keep", "want", "dead"):
+            top = self.tb_tree.yview()[0]
+            self.tb_mark(key, self.TB_COLS[n][0])
+            self.tb_tree.yview_moveto(top)
+            return "break"
+
+    def _tb_ready_check(self):
+        marks, W = self._tb_marks(), self.mapmods["Tablet"]
+        if not any(m[0] in ("keep", "want") for m in marks.values()):
+            self._set_status("NO AFFIXES", RED, "Which affix do you want? Mark at least one as \"Always keep\" or \"Want\".", kind="tb")
+            return False
+        blue, rare = TB.reachable(W, marks, self._num("tb_need", 1, 2), self._num("tb_need_rare", 1, 4))
+        if not blue and not (rare and self.vars["tb_alch"].get() == "alch"):
+            self._set_status("NOT ENOUGH AFFIXES", RED, "No tablet can be good like this: a blue one has one prefix and one suffix. Mark a \"Want\" on both sides, mark an \"Always keep\", or set it to 1 Want.", kind="tb")
+            return False
+        return self._orb_page_ready("tb", self.tb_grid)
+
+    def _tb_launch(self):
+        cfg = self._orb_cfg("tb")
+        cfg["opts"] = dict(regal="regal" in cfg["kinds"], exalt="exalt" in cfg["kinds"], alch="alch" in cfg["kinds"], need=self._num("tb_need", 1, 2), need_rare=self._num("tb_need_rare", 1, 4))
+        cfg["marks"] = self._tb_marks()
+        if self._tb_orbs_in() == "currency":
+            cfg["stacks"] = {k: [(self._num(f"tb_{k}_x"), self._num(f"tb_{k}_y"))] for k in cfg["kinds"]}
+        self._orb_run_begins("tb", {})
+        if not TB.reachable(self.mapmods["Tablet"], cfg["marks"], cfg["opts"]["need"], 1)[0]:
+            self._log("No blue tablet can be good with these marks: it has one prefix and one suffix. So every one goes to the Alchemy.", ACCENT, kind="tb")
+        self._log(f"Run started: {len(cfg['cells'])} cell(s)." + ("  DRY RUN: no clicks." if cfg["dry_run"] else ""), ACCENT, kind="tb")
+        if not cfg["dry_run"]:
+            self.clog.enabled = bool(self.vars["craft_log"].get())
+            self.clog.start_run("Tablets", "Tablet")
+        self.worker = threading.Thread(target=self._tb_run, args=(cfg,), daemon=True)
+        self.worker.start()
+
+    def _tb_run(self, cfg):
+        q, run, result = self.q, None, ("ERROR", RED, "")
+        self._orb_left, self._told_out = {}, set()
+
+        def tell(kind, *what):
+            if kind == "cell":
+                q.put(("wcell_tb",) + what[0] + (what[1],))
+            elif kind == "log":
+                q.put(("log", what[0], MUTED))
+            elif kind == "roll":
+                self.clog.roll("Tablets", *what)
+            elif kind == "unread":
+                self.clog.unread(what[0])
+            else:
+                q.put((f"tb_{kind}",) + what)
+        try:
+            hands = _OrbHands(self, cfg)
+            stacks = cfg.get("stacks") or self._orb_stacks(hands, cfg)
+            missing = [RO.MANY[k] for k in cfg["kinds"] if not stacks.get(k)]
+            if missing:
+                q.put(("log", f"No {' and no '.join(missing)} in the cells you ticked: what needs them is left out.", ACCENT))
+            run = TB.Run(hands, self.mapmods["Tablet"], cfg["cells"], stacks, cfg["marks"], cfg["opts"], tell)
+            label, detail = (run.rehearse if cfg["dry_run"] else run.work)()
+            result = (label, RED if label == "NO TABLETS" else GREEN if run.stats["sell"] else ACCENT, detail)
+        except Exception as e:
+            used = sum(run.stats[k] for k in RO.TABLET) if run else 0
+            result = self._orb_run_error(e, f" {used} orb{'s' * (used != 1)} counted so far. Start again: it goes on where each tablet is." if used else "")
+        finally:
+            result = self._hand_free(result)
+            self._waits_note(cfg)
+            q.put(("tb_stats", dict(run.stats) if run else {}))
+            q.put(("tb_done",) + result)
+
+    def _orb_step(self, kind, text):
+        """What a run on these pages is doing now."""
+        v = self._view(kind)
+        if self._running() and not self.pause_event.is_set() and not self.stop_event.is_set():
+            v["status_lbl"].config(text="READING" if text.startswith("Reading") else "WORKING", fg=GREEN)
+            v["detail_lbl"].config(text=text + ".")
+
+    def _tb_update_stats(self):
+        st = self.tb_stats
+        for lbl, n in zip(self._view("tb")["stats"], (st.get("sell", 0), st.get("bench", 0), sum(st.get(k, 0) for k in RO.TABLET), st.get("left", 0))):
+            lbl.config(text=str(n))
+
+    def _tb_finished(self, label, color, detail):
+        st = self.tb_stats
+        self._tb_update_stats()
+        self._view("tb")["progress"].config(value=100 if label == "DONE" else 0)
+        self._set_status(label, color, detail, kind="tb")
+        self._log(f"{label}: {detail}", GREEN if st.get("sell") and label == "DONE" else color, kind="tb")
+        cost = self._orbs_cost({k: st.get(k, 0) for k in RO.TABLET})
+        if cost:
+            self._log("Used: " + cost + ".", MUTED, kind="tb")
+        self._alert("Tablets", label, detail, st.get("sell", 0) if label == "DONE" else 0)
+        self.clog.end_run(label, st.get("sell", 0))
+        self._run_finished()
+
+    # ---- what the affixes ask for
+    def _tb_price_stop(self):
+        self.tb_pricing = None
+        self.tb_price_btn.config(text="Look up prices")
+
+    def tb_prices(self):
+        """The Look up prices button: the affixes without an answer from today, one after the other. While it runs, it stops it."""
+        if self.tb_pricing is not None:
+            self._tb_price_stop()
+            self._tb_say("Stopped. What was found stays: press it again to go on.")
+            return
+        run = self.tb_pricing = object()
+        self.tb_price_btn.config(text="Stop")
+        self._tb_say("Asking the trade site...")
+        wanted, base, W, path = lambda: self.tb_pricing is run, self.vars["tb_type"].get(), self.mapmods["Tablet"], self._tb_book_path()
+        post = lambda fn: self.q.put(("engine", fn))
+
+        def work():
+            msg, color = "", GREEN
+            try:
+                league = self._league_now()
+                try:
+                    self.book.refresh(league)
+                except Exception:
+                    pass
+                index, client = self._market()
+                client, conv = client.patient(lambda: not wanted(), room=6), self._conv_now()
+                if conv is None:
+                    raise RuntimeError(self._no_rate())
+                per_chaos, book = self._rates()[1], TB.load_book(path)
+                if book["league"] != league:
+                    book = {"league": league, "affixes": {}, "plain": {}}
+                todo = TB.to_ask(book, W, self.pool, league, time.time(), base)
+                for n, (part, key) in enumerate(todo, 1):
+                    if not wanted():
+                        break
+                    try:
+                        r = TB.ask(client, league, index, W, (part, key), conv, per_chaos)
+                    except TR.TooComplex:
+                        r = {"low": None, "n": 0}
+                    r["at"] = time.time()
+                    book["plain" if part == "plain" else "affixes"][key] = r
+                    TB.save_book(path, book)
+                    post(lambda n=n, part=part, key=key, r=r: self._tb_priced(league, part, key, r, n, len(todo), wanted()))
+                msg = "Every price is from the last 24 hours." if not todo else f"Done: {len(todo)} looked up. Press Mark by price, or mark them yourself."
+            except TR.RateLimited as e:
+                msg, color = f"The trade site is busy ({e}). Press it again later: it goes on where it stopped.", ORANGE
+            except Exception as e:
+                msg, color = f"Stopped: {e}", RED
+
+            def over():
+                if wanted():
+                    self._tb_price_stop()
+                    self._tb_say(msg, color)
+            post(over)
+        threading.Thread(target=work, daemon=True).start()
+
+    def _tb_say(self, text, color=MUTED):
+        self.tb_note.config(text=text, fg=color)
+
+    def _tb_priced(self, league, part, key, r, n, of, going):
+        """One answer came in."""
+        if self.tb_book["league"] != league:
+            self.tb_book = {"league": league, "affixes": {}, "plain": {}}
+        self.tb_book["plain" if part == "plain" else "affixes"][key] = r
+        if part == "affix" and key in self.tb_rows.values():
+            top = self.tb_tree.yview()[0]
+            self._tb_fill()
+            self.tb_tree.yview_moveto(top)
+        if going:
+            left = of - n                                  # two requests each, and 20 in ten minutes are this list's share
+            self._tb_say(f"{n} of {of} looked up" + (f", about {left} min left. You can go on using the app." if left > 1 else "."))
+
+    def tb_use_prices(self):
+        """The Mark by price button."""
+        W = self.mapmods["Tablet"]
+        found = TB.suggestions(self.tb_book, W, self.pool, self._num("tb_limit", 1)) if self.tb_book["league"] == (self.vars["league"].get() or "").strip() else {}
+        if not found:
+            return self._tb_say("No prices for this league yet: press Look up prices first.", ORANGE)
+        old = self._tb_marks()
+        self.vars["tb_marks"].set(json.dumps(TB.use_suggestions(old, found)))
+        self._tb_fill()
+        self._save_config(quiet=True)
+        n, mine = Counter(found.values()), sum(m[1] == "me" for m in old.values())
+        self._tb_say(f"By their prices: {n['keep']} Always keep, {n['want']} Want, {n['dead']} Dead (estimates)." + (f" Your own {mine} mark{'s' * (mine != 1)} stayed." if mine else ""), GREEN)
+
+    # ---------- Orb of Chance ----------
+    CH_SIZES = (("belts", "Belts"), ("small", "Rings and amulets"))
+    CH_FRESH = 600                                         # seconds a list of white items is good for
+
+    def _build_ch_tab(self):
+        root = self._tab("Orb of Chance")
+        root.columnconfigure(0, weight=0)
+        root.columnconfigure(1, weight=1)
+        head = tk.Frame(root, bg=BG)
+        head.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 14))
+        self._head(head, "Orb of Chance", "Uses an Orb of Chance on every white item in a tab. A few turn unique, the rest is destroyed.")
+        left = tk.Frame(root, bg=BG)
+        left.grid(row=1, column=0, sticky="ns", padx=(0, 14))
+        c0, f0 = self._card(left, "WHERE ARE YOUR WHITE ITEMS?")
+        c0.pack(fill="x", pady=(0, 12))
+        self._pick_one(f0, "ch_mode", self.ORB_MODES, self._ch_mode_changed).grid(row=1, column=0, columnspan=6, sticky="w")
+        self._pick_one(f0, "ch_size", self.CH_SIZES, self._ch_changed).grid(row=2, column=0, columnspan=6, sticky="w", pady=(8, 0))
+        lbl = tk.Label(f0, text="Only white ones of this kind get an orb. Everything else in the tab is left alone.", bg=CARD, fg=MUTED, font=("Segoe UI", 9), anchor="w", justify="left", wraplength=grown(330))
+        lbl.grid(row=3, column=0, columnspan=6, sticky="w", pady=(8, 0))
+        _c, _f, self.cho_grid = self._orbs_card(left, "ch", self.cho_cells)
+        c2, f2 = self._card(left, "LIMIT")
+        c2.pack(fill="x", pady=(0, 12))
+        self._spin_row(f2, 1, "Stop after this many orbs", "ch_max", 1, 600, 10, "A click the game missed doesn't count. A full quad tab holds 288 belts or 576 rings and amulets.")
+        c3, self.orb_pos["ch"] = self._card(left, "SCREEN POSITIONS")
+        c3.pack(fill="x", pady=(0, 12))
+        v = self._orb_controls(left, "ch", "The first Start only reads the tab and shows what's there. The second one uses the orbs.")
+
+        right = tk.Frame(root, bg=BG)
+        right.grid(row=1, column=1, sticky="nsew")
+        right.columnconfigure(0, weight=1)
+        c4, gf = self._card(right, "ITEMS")
+        c4.grid(row=0, column=0, sticky="ew", pady=(0, 12))
+        gf.columnconfigure(1, weight=1)
+        self.ch_grid = CellGrid(self, gf, self.ch_cells, lambda: self.vars["ch_mode"].get(), legend=(("Selected", "sel"), ("Working", "work"), ("Unique", "hit"), ("Left alone", "skip"), ("Empty", "empty"), ("Not used", "off")),
+                                changed=self._ch_changed)
+        self.ch_note = tk.Label(gf, text="", bg=CARD, fg=ORANGE, font=("Segoe UI", 9), anchor="w", justify="left")
+        self.ch_note.grid(row=5, column=0, columnspan=2, sticky="ew", pady=(8, 0))
+        self._fit_wrap(self.ch_note)
+        v.update(self._status_card(right, 1, ("Orbs used", "Uniques", "Destroyed", "White ones left"), "ch"))
+        c5, f5 = self._card(right, "UNIQUES YOU GOT")
+        c5.grid(row=2, column=0, sticky="ew", pady=(0, 12))
+        f5.columnconfigure(0, weight=1)
+        self.ch_got_lbl = tk.Label(f5, text="", bg=CARD, fg=TEXT, font=("Segoe UI", 10), anchor="w", justify="left")
+        self.ch_got_lbl.grid(row=1, column=0, sticky="ew")
+        self._fit_wrap(self.ch_got_lbl)
+        v.update(self._log_card(right, 3))
+        self.views["ch"] = v
+        self.ch_stats, self.ch_items, self.ch_got, self.ch_read_at, self.ch_uniques = {}, [], {}, 0.0, None
+        self._ch_mode_changed(first=True)
+        self._orbs_say("ch")
+        self._ch_show_got()
+
+    def _ch_mode_changed(self, first=False):
+        self._orb_positions("ch")
+        self.ch_grid.draw()
+        self._ch_changed()
+        if not first:
+            self._save_config(quiet=True)
+
+    def _ch_changed(self):
+        """Another tab, other cells or another kind of item: what was read doesn't count any more."""
+        self.ch_items = []
+        self._ch_say()
+
+    def _ch_becomes(self):
+        """Which uniques the bases on the list can become, by Path of Building's list."""
+        if self.ch_uniques is None:
+            self.ch_uniques = CH.Uniques()
+        out = []
+        for base, n in Counter(x.base for x in self.ch_items).most_common(3):
+            free, boss = self.ch_uniques.on(base)
+            out.append(f"{n} × {base}. Its uniques: " + (", ".join(free) if free else "none that the app knows of") + "." + (f" Only from a boss: {', '.join(boss)}." if boss else ""))
+        return "\n".join(out)
+
+    def _ch_say(self):
+        self.ch_note.config(text=(self._ch_becomes() + "\nWhat doesn't turn unique is destroyed. The game doesn't publish the odds, and a unique only comes when the item level is high enough for it.") if self.ch_items else
+                            "Press Start: the app reads the tab first and uses nothing. Then you see what it found, and the next Start uses the orbs.",
+                            fg=ORANGE if self.ch_items else MUTED)
+
+    def _ch_ready_check(self):
+        if not self._orb_page_ready("ch", self.ch_grid):
+            return False
+        busy = self._shift_busy()
+        if busy:
+            self._set_status("SHIFT IN THE WAY", RED, f"In the game, {busy}. " + CH.NEEDS_SHIFT + " Give it another key in the game (Options > Input)." + (
+                " No skill in that slot? Tick \"My skill slot on Shift is empty\" on the Chaos spam page." if KY.slots(KY.in_the_way(True)) else ""), kind="ch")
+            return False
+        return True
+
+    def _ch_launch(self):
+        cfg, items = self._orb_cfg("ch"), self.ch_items if time.time() - self.ch_read_at < self.CH_FRESH else []
+        cfg.update(size=self.vars["ch_size"].get(), limit=self._num("ch_max", 1, 600))
+        self._orb_run_begins("ch", {"used": 0, "hits": 0, "gone": 0, "left": len(items)})
+        if items:
+            self.ch_got = {}
+            self._ch_show_got()
+            self._log(f"Run started: up to {cfg['limit']} orbs on {len(items)} white items." + ("  DRY RUN: no clicks." if cfg["dry_run"] else ""), ACCENT, kind="ch")
+            if not cfg["dry_run"]:
+                self.clog.enabled = bool(self.vars["craft_log"].get())
+                self.clog.start_run("Orb of Chance", items[0].text.split("\n")[0].partition(":")[2].strip(), items[0].base)
+        else:
+            self.ch_items = []
+            self._log(f"Reading {len(cfg['cells'])} cell(s). Nothing is clicked.", ACCENT, kind="ch")
+        self.worker = threading.Thread(target=self._ch_run, args=(cfg, items), daemon=True)
+        self.worker.start()
+
+    def _ch_run(self, cfg, items):
+        """Without a list: reads the tab. With one: uses the orbs."""
+        q, run, result = self.q, None, None
+        self._orb_left, self._told_out = {}, set()
+
+        def tell(kind, *what):
+            if kind == "cell":
+                q.put(("wcell_ch",) + what[0] + (what[1],))
+            elif kind == "log":
+                q.put(("log", what[0], MUTED))
+            else:
+                q.put((f"ch_{kind}",) + what)
+        try:
+            hands = _OrbHands(self, cfg)
+            if not items:
+                run = CH.Run(hands, cfg["cells"], {}, cfg["size"], cfg["limit"], tell)
+                found = run.read()
+                q.put(("ch_list", found, "" if "looks" not in cfg or cfg["looks"].read else self.__dict__.get("_item_lang", "") or "?"))
+                return
+            stacks = self._orb_stacks(hands, cfg)
+            if not stacks:
+                result = ("NO ORBS", RED, "There are no Orbs of Chance in the cells you ticked. Press Find my orbs.")
+                return
+            run = CH.Run(hands, cfg["cells"], stacks, cfg["size"], cfg["limit"], tell)
+            label, detail = (run.rehearse if cfg["dry_run"] else run.work)(items)
+            result = (label, RED if label == "OTHER ITEMS" else GREEN if run.stats["hits"] else ACCENT, detail)
+        except Exception as e:
+            used = run.stats["used"] if run else 0
+            result = self._orb_run_error(e, f" {used} orb{'s' * (used != 1)} counted so far, {run.stats['hits']} unique." if used else "")
+        finally:
+            if result:
+                result = self._hand_free(result)
+                self._waits_note(cfg)
+                q.put(("ch_stats", dict(run.stats) if run else {}))
+                q.put(("ch_done",) + result)
+
+    def _ch_show(self, items, unread=""):
+        """The tab was read: what's in it, and what the next Start does."""
+        self.ch_items, self.ch_read_at = items, time.time()
+        self._ch_say()
+        n = len(items)
+        if unread:
+            result = ("NO ITEMS", RED, cant_read("" if unread == "?" else unread, "Nothing could be read. Is the right tab open, and the game in front? Check the cells with Test positions."))
+        elif not n:
+            result = ("NOTHING FOR IT", ACCENT, f"There are no white {dict(self.CH_SIZES)[self.vars['ch_size'].get()].lower()} in the chosen cells.")
+        else:
+            result = ("LIST READY", GREEN, f"{n} white item{'s' * (n != 1)} found, nothing was used. Start ({hk_show(HOTKEYS['start'])}) uses up to {min(n, self._num('ch_max', 1, 600))} orbs on them.")
+        self.ch_stats = {"used": 0, "hits": 0, "gone": 0, "left": n}
+        self._ch_update_stats()
+        self._set_status(*result, kind="ch")
+        self._log(f"{result[0]}: {result[2]}", result[1], kind="ch")
+        self._run_finished()
+
+    def _ch_unique(self, item):
+        """One turned unique."""
+        got = self.ch_got.setdefault(item.name or item.base, {"n": 0, "text": item.text, "price": ""})
+        got["n"] += 1
+        self._ch_show_got()
+        self._log(f"UNIQUE: {item.name or item.base} in row {item.cells[0][0] + 1}, column {item.cells[0][1] + 1}.", GREEN, kind="ch")
+
+    def _ch_show_got(self):
+        self.ch_got_lbl.config(text="\n".join(f"{g['n']} × {name}" + (f"   {g['price']}" if g["price"] else "") for name, g in self.ch_got.items()) or "None yet. They stay in their cells and are green on the grid.", fg=TEXT if self.ch_got else MUTED)
+
+    def _ch_update_stats(self):
+        st = self.ch_stats
+        for lbl, key in zip(self._view("ch")["stats"], ("used", "hits", "gone", "left")):
+            lbl.config(text=str(st.get(key, 0)))
+        self._view("ch")["progress"].config(value=min(100, 100 * st.get("used", 0) / max(1, min(self._num("ch_max", 1, 600), st.get("used", 0) + st.get("left", 0)))))
+
+    def _ch_finished(self, label, color, detail):
+        st = self.ch_stats
+        self.ch_items = []                                 # the tab isn't what it was: the next Start reads it again
+        self._ch_say()
+        self._ch_update_stats()
+        self._set_status(label, color, detail, kind="ch")
+        self._log(f"{label}: {detail}", GREEN if st.get("hits") else color, kind="ch")
+        cost = self._orbs_cost({"chance": st.get("used", 0)})
+        if cost:
+            self._log("Used: " + cost + ", without the white items.", MUTED, kind="ch")
+        self._alert("Orb of Chance", label, detail, st.get("hits", 0))
+        self.clog.unread(st.get("used", 0))
+        self.clog.end_run(label, st.get("hits", 0))
+        self._run_finished()
+        if any(not g["price"] for g in self.ch_got.values()):
+            self._ch_price_got()
+
+    def _ch_price_got(self):
+        """What the uniques of this run ask for on the trade site: one search for each name."""
+        got = self.ch_got
+        post = lambda fn: self.q.put(("engine", lambda: fn() if got is self.ch_got else None))
+
+        def say(name, price):
+            got[name]["price"] = price
+            self._ch_show_got()
+
+        def work():
+            try:
+                league = self._league_now()
+                index, client = self._market()
+                client, conv = client.patient(room=6), self._conv_now()
+                per_chaos = self._rates()[1]
+                for name, g in list(got.items()):
+                    if g["price"] or got is not self.ch_got:
+                        continue
+                    res = MK.unique_value(g["text"], index, client, league, conv, like=False)
+                    fl = res.get("floor")
+                    sure = fl and conv and fl["n"] >= TR.MIN_SELLERS and not res.get("fixed")
+                    post(lambda name=name, fl=fl, sure=sure: say(name, f"about {self._ex_words(fl['low'] * per_chaos)} asked, {fl['n']} sellers" if sure else "price unknown"))
+            except Exception as e:
+                post(lambda e=e: [say(name, "price unknown") for name, g in got.items() if not g["price"]])
+        threading.Thread(target=work, daemon=True).start()
 
     # =====================================================================
     # Forgemaster's Bench tab (3-to-1; what goes in and what comes out: poe2_bench)
@@ -17491,7 +18379,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         if page == "Build":
             self._en_need()
         k = self._visible_kind()
-        if k in ("chaos", "ta", "wr", "pl", "sc", "bn") and not (self._running() or self._countdown_job):
+        if k in ("chaos", "ta", "wr", "pl", "sc", "bn", "tb", "ch") and not (self._running() or self._countdown_job):
             self.work_kind = k
 
     def _run_buttons(self, running):
@@ -17568,6 +18456,10 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             if not self._bn_ready_check():
                 return
             launch = self._bn_launch
+        elif kind in ("tb", "ch"):
+            if not (self._tb_ready_check if kind == "tb" else self._ch_ready_check)():
+                return
+            launch = self._tb_launch if kind == "tb" else self._ch_launch
         else:
             kind = "chaos"
             if not self._ready_check():
@@ -19520,6 +20412,10 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             spots = [(label, self._num(f"bn_{key}_x"), self._num(f"bn_{key}_y")) for key, label, _t in self.BN_SPOTS] + self._grid_spots("inventory")
             spots += [("Scroll of Wisdom", *cfg["scroll"])] if cfg["again"] else []
             cells = [cfg["cells"][rc] for rc in cfg["marked"]]
+        elif kind in ("tb", "ch"):
+            mode, orbs = self.vars[f"{kind}_mode"].get(), self._orb_grid(kind).selected("inventory")
+            spots = self._orb_spots(kind) + ([("Find my orbs", 0, 0)] if not orbs and (kind == "ch" or self._tb_orbs_in() == "inventory") else [])
+            cells = list(self._spots(mode, self._item_grid(kind).selected(mode)).values())
         else:
             if kind == "ta":
                 orbs = [(name, 0, 0) for k, name in (("trans", "Transmutation"), ("aug", "Augmentation")) if not self._ta_stacks(k) and (k == "trans" or self.vars["ta_use_aug"].get())]
@@ -19837,6 +20733,28 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                     self.sc_grid.set_cell(msg[1], msg[2], msg[3])
                 elif kind == "wcell":
                     self.wr_grid.set_cell(msg[1], msg[2], msg[3])
+                elif kind in ("wcell_tb", "wcell_ch"):
+                    (self.tb_grid if kind == "wcell_tb" else self.ch_grid).set_cell(msg[1], msg[2], msg[3])
+                elif kind == "orbs_found":
+                    self._orbs_found(*msg[1:])
+                elif kind == "orbs_over":
+                    self._orbs_over(*msg[1:])
+                elif kind in ("tb_step", "ch_step"):
+                    self._orb_step(kind[:2], msg[1])
+                elif kind == "tb_stats":
+                    self.tb_stats.update(msg[1])
+                    self._tb_update_stats()
+                elif kind == "tb_done":
+                    self._tb_finished(*msg[1:])
+                elif kind == "ch_stats":
+                    self.ch_stats.update(msg[1])
+                    self._ch_update_stats()
+                elif kind == "ch_list":
+                    self._ch_show(*msg[1:])
+                elif kind == "ch_unique":
+                    self._ch_unique(msg[1])
+                elif kind == "ch_done":
+                    self._ch_finished(*msg[1:])
                 elif kind == "wr_stats":
                     self.wr_stats.update(msg[1])
                     self._wr_update_stats()
@@ -20016,6 +20934,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         if self.run_kind == "sc":
             self._sc_update_stats()
             return
+        if self.run_kind in ("tb", "ch"):
+            (self._tb_update_stats if self.run_kind == "tb" else self._ch_update_stats)()
+            return
         if self.run_kind == "bn":
             self._bn_update_stats()
             return
@@ -20082,8 +21003,9 @@ class CellGrid:
     LEGEND = (("Selected", "sel"), ("Working", "work"), ("Done", "hit"), ("Gave up", "miss"), ("Skipped", "skip"),
               ("Not used", "off"))
 
-    def __init__(self, app, parent, cells, area_fn, legend=None):
-        self.app, self.cells, self.area_fn = app, cells, area_fn
+    def __init__(self, app, parent, cells, area_fn, legend=None, size=0, tip="Left-drag to choose the cells that hold items, right-drag to remove cells.", changed=None, all_=True):
+        """all_: with a button that ticks every cell. size: of a cell, in points (else by the area). changed: called when the player ticks other cells."""
+        self.app, self.cells, self.area_fn, self.size, self.changed = app, cells, area_fn, size, changed or (lambda: None)
         self.state, self.rects, self.geom, self.add = {}, {}, (10, 2, 1, 1), True
         self.legend_items = legend or self.LEGEND
         self.canvas = tk.Canvas(parent, bg=FIELD, highlightthickness=0, width=10, height=10)
@@ -20097,11 +21019,12 @@ class CellGrid:
             ttk.Label(row, text=name, style="Muted.TLabel").pack(side="left")
         brow = ttk.Frame(parent, style="Card.TFrame")
         brow.grid(row=2, column=1, sticky="sw", padx=(16, 0), pady=(8, 0))
-        ttk.Button(brow, text="All", width=5, command=lambda: self.select_all(True)).pack(side="left")
-        ttk.Button(brow, text="None", width=5, command=lambda: self.select_all(False)).pack(side="left", padx=(6, 0))
+        if all_:
+            ttk.Button(brow, text="All", width=5, command=lambda: self.select_all(True)).pack(side="left", padx=(0, 6))
+        ttk.Button(brow, text="None", width=5, command=lambda: self.select_all(False)).pack(side="left")
         self.lbl = ttk.Label(parent, text="", style="Muted.TLabel")
         self.lbl.grid(row=4, column=0, columnspan=2, sticky="w", pady=(6, 0))
-        Tooltip(self.canvas, "Left-drag to choose the cells that hold items, right-drag to remove cells.")
+        Tooltip(self.canvas, tip)
         for ev, add in (("<ButtonPress-1>", True), ("<ButtonPress-3>", False)):
             self.canvas.bind(ev, lambda e, a=add: self._press(e, a))
         for ev in ("<B1-Motion>", "<B3-Motion>"):
@@ -20126,7 +21049,7 @@ class CellGrid:
         if not area:
             return
         cols, rows = TA_GRIDS[area]
-        size = {"inventory": 26, "stash": 20, "quad": 11}[area]
+        size = self.size or {"inventory": 26, "stash": 20, "quad": 11}[area]
         gap = 2 if area != "quad" else 1
         cv = self.canvas
         cv.delete("all")
@@ -20153,6 +21076,7 @@ class CellGrid:
         self.state = {}
         self.add = add
         self._drag(e)
+        self.changed()
 
     def _drag(self, e):
         if self.app._running() or not self.area():
@@ -20174,6 +21098,7 @@ class CellGrid:
         self.cells[area] = {(r, c) for r in range(rows) for c in range(cols)} if on else set()
         self.state = {}
         self.draw()
+        self.changed()
 
     def set_cell(self, r, c, state):
         self.state[(r, c)] = state
@@ -20337,6 +21262,115 @@ class SearchBox:
         self.saved_box.config(values=self.saved_labels())
         self.saved_var.set(next((l for l, n in self._saved().items() if n == name), ""))
         return f'Saved "{name}".'
+
+
+ORB_GAP = 0.2                 # seconds from one item to the next with an orb held: about as fast as Fast mode's usual speed, and slower when the game misses clicks
+
+
+class _OrbHands:
+    """What a run with one kind of orb at a time does to the game (poe2_rounds): every look and every click is one of the app's own, so Stop, Pause and the Safe edition's block count
+    for it, too. cfg["held"]: the orb stays on the mouse with Shift. cfg["must_hold"]: without that nothing is clicked at all."""
+
+    def __init__(self, app, cfg):
+        self.app, self.cfg = app, cfg
+
+    def paused(self):
+        return self.app._wait_if_paused()
+
+    def each(self, cells, spot):
+        return self.app._each(self.cfg, cells, spot)
+
+    def copy(self, spot, sure=False):
+        """sure: three tries, and once more when a late answer from another cell is possible."""
+        app = self.app
+        text = app._copy_at(*spot, self.cfg, quick=not sure)
+        if sure and text and app._unsure(self.cfg, tuple(spot), text):
+            text = app._copy_at(*spot, self.cfg, sure=True)
+        if text:
+            app.q.put(("item", text, [], AX.parse_item(text)))
+        return text
+
+    def stack(self, spot, sure=False):
+        return orb_stack(self.app._copy_at(*spot, self.cfg, quick=not sure))
+
+    def holding(self):
+        return bool(self.cfg["held"] and self.app.__dict__.get("_orb_held"))
+
+    def grab(self, at, spot):
+        """Right-click on the stack, then Shift. spot: the first item it goes on, to see once in a run that items can still be copied with Shift down."""
+        if SAFE:
+            raise RuntimeError("The Safe edition never clicks or presses keys.")
+        app, cfg = self.app, self.cfg
+        pyautogui.moveTo(*at)
+        app._sleep(cfg.get("aim_ms", 30))
+        app._in_game()
+        release_modifiers()
+        app._item_at = (*spot, cfg.get("aim_ms", 30), cfg["action_ms"], cfg.get("action_max", 0))
+        app._in_hand = True
+        pyautogui.click(button="right")
+        app._sleep(cfg["action_ms"])
+        if not cfg["held"]:
+            return
+        app._in_game()
+        app._hold_orb()
+        if cfg.get("shift_works") or app._copy_at(*spot, cfg):
+            cfg["shift_works"] = True
+            return
+        app._drop_orb()                               # it can't be copied with Shift down. Can it without?
+        if not app._copy_at(*spot, cfg):
+            app._in_hand = False
+            raise _ShiftSkill()
+        app._drop_orb(missed=True)
+        if cfg.get("must_hold"):
+            raise NotRead("Your items can't be copied while Shift is down on this PC. " + CH.NEEDS_SHIFT + " No orb was used.")
+        cfg["held"] = False
+        app.q.put(("log", "Your items can't be copied while Shift is down on this PC. This run goes on with a right-click for every orb instead. No orb was lost.", ACCENT))
+        self.grab(at, spot)
+
+    def use(self, spot):
+        """The left-click that uses the orb in hand."""
+        if SAFE:
+            raise RuntimeError("The Safe edition never clicks or presses keys.")
+        app, cfg = self.app, self.cfg
+        pyautogui.moveTo(*spot)
+        app._sleep(cfg.get("aim_ms", 30))
+        left = app.__dict__.get("_orb_time", 0) + cfg["gap"] - time.perf_counter()
+        if left > 0:
+            app._sleep(1000 * min(left, cfg["gap"]))
+        app._in_game()
+        if app.__dict__.get("_orb_held"):
+            app._hold_orb()                           # again: had the player tapped Shift, this click would pick the item up
+        pyautogui.click(button="left")
+        app._orb_time, app._clicked, app._in_hand = time.perf_counter(), app._clock(), "maybe"
+        app._sleep(cfg["action_ms"])
+
+    def after(self, spot, before):
+        """(what is there now, is it something new?) right after an orb."""
+        app, cfg = self.app, self.cfg
+        gone_ok, end = cfg.get("must_hold"), app._clock() + cfg.get("verify_ms", 1500)          # an Orb of Chance leaves nothing most of the time
+        while True:
+            text = app._copy_at(*spot, cfg, quick=bool(gone_ok))
+            if text != before:
+                if not text and not gone_ok:
+                    app._in_hand = bool(app.__dict__.get("_orb_held"))
+                    raise _Gone()
+                if not self.holding():
+                    app._in_hand = False
+                return text, True
+            if app._clock() >= end:
+                return text, False
+            app._sleep(60)
+
+    def drop(self, missed=False):
+        self.app._drop_orb(missed)
+
+    def slower(self):
+        self.app._slower(self.cfg)
+        self.cfg["gap"] = min(1.0, self.cfg["gap"] * 1.5)
+
+    def touch(self, spot):
+        pyautogui.moveTo(*spot)
+        self.app._sleep(400)
 
 
 class _BenchHands:
@@ -21132,7 +22166,7 @@ class SetupWizard(tk.Toplevel):
                  font=("Segoe UI", 9), wraplength=grown(560), justify="left", anchor="w").pack(anchor="w", pady=(2, 12))
         for v, t in (("chaos", "Chaos spam: a Chaos Orb stack and one rare item"),
                      ("ta", "Transmute & Augment: orb stacks and your normal bases"),
-                     ("wr", "Waystone roller: orb stacks and your waystones or tablets"),
+                     ("wr", "Waystone roller: orb stacks and your waystones"),
                      ("bn", "Forgemaster's Bench: its slots, its button and your inventory")):
             ttk.Radiobutton(self.body, text=t, value=v, variable=self.tool, command=self._where_box).pack(anchor="w")
         self.where_fr = tk.Frame(self.body, bg=BG)
@@ -21182,7 +22216,7 @@ class SetupWizard(tk.Toplevel):
                 xk, yk = a._wr_keys(kind, 1)
                 out.append((f"{names[kind]} Orb", f"your {names[kind]} Orb stack", xk, yk))
             if where == "single":
-                return out + [("Item", "the waystone or tablet you will roll", "wr_item_x", "wr_item_y")]
+                return out + [("Item", "the waystone you will roll", "wr_item_x", "wr_item_y")]
         name = dict(TA_MODES)[where].lower()
         return out + [("Top-left cell", f"the centre of the top-left cell of your {name}", f"{where}_x1", f"{where}_y1"),
                       ("Bottom-right cell", f"the centre of the bottom-right cell of your {name}",
@@ -21314,7 +22348,7 @@ class LuckSession:
 class ReadyCheck(tk.Toplevel):
     """What stands in the way of a run, line by line, with a button that helps (poe2_ready). Nothing is clicked."""
     COLORS = {"ok": GREEN, "warn": ORANGE, "bad": RED, "wait": MUTED}
-    PAGES = {"chaos": "Chaos spam", "ta": "Transmute & Augment", "wr": "Waystone roller", "bn": "Forgemaster's Bench"}
+    PAGES = {"chaos": "Chaos spam", "ta": "Transmute & Augment", "wr": "Waystone roller", "bn": "Forgemaster's Bench", "tb": "Tablets", "ch": "Orb of Chance"}
 
     def __init__(self, app, kind):
         super().__init__(app)

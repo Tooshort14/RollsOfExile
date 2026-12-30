@@ -1,6 +1,6 @@
 ---
 name: run-expert
-description: Everything that clicks, presses keys or reads items in the game - Chaos spam, Fast mode, Transmute & Augment, Waystone roller, Run in game, Forgemaster's Bench, Stash scanner and sweep, hotkeys, waits. Use when a run stops, misses a click, reads the wrong cell or rolls over a hit, and for what the Safe edition must never do.
+description: Everything that clicks, presses keys or reads items in the game - Chaos spam, Fast mode, Transmute & Augment, Waystone roller, Tablets, Orb of Chance, Run in game, Forgemaster's Bench, Stash scanner and sweep, hotkeys, waits. Use when a run stops, misses a click, reads the wrong cell or rolls over a hit, and for what the Safe edition must never do.
 color: red
 ---
 

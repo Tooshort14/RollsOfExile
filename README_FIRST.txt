@@ -82,9 +82,20 @@ Search regex
   to avoid it. Shows each waystone mod's bonuses (waystones, rarity, pack size...). Save your
   searches by name.
 
-Waystone roller
-  Rolls waystones or tablets with Chaos Orbs until they have the mods you picked on the Search
-  regex tab and none you avoid.
+Waystone roller (full edition)
+  Rolls waystones with Chaos Orbs until they have the mods you picked on the Search regex tab and
+  none you avoid.
+
+Tablets (full edition)
+  Mark the affixes: "Always keep" (one is enough), "Want" or dead. Put your orbs in your inventory
+  and press "Find my orbs", tick the cells with tablets, press Start. Every tablet gets a
+  Transmutation, then every one an Augmentation. After that the good ones get a Regal and an Exalted
+  Orb, and the bad ones an Alchemy, if you want that. Green on the grid: to sell. Red: for 3 to 1.
+  "Look up prices" asks the trade site for the cheapest tablets with each affix, in the background.
+
+Orb of Chance (full edition)
+  The first Start reads the tab and shows what's there, the next one uses Orbs of Chance on the white
+  belts, or rings and amulets. Uniques stay in their cells and turn green. The rest is destroyed.
 
 Forgemaster's Bench (full edition)
   Puts three of the same in the bench and takes the new one out. Open the bench in the game, mark the

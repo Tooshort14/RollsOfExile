@@ -88,6 +88,19 @@ A mod type whose best tier for this item level is below the floor still rolls at
 - F8, the app's Stop key, is also the game's own screenshot key ("Screenshot saved"). For at least 0.5 s after it the game misses a
   key that goes down and up; mouse clicks still count.
 
+### Orb of Chance (game text and poe2wiki.net "Orb of Chance", read 30 Dec 2026; nothing of it tried in the game yet)
+- "Unpredictably either upgrades a Normal item to Unique rarity or destroys it." Stacks to 10. The odds aren't published.
+- Only on a white item whose base has a unique, and only a unique whose drop level the item level reaches. Rarer uniques come less often. A guide site says that uniques from a boss can't come.
+- Omen of Chance: the next one doesn't destroy the item. Omen of the Ancients: a random unique of the same item class, whatever the item level.
+- Which uniques a base has: Path of Building's list (`data/PoE2_set_data.json`, "b" the base, "s" the boss it drops from).
+
+### Tablets (poe2wiki.net "Precursor Tablet", exiledbench.com and exitlag.com tablet guides, read 30 Dec 2026; the steps from the owner and a friend of his)
+- A blue one has 1 prefix and 1 suffix, a rare one 2 and 2. Each kind has the same 13 prefixes and 11 to 24 suffixes. No roll weights are known.
+- How players roll them: Transmutation, Augmentation, look. Good: sell it blue, or Regal (+1), then Exalted (+1). Bad: Alchemy (4 new modifiers) or 3 to 1. Nobody uses Chaos Orbs on them.
+- Rare tablets and the 3rd and 4th modifier need the Atlas passives Reverse Transcription and Partial Translation. With one of them a Regal works and an Exalted Orb then doesn't.
+  Not tried in the game: what an Alchemy gives with only one of the two.
+- A new tablet has 10 uses. The trade site has a filter for it, "# uses remaining (Tablets)": without it the cheapest ones have one use left.
+
 ## Omens (game text: "your next ... will ...")
 | Currency | Omen | Effect |
 |---|---|---|

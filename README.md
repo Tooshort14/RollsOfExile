@@ -14,7 +14,7 @@ settings.*
 There are two editions, both completely free. Pick one:
 
 - **RollsOfExile** has everything, including the pages that click in the game for you (Chaos spam, Transmute &
-  Augment, Waystone roller, Forgemaster's Bench, Stash scanner, chat keys, reprice key).
+  Augment, Waystone roller, Tablets, Orb of Chance, Forgemaster's Bench, Stash scanner, chat keys, reprice key).
   Automating the game goes against GGG's rules: that part is your own risk.
 - **RollsOfExile-Safe** has no automation at all. It never clicks, presses a key or moves your mouse: you copy
   an item with Ctrl+Alt+C and it reads that. Planner, odds, Vaal, Item and Price check, regex, prices, shop
@@ -68,7 +68,12 @@ themselves; they are identical (same SHA-256). New downloads: take the RollsOfEx
 - **Custom route** (full edition): build your own route of orbs, essences and omens; **Run route** clicks
   through it on your item, stopping the moment your stats land.
 - **Search regex**: stash search text for waystones, tablets and gear stats, with saved searches.
-- **Waystone roller**: rolls waystones or tablets until they have the mods you want.
+- **Waystone roller** (full edition): rolls waystones until they have the mods you want.
+- **Tablets** (full edition): mark each affix as "Always keep", "Want" or dead. It transmutes a whole tab, then augments it, and looks. Good ones can
+  get a Regal and an Exalted Orb, bad ones an Alchemy, or they stay for 3 to 1. It uses one kind of orb at a time, held with Shift. It can also look up
+  what tablets with each affix ask for on the trade site and mark them by that (asking prices, an estimate).
+- **Orb of Chance** (full edition): uses Orbs of Chance on every white belt, ring or amulet in a tab, with the orbs from your inventory. It reads the
+  tab first and shows which uniques the bases can become. What doesn't turn unique is destroyed: that's what the orb does.
 - **Forgemaster's Bench** (full edition): mark your items, and it lists every three you can swap for a new one:
   waystones, tablets, rings, amulets, jewels, charms, runes, essences and more. You leave out what you want to keep,
   then it works the list off. Items that match your own search text never go in. It can also identify the new items

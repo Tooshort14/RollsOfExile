@@ -22,11 +22,9 @@ One line each, with the date.
   more try?" (value now, chance, worst case); "your outs": tick the modifiers you'd accept for the last slot, see the chance that any of them lands; a fracture helper (1 in 4 or 1 in 5, average and unlucky
   tries); "is this omen worth it?"; a craft diary (spent, sold, "listed for a day, look again"); a "base with the rare modifier" finder; what the misses still sell for, taken off a route's cost.
   To check in the game first: marks put on before a Fracturing Orb and reforged after (three locked modifiers?); how many options at the Well are its own after Echoes; what a Flux does to the number.
-- 30 Dec 2026 (owner, "future not now"): a page that rolls Orbs of Chance over a whole tab of white items: inventory, normal tab or quad tab, picked on the grid as on Transmute & Augment. The orbs come from the
-  inventory (they stack to 10 only), with a pick spot for each stack, up to 30, used one after the other. Owner, 03:56: "most people are chancing 2x1 items (belts) to get magebloods/headhunters", and it should hold all the orbs a tab needs.
-  It does: a quad tab (24 x 24) of 2x1 belts is 288 items = 29 stacks; of 1x1 amulets 576 items = 58 stacks, and the inventory has 60 cells. So no pick spot for each stack: the inventory's own grid, tick the cells with orbs.
-  To settle first: an item can be
-  destroyed by the orb, so an empty cell afterwards is normal and must not stop the run; it stops or marks the cell when a unique comes up; Full only, emergency stop key; cost per try and the odds are unknown.
+- 30 Dec 2026, for the Orb of Chance page (built, see project-notes): stop when buying the unique would be cheaper than the orbs so far; only stop for uniques the player picks; other item sizes (helmets, gloves, body
+  armours, weapons); Omen of Chance and Omen of the Ancients.
+- 30 Dec 2026, for the Tablets page (built): prices of pairs of affixes. Two can be worth more together than each alone, and the price list only knows single ones.
 - 30 Dec 2026, from crafting two of the owner's own items in the game with the app from start to finish (a helmet for about a third of a Divine, a body armour for about 1.2). Both began with something the
   planner doesn't look for. (1) A blue base with TWO wanted stats: it only prices one with one stat and asked for 75 white ones, while the site had 2,122 Ancestral Tiaras with two of the five from 1 Exalted, 188 good
   ones from 2 Chaos. (2) A rare with all but one stat, above all one with the wrong element: a body armour with Fire where Cold should be was 1 Divine, the cheapest finished one 6, and two Fluxes made it right.
@@ -37,8 +35,3 @@ One line each, with the date.
   (3) "What can I get for 2 to 4 Divine?" for one item: which stats to keep, which to let go. (4) The whole stage as one shopping list, the pieces with fixed stats first, every next search only for what is
   still missing; a unique with a rune or corruption that closes a gap counts as better. Needs new trade site searches: ask first. (5) The guide's own text: which stats can stand in for each other ("Fire, Cold or
   Lightning, any"), quality and runes. (6) "Respec with the gold you have": which old passives go first, which of the build's come first.
-- 30 Dec 2026, NEXT VERSION (the owner, for a friend; his answers to four questions): roll blue tablets on the Waystone roller, which skips magic ones today. A tablet with enough wanted modifiers (he picks 1 or 2
-  on the page) gets a Regal Orb and then an Exalted Orb; every other one gets an Orb of Alchemy (normal or magic to rare with new modifiers). Still bad after the Alchemy: leave it and put it on a list for 3-to-1
-  on the Forgemaster's Bench page. A 3rd and 4th modifier need the Atlas passives. To try in the game first: how many modifiers Alchemy gives on a tablet.
-- 30 Dec 2026, NEXT VERSION (the owner): which tablet modifiers sell best. New trade site searches, he said yes to "all types in one go": about 86 modifiers, 30 searches in 10 minutes, in the background, once a day at
-  most. Asking prices with the number of sellers, not what really sold; one seller isn't a market price.

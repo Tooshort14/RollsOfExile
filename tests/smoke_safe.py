@@ -48,12 +48,16 @@ a.sales = [{"who": "Buyer1", "item": "Thing", "price": "1 div", "left": 3, "top"
 a.shop_rows = [{"id": "x1", "new": 7, "title": "Doom Song", "status": "undercut", "reason": "", "amount": 9,
                 "currency": "chaos", "mk": None, "hours": 1, "my": 9}]
 calls = []
-for kind in (None, "chaos", "ta", "wr", "pl", "sc", "bn"):
+for kind in (None, "chaos", "ta", "wr", "pl", "sc", "bn", "tb", "ch"):
     calls.append(("start", lambda k=kind: a.start(from_hotkey=True, kind=k)))
 for name in ("test_positions", "ta_test_positions", "wr_test_positions", "pl_test_positions", "restart_as_admin", "test_read",
              "_shop_reprice", "open_wizard", "bn_read", "bn_test_positions"):
     calls.append((name, getattr(a, name)))
-for kind in ("chaos", "ta", "wr", "bn"):                  # the Ready check copies an item: not here either
+for kind in ("tb", "ch"):
+    calls += [(f"find orbs {kind}", lambda k=kind: a.find_orbs(k)), (f"orb positions {kind}", lambda k=kind: a.orb_test_positions(k))]
+    hands = m._OrbHands(a, dict(a._waits(), held=True, gap=0))
+    calls += [(f"hands {kind}", lambda h=hands: h.grab((5, 5), (6, 6))), ("hands use", lambda h=hands: h.use((6, 6))), ("hands copy", lambda h=hands: h.copy((6, 6))), ("hands stack", lambda h=hands: h.stack((6, 6)))]
+for kind in ("chaos", "ta", "wr", "bn", "tb", "ch"):                  # the Ready check copies an item: not here either
     calls.append((f"ready check {kind}", lambda k=kind: a.ready_check(k)))
     calls.append((f"ready read {kind}", lambda k=kind: a._ready_read(k, [(5, 5)])))
 calls.append(("pick_position", lambda: a.pick_position("Chaos Orb", "orb_x", "orb_y")))

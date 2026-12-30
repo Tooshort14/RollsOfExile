@@ -31,7 +31,7 @@ def merged(rows):
 
 
 def unique(block, bases):
-    """(name, {"b": base, "l": lines, "o": lines only some of them have, "r": level}) of one unique, as it drops today."""
+    """(name, {"b": base, "l": lines, "o": lines only some of them have, "r": level, "s": the boss it drops from, "-" for none}) of one unique, as it drops today."""
     lines = [l.strip() for l in block.strip().split("\n") if l.strip()]
     if len(lines) < 3:
         return None
@@ -93,6 +93,9 @@ def unique(block, bases):
         got["o"] = some
     if level:
         got["r"] = level
+    m = re.search(r"^Source: (?:Drops from unique\{([^}]*)\}|(No longer obtainable))", block, re.M)
+    if m:                                                                    # only from this boss, or not any more: for the Orb of Chance page
+        got["s"] = m.group(1) or "-"
     return lines[0], got
 
 

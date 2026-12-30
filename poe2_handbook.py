@@ -56,7 +56,7 @@ def _start(full, copy):
         head("What the app does"),
         text("It reads the text of an item you copy in the game and works with it: which tiers its stats have, what it could sell for, what crafting on it costs, and which "
              "orb to use next. It never reads the game's memory and there is no login."),
-        *_only(full, text("You have the Full edition. Most pages only read. A few click in the game for you: Chaos spam, Transmute & Augment, Waystone roller, Custom route and "
+        *_only(full, text("You have the Full edition. Most pages only read. A few click in the game for you: Chaos spam, Transmute & Augment, Waystone roller, Tablets, Orb of Chance, Custom route and "
                           "Forgemaster's Bench. The chat keys and the reprice key type for you. The Stash scanner moves the mouse, but doesn't click."),
                careful("Clicking for you goes against GGG's rules and can get your account banned. That's your own risk. If you don't want it, take the Safe edition: it has "
                        "the tools that only read.")),
@@ -280,6 +280,12 @@ def _maps(full, copy):
                step("Open Waystone roller. It uses the same mods you just picked.", "Waystone roller", "Choose mods..."),
                step("Set how many Chaos Orbs one waystone may cost. A few bad ones aren't worth ten orbs each.", "Waystone roller", "Chaos per item"),
                step("Test it on the first one, then start.", "Waystone roller", "Test read"),
+               careful("This page clicks in the game for you: ban risk."),
+               head("Roll your tablets"),
+               step("Open Tablets and mark the affixes. \"Always keep\" is for one that sells alone, \"Want\" for one that needs a second good one beside it.", "Tablets", "1. WHICH AFFIXES DO YOU WANT?"),
+               step("Not sure which ones sell? Let the app look up what they ask for. It runs in the background while you play.", "Tablets", "Look up prices"),
+               step("Put your orbs in your inventory, let the app find them, then start.", "Tablets", "Find my orbs"),
+               bullet("Green ones are to sell, red ones for three into one."),
                careful("This page clicks in the game for you: ban risk.")),
         head("Find out how fast you are"),
         step("Open Map tracker. It reads the game's own log and times every map by itself.", "Map tracker", "NOW"),
