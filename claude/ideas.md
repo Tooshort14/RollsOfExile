@@ -37,3 +37,8 @@ One line each, with the date.
   (3) "What can I get for 2 to 4 Divine?" for one item: which stats to keep, which to let go. (4) The whole stage as one shopping list, the pieces with fixed stats first, every next search only for what is
   still missing; a unique with a rune or corruption that closes a gap counts as better. Needs new trade site searches: ask first. (5) The guide's own text: which stats can stand in for each other ("Fire, Cold or
   Lightning, any"), quality and runes. (6) "Respec with the gold you have": which old passives go first, which of the build's come first.
+- 30 Dec 2026, NEXT VERSION (the owner, for a friend; his answers to four questions): roll blue tablets on the Waystone roller, which skips magic ones today. A tablet with enough wanted modifiers (he picks 1 or 2
+  on the page) gets a Regal Orb and then an Exalted Orb; every other one gets an Orb of Alchemy (normal or magic to rare with new modifiers). Still bad after the Alchemy: leave it and put it on a list for 3-to-1
+  on the Forgemaster's Bench page. A 3rd and 4th modifier need the Atlas passives. To try in the game first: how many modifiers Alchemy gives on a tablet.
+- 30 Dec 2026, NEXT VERSION (the owner): which tablet modifiers sell best. New trade site searches, he said yes to "all types in one go": about 86 modifiers, 30 searches in 10 minutes, in the background, once a day at
+  most. Asking prices with the number of sellers, not what really sold; one seller isn't a market price.

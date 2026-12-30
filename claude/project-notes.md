@@ -1521,7 +1521,7 @@ jumps (`Busy` in tests/smoke_shop.py), not on the real trade site.
 search names one, under "NOT FROM ORBS"; such a line can't be picked. An ordinary stat of that item type never shows there. Two (Remnants, Damage taken from Mana on amulets) can come from the Well of Souls, too.
 Rebuild: the wiki's table on The_Genesis_Tree; "ring 0" / "belt 0" in its tags means never there.
 
-**Calculated way** (29 Dec 2026, the owner: "INSANELY expensive ... 20k divine listings"; `poe2_solver.py`, 0.30.0, not released). Guide builds with six good stats per item came out at 15,000 to 45,000 Divine. The
+**Calculated way** (29 Dec 2026, the owner: "INSANELY expensive ... 20k divine listings"; `poe2_solver.py`, 0.30.0, released 30 Dec 2026). Guide builds with six good stats per item came out at 15,000 to 45,000 Divine. The
 recipes of `poe2_guide.best_routes` were the cause, not the odds: a recipe goes on with every base, puts the dear omens on a half-empty item and never says "this one goes in the bin".
 - *How:* `Tables` turns a goal into numbers: every kind of item the craft can pass through (which wanted stats are on, what kinds of unwanted mods, the fixed, the desecrated and the crafted mod). `LUA` (LuaJIT from
   lupa, already in the exe for the damage check) finds the cheapest next step for each of them by policy iteration, new bases included. `Best` plays it as a normal route.
@@ -1538,7 +1538,7 @@ recipes of `poe2_guide.best_routes` were the cause, not the odds: a recipe goes 
 - *Checked with:* the gear of 13 builds (the owner's four, seven new ones and one extra), 156 different rares, each calculated and played 300 times; asking prices of finished ones and white bases on the trade site
   (his browser, 29 Dec). Tests: smoke_solver (sums by hand, every way of crafting alone, loops, limits), smoke_pobcraft, smoke_buildbc. Not tried in the game: a whole craft by these steps.
 
-**Craft it or buy it** (29-30 Dec 2026, ten questions answered by the owner; `poe2_choice.py`, 0.30.0, not released). His answers: a cost is a range; odds both ways, "1 in 24 (4%)"; buying and crafting side by
+**Craft it or buy it** (29-30 Dec 2026, ten questions answered by the owner; `poe2_choice.py`, 0.30.0, released 30 Dec 2026). His answers: a cost is a range; odds both ways, "1 in 24 (4%)"; buying and crafting side by
 side; two routes, the cheapest and the easiest; short steps, the rest on a click; about 100 bases at most with a clear warning ("Why would we tell people that they need 2679 bases"); "Not worth crafting: buy
 it" with the reason and the stat to accept a tier lower; unknown and why.
 - *Range:* `span`, 10% to 90% of the played crafts. The average stays on the card: that is what counts against a price. A stage of a build: `together` draws from every item's 20 steps (`kept`: "low", "bad",
@@ -1557,7 +1557,7 @@ the game writes an unrevealed modifier as "Veiled" / "Desecrated Prefix" and the
 Reading the clipboard failed once while another program had it (`_clip_get` tries for a tenth of a second). "Done." and the old item's name stayed after another item was chosen (`_g_item_note`).
 What the planner should learn from it: claude/ideas.md, 30 Dec.
 
-**Does the whole set fit?** (30 Dec 2026, `poe2_setcheck.py`, 0.30.0, not released; the owner: "make better changes to the app to understand someone's full build sheet"). A box under the items of My build: all
+**Does the whole set fit?** (30 Dec 2026, `poe2_setcheck.py`, 0.30.0, released 30 Dec 2026; the owner: "make better changes to the app to understand someone's full build sheet"). A box under the items of My build: all
 pieces of the stage added up against what the items, the support gems (5 each) and the skills' Spirit need. What came out of the owner's own set: the guide's items alone leave Fire 20% and Lightning 9% short,
 and 16 Strength and 56 Dexterity, which the build file doesn't say anywhere.
 - *Without gear:* he types it (`pb_bare`), or "From my character" lets Path of Building's engine work it out from his own file with everything taken off (`without_gear`). An empty box is unknown, never 0.
