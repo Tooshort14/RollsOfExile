@@ -87,7 +87,9 @@ GD, held = m.GD, []
 class Later:
     def __init__(s, target=None, args=(), daemon=None): s.t = target
     def start(s): held.append(s.t)
-def route(cost): return NS(cost_unknown=set(), mean_cost=lambda: cost, pct_cost=lambda q=0.9: cost * 2, uses={}, per_item=lambda n: 1.0, steps={}, kinds=lambda: set())
+def route(cost):
+    r = m.GD.Result(None); r.costs, r.based, r.done, r.runs, r.spent, r.uses = [cost] * 5, [1] * 5, 5, 5, 5 * cost, {m.GD.BASE: 5}
+    return r
 steps = []
 def best(*x, progress=None, **k):
     for i in range(3): steps.append(i); progress(i, 3)

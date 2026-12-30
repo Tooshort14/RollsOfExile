@@ -3,6 +3,7 @@
 The owner's rules (29 Dec 2026): a cost is a range (8 in 10 crafts cost between the two), with the average beside it because that is what counts against a price. Two routes, the
 cheapest and the easiest. About 100 bases at most, and a clear warning when it can take more. "Not worth crafting: buy it" when no way makes sense, with the reason and
 the stat to accept a tier lower. What has no price is unknown, never free. Every number is an estimate."""
+import math
 import random
 
 import poe2_guide as GD
@@ -44,9 +45,9 @@ def far_too_many(res):
     return res.per_item(GD.BASE) > 1.25 * SV.FAR
 
 
-def base_warning(res, listed=None):
-    """What to know about the bases before you start, or "". listed: how many are for sale now (None: unknown)."""
-    lo, mean, hi = bases(res)
+def base_warning(mean, hi, listed=None):
+    """What to know about the bases before you start, or "". mean, hi: how many it takes on average, and in 1 of 10 crafts more than that (None: no top).
+    listed: how many are for sale now (None: unknown)."""
     out = ""
     if mean > SV.MANY:
         out = f"It takes about {mean:,.0f} bases on average, and 1 in 10 crafts needs more than {hi:,.0f}." if hi else f"It takes about {mean:,.0f} bases on average, and sometimes far more."
@@ -71,6 +72,8 @@ def two(R):
     if not ways:
         return []
     ok = [w for w in ways if not far_too_many(w[1])] or ways
+    # one whose cost isn't known in full costs more than it says: it isn't the cheapest as long as there is one that is
+    ok = [w for w in ok if not w[1].cost_unknown - {GD.BASE} and not (R.get("base_unknown") and w[0] == "cheapest")] or ok
     best = min(ok, key=lambda w: w[1].mean_cost())
     more = [("easiest", R["easiest"])] if R.get("easiest") else []
     more += [w for w in ok if w is not best]
@@ -124,11 +127,18 @@ def verdict(craft, buy, money, unpriced=(), least=None, too_many=None, checked=T
 
 
 def steps_of(res, n=20):
-    """The costs of the played crafts at n + 1 even steps from the luckiest to the unluckiest: enough to add several crafts up (together). None: some gave up."""
+    """The costs of the played crafts in n groups from the luckiest to the unluckiest, the average of each: enough to add several crafts up (together). None: some gave up."""
     if not res.costs or res.done < res.runs:
         return None
     s = sorted(res.costs)
-    return [s[min(len(s) - 1, round(i / n * (len(s) - 1)))] for i in range(n + 1)]
+    parts = [s[len(s) * i // n:len(s) * (i + 1) // n] for i in range(n)]
+    return [sum(p) / len(p) for p in parts if p]
+
+
+def rough_steps(mean, n=20):
+    """steps_of for a craft whose plays weren't kept (a price saved by an older version): the usual shape of "try until it works"."""
+    x = [-math.log(1 - (i + 0.5) / n) for i in range(n)]
+    return [mean * v * n / sum(x) for v in x]
 
 
 def kept(res):
@@ -143,15 +153,8 @@ def together(crafts, fixed=0.0, plays=4000, seed=1):
     crafts: their steps_of. fixed: what is added to every total (bought items)."""
     if not crafts:
         return fixed, fixed
-    rng, out = random.Random(seed), []
-    for _ in range(plays):
-        t = fixed
-        for q in crafts:
-            x = rng.random() * (len(q) - 1)
-            i = min(int(x), len(q) - 2)
-            t += q[i] + (x - i) * (q[i + 1] - q[i])
-        out.append(t)
-    out.sort()
+    rng = random.Random(seed)
+    out = sorted(fixed + sum(rng.choice(q) for q in crafts) for _ in range(plays))
     return out[int(LOW * plays)], out[int(HIGH * plays)]
 
 

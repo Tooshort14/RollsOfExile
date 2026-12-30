@@ -151,6 +151,14 @@ check(first("27", {"chaos orb": 0.037}, 3600, "Old League", False, "New League")
       "without a choice it is the newest league")
 check(V["prices_league"].get() == "New League", V["prices_league"].get()); V["league_manual"].set(False); V["league"].set("L1"); V["prices_league"].set("L1")
 
+def route(cost, unknown=()):
+    """A played-out way to craft it that costs this much on average."""
+    r = m.GD.Result(None)
+    r.costs, r.based, r.done, r.runs, r.spent = [cost / 2] * 5 + [cost * 1.5] * 5, [1] * 10, 10, 10, cost * 10
+    r.uses, r.cost_unknown = {m.GD.BASE: 10}, set(unknown)
+    return r
+
+
 # many people write a decimal comma: "27,5" was read as 275, so every cost was ten times too low
 for text, want in (("27,5", 27.5), ("27.5", 27.5), ("1,234", 1234.0), ("1,234.5", 1234.5), ("1.234,5", 1234.5), (" 12 ", 12.0),
                    ("12,25", 12.25), ("0,04", 0.04), (30, 30.0), ("1,234,567", 1234567.0)):
@@ -183,10 +191,10 @@ V["chaos_per_div"].set("25"); V["orb_prices"].set("{}")
 a._pl_show(1, [{"kind": "Chaos", "tier": "Orb"}], {"uses": [3.0], "hits_after": [0.5], "p": 0.5, "trials": 100})
 check("prices 2 days old: press Get live prices" in last(a.pl_note), last(a.pl_note))
 a._g_seq, a._g_show_routes, a._pb_store_planner = 1, lambda *x: None, lambda R: None
-a._g_found(1, {"cheapest": NS(cost_unknown=set(), mean_cost=lambda: 1.0, kinds=lambda: set())})
+a._g_found(1, {"cheapest": route(1.0)})
 check("prices 2 days old: press Load prices" in last(a.g_status), last(a.g_status))
 V["prices_when"].set(str(NOW))
-a._g_found(1, {"cheapest": NS(cost_unknown=set(), mean_cost=lambda: 1.0, kinds=lambda: set())})
+a._g_found(1, {"cheapest": route(1.0)})
 check("old" not in last(a.g_status) and last(a.g_status).startswith("Done."), last(a.g_status))
 
 # a price nobody has is unknown, never free (owner's rule): the Craft planner counted a white base that isn't on the trade
@@ -194,11 +202,7 @@ check("old" not in last(a.g_status) and last(a.g_status).startswith("Done."), la
 class Now:
     def __init__(s, target=None, args=(), daemon=None): s.t, s.a = target, args
     def start(s): s.t(*s.a)
-
-
-def route(cost, unknown=()):
-    return NS(cost_unknown=set(unknown), mean_cost=lambda: cost, pct_cost=lambda q=0.9: cost * 2, uses={}, per_item=lambda n: 1.0,
-              steps={}, kinds=lambda: set())
+    def join(s): pass
 
 
 GD, shown = m.GD, {}
@@ -248,11 +252,10 @@ a._g_found(1, {"cheapest": route(3.0, ["Omen of Light"])})
 check("No price for: Omen of Light" in last(a.g_status) and "free" not in last(a.g_status), last(a.g_status))
 a.g_routes = R = {"cheapest": route(3.0), "part": route(5.0), "part_label": "T1 speed", "base_unknown": True}
 a._g_found(1, R)
-check("crafting from it: ≈ 5.0 div; rolling it yourself: At least 3.0 div. Which is cheaper depends" in last(a.g_status),
-      last(a.g_status))
+check([k for k, _r in m.CH.two(R)] == ["part"] and "the least it takes" in last(a.g_status), ("a white base without a price: the way from the magic base is the one that's known", last(a.g_status)))
 R["base_unknown"] = False
 a._g_found(1, R)
-check("Rolling it yourself is cheaper." in last(a.g_status) and "At least" not in last(a.g_status), last(a.g_status))
+check(m.CH.two(R)[0][0] == "cheapest" and "least" not in last(a.g_status) and last(a.g_status).startswith("Done."), last(a.g_status))
 
 # no route because the only essence that gives a stat has no price (1.0.1's two, on the day they came out): it says that, and not
 # that the stats don't fit together

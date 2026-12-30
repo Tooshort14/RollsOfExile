@@ -37,10 +37,9 @@ check(named([("A", [a1])]) == {} and PC.upgrade_map([], W) == {}, "nothing befor
 
 # ---------------------------------------------------------------- what it costs: only the extra work
 def res(spent, done, runs, costs, uses, unknown=()):
-    r = GD.Result(None) if False else NS(spent=spent, done=done, runs=runs, costs=costs, uses=uses, cost_unknown=set(unknown))
-    r.mean_cost = lambda: r.spent / r.done if r.done else float("inf")
-    r.per_item = lambda n: r.uses.get(n, 0) / r.done if r.done else 0.0
-    r.pct_cost = lambda q: sorted(r.costs)[min(len(r.costs) - 1, int(q * len(r.costs)))]
+    r = GD.Result(None)
+    r.spent, r.done, r.runs, r.costs, r.uses, r.cost_unknown = spent, done, runs, costs, uses, set(unknown)
+    r.based = [round(uses.get(GD.BASE, 0) / max(1, done))] * done
     return r
 up = PC.upgrade_cost(res(60.0, 10, 10, [6.0] * 10, {GD.BASE: 10, "Exalted Orb": 20}), 5.0, "early ring")
 check(abs(up["cost"] - 1.0) < 1e-9 and abs(up["bad"] - 1.0) < 1e-9 and up["uses"] == {"Exalted Orb": 2.0} and not up["unknown"] and up["again"] == 0, ("the item itself is paid in its own stage", up))
@@ -127,7 +126,7 @@ p = a._pb_price_of(late)
 check(p["up"]["cost"] == .5 and p["up"]["stage"] == "Campaign" and p["up"]["unknown"] == [] and sum(1 for k in seen if k.get("start")) == 1, p)
 check([k["start_repeat"] for k in seen if k.get("start")] == [True], "a dead end needs another one")
 lines = [t for t, _c in a._pb_price_lines(late)]
-check(any("Campaign" in t and "≈" in t for t in lines) and any("Cheapest: upgrade" in t for t in lines), lines)
+check(any("Campaign" in t and "on average more" in t for t in lines) and any("Cheapest: upgrade" in t for t in lines), lines)
 n = len(seen); a._pb_price_stage(only=gem); p = a._pb_price_of(gem)
 check(sum(1 for k in seen[n:] if k.get("start")) == 0 and PC.item_choice(p) == ("upgrade", 0.0) and any("keep it" in t for t, _c in a._pb_price_lines(gem)), ("no search for that", p))
 data, _rows = a._pb_saveup_data(a.pb.stage("Early maps"))
@@ -140,7 +139,7 @@ g0 = a._pb_upgrades()[id(gem)][1]; a._pb_store_price(a._pb_key(g0), dict(P(craft
 a._pb_store_price(a._pb_key(gem), dict(a._pb_price_of(gem), craft=8.0)); check(a._pb_worth(gem) == 3.0, ("the first one again, then nothing more", a._pb_worth(gem)))
 # a search that began with the player's own item isn't the price from scratch
 a.vars["g_base"].set(late.base); a.pb_sel = a.pb.stage("Early maps").items.index(late); was = a._pb_price_of(late)["craft"]
-fake = {"cheapest": res(30.0, 10, 10, [3.0] * 10, {"Exalted Orb": 10})}; a._g_best_key = lambda R: "cheapest"
+fake = {"cheapest": res(30.0, 10, 10, [3.0] * 10, {"Exalted Orb": 10})}; a._g_best = lambda R: R["cheapest"]
 a._pb_store_planner(dict(fake, own=True)); check(a._pb_price_of(late)["craft"] == was, "from your own item: not stored")
 a._pb_store_planner(dict(fake)); check(a._pb_price_of(late)["craft"] == 3.0, "from a white base: stored")
 # the planner's price belongs to a build item only while the planner holds exactly that item's stats: not after other stats, a share code, another level

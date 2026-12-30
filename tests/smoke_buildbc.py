@@ -202,15 +202,12 @@ class SyncThread:
     def start(self): self.t()
 
 
-class FakeRes:
-    def __init__(self, cost, bad):
-        self.c, self.b, self.cost_unknown = cost, bad, set()
-        self.uses = {"Exalted Orb": 40, m.GD.BASE: 2}
-        self.steps = {}
-    def mean_cost(self): return self.c
-    def pct_cost(self, q=0.9): return self.b
-    def per_item(self, n): return self.uses.get(n, 0) / 2
-    def kinds(self): return set(self.uses)
+def FakeRes(cost, bad):
+    """Ten played crafts: this much on average, and one in five as dear as `bad`."""
+    r = m.GD.Result(None)
+    r.costs, r.based, r.done, r.runs, r.spent = [(10 * cost - 2 * bad) / 8] * 8 + [bad] * 2, [1] * 10, 10, 10, 10 * cost
+    r.uses = {"Exalted Orb": 200, m.GD.BASE: 10}
+    return r
 
 
 routes_calls, searches = [], []
@@ -351,8 +348,8 @@ big, facts, summ, cheaper = a._g_buy_info(rares[0])
 check(big.startswith("≈ 2.0 div") and ("Sellers", "6") in facts and cheaper and "cheapest sellers" in summ,
       (big, facts, summ, cheaper))
 check("_g_buy_card" in inspect.getsource(m.App._g_draw_routes), "the 4th card is drawn with the routes")
-for strip in (False, True):
-    a._g_buy_card(rares[0], 3, strip=strip)                  # draws without errors as a card and as a strip
+for kind in ("", "not", "craft"):
+    a._g_buy_card(rares[0], 2, kind)                  # draws without errors whatever the answer is
 a.g_routes = None
 big, facts, summ, cheaper = a._g_buy_info(rares[0]); allp[key].update(buy=None, sellers=0, listed=None, why_buy="trade site busy (x)"); a.vars["pb_prices"].set(json.dumps(allp))
 big, facts, summ, cheaper = a._g_buy_info(rares[0]); check(("Sellers", "?") in facts and ("Listed", "?") in facts and "busy" in summ, ("not asked isn't 0 sellers", facts))

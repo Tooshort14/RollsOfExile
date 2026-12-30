@@ -6318,15 +6318,17 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             plus = " + " + ", ".join(bases if x == f"white {base}" else x for x in res["unknown"][:2]) + " (no price)" if res["unknown"] else ""
             say(self._g_money(res["craft"]) + plus, ORANGE if plus else TEXT, ("Segoe UI Semibold", 10 if plus else 16), (0, 0))
             say("on average, an estimate")
-            say("Unlucky: " + ("unknown without that price" if plus else f"{self._g_money(res['bad'])} (9 in 10 cost less)" if res["bad"] is not None else
-                               "very swingy, some runs cost far more"), TEXT)
+            if not plus:
+                say("Some crafts cost far more." if res["bad"] is None else f"Usually {CH.amounts(res['low'], res['bad'], self._g_round)}: 8 in 10 crafts cost between these two."
+                    if res.get("low") is not None else f"Unlucky: {self._g_money(res['bad'])} (9 in 10 cost less)", TEXT)
             if many and res["lack"]:
                 say(res["lack"], ORANGE)
             if white and many and not plus:
                 few = white["sellers"] < TR.MIN_SELLERS
                 say(f"With {bases}, {self._g_money(white['low'])} each" + (f" from only {self._sellers(white['sellers'])}: not a market price." if few else ": the cheapest sellers' price." if many >= 20 else "."), ORANGE if few else MUTED)
-                if PC.short_of_bases({"bases": many, "base_listed": res.get("base_listed")}):
-                    say(f"Only {res['base_listed']:,} of them {'are' if res['base_listed'] != 1 else 'is'} for sale now.", ORANGE)
+                warn = CH.base_warning(many, res.get("most") or many, res.get("base_listed"))
+                if warn:
+                    say("⚠ " + warn, ORANGE)
             tight = [st for st in row["keep"] if st.tight]
             if tight:
                 say(f"Not counted: Divine Orbs until it rolls high enough, {tight[0].at_least}.", ORANGE)
@@ -12134,7 +12136,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                     post(lambda h=head: self.pb_price_lbl.config(text=h + "the same with every stat one tier lower...", fg=MUTED))
                     low = self._craft_cost(job["near"], price, base_div, ess)
                     if low["craft"] is not None and low["craft"] < res["craft"]:
-                        res["near"] = {k: low[k] for k in ("craft", "bad", "unknown", "bases")}
+                        res["near"] = {k: low.get(k) for k in ("craft", "low", "bad", "unknown", "bases")}
                 up = job.get("up")
                 if up and not self._pb_stop:
                     post(lambda h=head, s=up["stage"]: self.pb_price_lbl.config(
@@ -12384,7 +12386,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         bp.grid(row=7, column=1, sticky="w", padx=(10, 0), pady=(10, 3))
         pc = ttk.Frame(left, style="Card.TFrame")
         pc.grid(row=8, column=0, columnspan=3, sticky="w", pady=(4, 0))
-        ttk.Checkbutton(pc, text="Also price a part-done magic base at", variable=self.vars["g_part"]).pack(side="left")
+        ttk.Checkbutton(pc, text="Also price a magic base that has the rarest stat, at", variable=self.vars["g_part"]).pack(side="left")
         ttk.Entry(pc, textvariable=self.vars["g_part_price"], width=6).pack(side="left", padx=(6, 4))
         tk.Label(pc, text="ex", bg=CARD, fg=MUTED, font=("Segoe UI", 9)).pack(side="left")
         InfoIcon(pc, "A magic base that already has the hardest must-have stat (bought on the trade site). The "
@@ -12912,25 +12914,21 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             return [("Craft or buy: not priced yet.", MUTED)]
         out = []
         if PC.craft_known(p):
-            bad = f" · bad run {self._g_money(p['bad'])}" if p.get("bad") is not None else " · bad run: very swingy"
-            out.append((f"Craft {self._g_money(p['craft'])}{bad}", TEXT))
-            few = PC.short_of_bases(p)
-            if few or (p.get("bases") or 0) >= 20:
-                out.append((f"That takes about {p['bases']:,.0f} white bases" + (f", and only {p['base_listed']:,} {'are' if p['base_listed'] != 1 else 'is'} for sale" if few else
-                                                                                 ", counted at the price of the cheapest sellers"), ORANGE if few else MUTED))
+            out.append((f"Craft: {self._pb_range(p, p['craft'])}", TEXT))
+            warn = CH.base_warning(p.get("bases") or 0, p.get("most") or (p.get("bases") or 0), p.get("base_listed"))
+            if warn:
+                out.append(("⚠ " + warn, ORANGE))
             low = p.get("near")
             if low and not low["unknown"]:
-                bad = f" · bad run {self._g_money(low['bad'])}" if low.get("bad") is not None else ""
-                out.append((f"Every stat one tier lower: {self._g_money(low['craft'])}{bad}", ACCENT))
+                out.append((f"With every stat one tier lower: {self._pb_range(low, low['craft'])}", ACCENT))
             if p.get("base_few") and any(x.endswith(" (white)") for x in p.get("uses") or ()):
                 out.append((f"The white base is from only {self._sellers(p['base_few'])}: rough", ORANGE))
         elif p.get("craft") is not None:
-            out.append((f"Craft {self._g_money(p['craft'])} + unknown ({', '.join(p['unknown'][:2])} has no price)",
-                        ORANGE))
+            out.append((f"Craft: at least {self._g_money(p['craft']).replace('≈ ', '')} ({', '.join(p['unknown'][:2])} has no price)", ORANGE))
         else:
             out.append((f"Craft: unknown ({p.get('why_craft') or 'not worked out'})", ORANGE))
         if PC.buy_known(p):
-            out.append((f"Buy {self._g_money(p['buy'])} · {p['sellers']} sellers", TEXT))
+            out.append((f"Buy: {self._g_money(p['buy']).replace('≈ ', 'about ')} ({p['sellers']} sellers)", TEXT))
         elif p.get("buy") is not None:
             out.append((f"Buy: unknown, only {p['sellers']} seller{'s' if p['sellers'] != 1 else ''} "
                         f"({self._g_money(p['buy'])} isn't a market price)", ORANGE))
@@ -12941,21 +12939,31 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             if PC.upgrade_known(p) and not up["cost"] and not up["uses"]:
                 out.append((f"The one from {up['stage']} has it all: keep it", TEXT))
             elif PC.upgrade_known(p):
-                bad = f" · bad run {self._g_money(up['bad'])}" if up.get("bad") is not None else " · bad run: very swingy"
-                out.append((f"Upgrade the one from {up['stage']}: {self._g_money(up['cost'])} more{bad}. It has to be item level "
-                            f"{up['ilvl']}+", TEXT))
+                out.append((f"Upgrade the one from {up['stage']}: {self._pb_range(up, up['cost'])} more. It has to be item level {up['ilvl']}+", TEXT))
             else:
                 why = f"price {up['stage']} first, then this again" if any(x.startswith("another ") for x in up["unknown"]) else \
                     ", ".join(up["unknown"][:2]) + " has no price"
                 out.append((f"Upgrade the one from {up['stage']}: unknown ({why})", ORANGE))
         how, _c = PC.item_choice(p)
         if how == "upgrade":
-            out.append(("Cheapest: upgrade" if up["cost"] or up["uses"] else "Cheapest: keep it", GREEN))
+            out.append(("Cheapest: upgrade it" if up["cost"] or up["uses"] else "Cheapest: keep it", GREEN))
         elif how and PC.buy_known(p) and p.get("craft") is not None:
-            out.append(("Cheaper to buy" if how == "buy" else "Cheaper to craft", GREEN))
+            kind, head, _why = CH.verdict(p["craft"], p["buy"], self._g_money, p["unknown"], too_many=p["bases"] if (p.get("bases") or 0) > 1.25 * SV.FAR else None)
+            if kind != "unknown":
+                out.append((head, ORANGE if kind == "not" else GREEN))
         elif how and PC.upgrade_known(p):
-            out.append(("Cheapest: start over" if how == "craft" else "Cheaper to buy", GREEN))
+            out.append(("Cheapest: start over" if how == "craft" else "Buying is cheaper", GREEN))
         return out
+
+    def _pb_range(self, way, mean):
+        """What one item of the build costs to craft: "2.1 to 14 div, about 5.7 div on average". way: its saved numbers, with "low" and "bad" as the two ends (older ones have no low)."""
+        about = self._g_money(mean).replace("≈ ", "about ")
+        if way.get("bad") is None:
+            return about + " on average, but some crafts cost far more"
+        if way.get("low") is None:
+            return about + f", up to {self._g_round(way['bad']).replace('≈ ', '')} when you're unlucky"
+        both = CH.amounts(way["low"], way["bad"], self._g_round)
+        return about + " on average" if both.startswith("about ") else both + f", {about} on average"
 
     def _pb_money2(self, div):
         """'≈ 12.4 div (≈ 4,100 ex)': a total in Divine and Exalted Orbs at today's rate."""
@@ -13014,13 +13022,11 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             row("Total", "unknown: click Price this stage. Nothing is counted as free.", MUTED)
         else:
             unk = len(t["unknown"])
-            row("Cheapest mix", total(t["mix"], unk), ACCENT)
+            row("On average", total(t["mix"], unk) + (", with the cheaper of the two for every item" if unk < many else ""), ACCENT)
             if t["swingy"]:
-                row("Bad run", "very swingy: " + ", ".join(t["swingy"]) + " can't be bounded (some runs cost far "
-                                                                          "more than the average)", ORANGE)
-            else:
-                row("Bad run", total(t["mix_bad"], unk) + ("  (if every craft goes badly: each one alone costs "
-                                                           "less 9 times in 10)" if unk < many else ""))
+                row("Usually", "unknown: " + ", ".join(t["swingy"]) + " can cost far more than the average", ORANGE)
+            elif unk < many:
+                row("Usually", f"{CH.amounts(t['low'], t['high'], self._g_round)}. 8 in 10 times the whole stage costs between these two" + (f" (+ {unk} item{'s' if unk != 1 else ''} unknown)" if unk else ""))
             ca, cu = t["craft_all"]
             ba, bu = t["buy_all"]
             row("Craft all", total(ca, len(cu)))
@@ -14018,7 +14024,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         elif way == "lowil":
             lv, lpx, _hit = R["lowil_info"]
             text(f"Starts from item level {lv}+ bases ({lpx:.1f} ex each). Not every top tier can come on them, but they cost a lot less.", pady=(8, 0))
-        warn = CH.base_warning(res, R.get("base_listed") if way in ("cheapest", "easiest") else None)
+        warn = CH.base_warning(mean, hi, R.get("base_listed") if way in ("cheapest", "easiest") else None)
         if warn:
             text("⚠ " + warn, ORANGE, ("Segoe UI", 9), pady=(8, 0))
         fill = tk.Frame(inner, bg=CARD)
@@ -14340,7 +14346,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
     def _g_short(self, name, long=False):
         if name == GD.BASE:
             if getattr(self, "_g_part_view", False):
-                return "part-done bases" if not long else "Part-done magic base"
+                return "magic bases" if not long else "Magic base that has the stat"
             return "white bases" if not long else "White base"
         return name
 

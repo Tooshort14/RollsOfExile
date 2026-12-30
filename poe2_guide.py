@@ -2139,7 +2139,7 @@ def short_lines(st):
     if "short" in st:
         return st["short"]
     out = [x for x in st["lines"] if x[0] not in BASICS + ("note", "option")]
-    return out or [x for x in st["lines"] if x[0] == "note"][:1]
+    return out or [x for x in st["lines"] if x[0] not in BASICS][:1]
 
 
 def plain(label):
@@ -2209,7 +2209,7 @@ def guide(res, base_name, ilvl, start_label=None):
         if start_label:
             title = f"Buy magic {base_name} bases that already have {start_label} (item level {ilvl} or higher)"
             low = [("note", "With nothing else on it that you'd have to remove. The steps below start from it."),
-                   ("basics", "A part-done base: someone already rolled that stat, so you skip that step.")]
+                   ("basics", "Someone else already rolled that stat, so you skip that step.")]
         else:
             title = f"Buy white {base_name} bases, item level {min(need, ilvl)} or higher"
             low = low + [("basics", "White is normal rarity. A failed base can't be wiped in PoE2: put it aside.")]

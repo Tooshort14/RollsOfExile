@@ -17,6 +17,7 @@ import xml.etree.ElementTree as ET
 
 from poe2_affixes import data_slots, template, ladders, req_text
 from poe2_build import MOST, decode
+import poe2_choice as CH
 
 UA = "RollsOfExile/{ver} (+https://github.com/Tooshort14/RollsOfExile)"
 POBB_RAW = "https://pobb.in/{id}/raw"
@@ -847,7 +848,7 @@ def buy_known(p):
     return bool(p) and p.get("buy") is not None and p.get("sellers", 0) >= MIN_SELLERS
 
 
-COUNTING = "29 Dec 2026"          # part of every saved price: a new date when prices are worked out another way, and the old ones are asked for again
+COUNTING = "30 Dec 2026"          # part of every saved price: a new date when prices are worked out another way, and the old ones are asked for again
 
 
 NEAR_FROM = 3.0          # Divine Orbs: from this cost on the same item with every stat one tier lower is worked out too
@@ -897,8 +898,8 @@ def save_up(rows):
     crafts cost less) in Divine Orbs, unknown (unpriced currencies or base), uses {currency: count}, buy and
     sellers. Done items are left out. An item with no known price is listed in unknown and never counted as 0.
     An upgrade of an earlier stage's item (up) counts only the extra work: that item is paid in its own stage.
-    Returns {mix, mix_bad, buy_in_mix, currencies, craft_all: (div, unknown labels), buy_all, unknown, done, upgrades: [(label, stage)]}."""
-    out = {"mix": 0.0, "mix_bad": 0.0, "buy_in_mix": 0.0, "currencies": {}, "unknown": [], "done": [], "swingy": [], "upgrades": []}
+    Returns {mix, mix_bad, low and high (8 in 10 times the whole mix costs between them), buy_in_mix, currencies, craft_all: (div, unknown labels), buy_all, unknown, done, upgrades: [(label, stage)]}."""
+    out = {"mix": 0.0, "mix_bad": 0.0, "buy_in_mix": 0.0, "currencies": {}, "unknown": [], "done": [], "swingy": [], "upgrades": [], "plays": []}
     ca, cu, ba, bu = 0.0, [], 0.0, []
     for label, p, done in rows:
         if done:
@@ -928,9 +929,11 @@ def save_up(rows):
                 out["swingy"].append(label)
             else:
                 out["mix_bad"] += way["bad"]
+            out["plays"].append(way.get("q") or CH.rough_steps(cost))
             for n, c in (way.get("uses") or {}).items():
                 out["currencies"][n] = out["currencies"].get(n, 0) + c
     out["craft_all"], out["buy_all"] = (ca, cu), (ba, bu)
+    out["low"], out["high"] = CH.together(out.pop("plays"), out["buy_in_mix"])               # 8 in 10 times the whole mix costs between these two
     return out
 
 
@@ -1018,7 +1021,9 @@ def upgrade_cost(r, worth, name, base="base"):
         uses[f"{name} (another one)"] = again
         if worth is None:
             unknown.append(f"another {name}")
-    return {"cost": max(0.0, r.mean_cost() - (worth or 0.0)), "bad": max(0.0, bad - (worth or 0.0)) if bad != float("inf") else None,
+    less = lambda x: max(0.0, x - (worth or 0.0))
+    lo, q = CH.span(r)[0], CH.steps_of(r)
+    return {"cost": less(r.mean_cost()), "low": less(lo) if lo is not None else None, "bad": less(bad) if bad != float("inf") else None, "q": q and [float(f"{less(x):.4g}") for x in q],
             "unknown": unknown, "uses": uses, "again": again}
 
 

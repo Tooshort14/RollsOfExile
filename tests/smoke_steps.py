@@ -86,13 +86,16 @@ check({"trans", "aug", "regal", "done", "reveal"} <= kinds, kinds); print("step 
 pol, res, base = plan("Body Armours", BODY, mtier="Greater", rtier="Greater", omens=False, fix="chaos", forge="Greater"); g = {s["id"]: s for s in G.guide(res, base, 82)}
 if {"forge", "chaos", "exalt"} <= set(g):
     ex, fo, ch = (" ".join(t for _k, t in seen(g[k])) for k in ("exalt", "forge", "chaos")); n = lambda k: f"step {g[k]['n']}"
-    check(f"all 6 modifier slots full, with junk: {n('forge')}" in ex and f"only the side you need is full: {n('chaos')}" in ex and "No room left" not in ex, ex)
+    check(f"all 6 modifier slots full, some unwanted: {n('forge')}" in ex and f"only the side you need is full: {n('chaos')}" in ex and "No room left" not in ex, ex)
     check(f"all stats on: {n('done')}" in fo and "new base" in fo, fo); check(f"All 6 modifier slots full: {n('forge')} instead." in ch, ch)
 else: check(False, ("no such steps", sorted(g)))
 
 # ---- the page: the switch, and a link to buy the base
 check(m.DEFAULTS["g_basics"] is False and "g_basics" not in a.G_PLAN, "the basics are off at first, and Start over leaves the switch alone")
-V["g_basics"].set(False); check([k for k, _t in a._g_lines(by["aug"])] == [k for k, _t in seen(by["aug"])] and a._g_lines(by["intro"]) == [], "off: short")
+V["g_basics"].set(False); check(a._g_lines(by["aug"]) == G.short_lines(by["aug"]) and 0 < len(a._g_lines(by["aug"])) < len(by["aug"]["lines"]) and a._g_lines(by["intro"]) == [], "off: short")
+check(not any(k in G.BASICS + ("note", "option") for k, _t in a._g_lines(by["aug"])) and all(G.short_lines(s) for s in steps if s["id"] not in ("intro", "buy")), "every step keeps what to do")
+a._g_show_routes = lambda: None; a._g_more("aug"); check(a._g_lines(by["aug"]) == by["aug"]["lines"] and a._g_lines(by["regal"]) == G.short_lines(by["regal"]), "More: this step only")
+a._g_more("aug"); check(a._g_lines(by["aug"]) == G.short_lines(by["aug"]), "Less")
 V["g_basics"].set(True); check(a._g_lines(by["aug"]) == by["aug"]["lines"] and a._g_lines(by["intro"]), "on: all of it"); V["g_basics"].set(False)
 opened = []; a._open_url = lambda u, ask=True: opened.append(u); V["league"].set("Test League"); a.g_routes = {"base": "Warlord Cuirass", "ilvl": 82, "cls": "Body Armours"}
 buy = by["buy"]; check(buy["ilvl"] == 82, buy); a._g_buy_base(buy); q = json.loads(urllib.parse.unquote(opened[0].split("q=")[1])); f = q["query"]["filters"]

@@ -75,8 +75,11 @@ class Site:
     def patient(s, *x, **k): return s
 site = a._g_trade = Site(); a.pb = a.pb_sel = None; shows = []; a._g_show_routes = lambda: shows.append(1)
 V["orb_prices"].set(json.dumps({"chaos orb": 0.04, "sovereign iron": 0.1})); V["chaos_per_div"].set("25"); V["ex_per_chaos"].set("10"); V["league"].set("L"); V["g_start"].set("white"); V["g_ilvl"].set(82)
-a.g_routes = {"cheapest": NS(mean_cost=lambda: 12.0), "same": {}}
-def plan(*rows, need=1): a.guide_set("Bows", list(rows), "Warmonger Bow" if "Warmonger Bow" in P.data["Bows"] else next(iter(P.data["Bows"])), "", need); a.g_routes = {"cheapest": NS(mean_cost=lambda: 12.0), "same": {}}
+def made(cost):
+    r = G.Result(None); r.costs, r.based, r.done, r.runs, r.spent, r.uses = [cost] * 5, [1] * 5, 5, 5, 5 * cost, {G.BASE: 5}
+    return r
+a.g_routes = {"cheapest": made(12.0)}
+def plan(*rows, need=1): a.guide_set("Bows", list(rows), "Warmonger Bow" if "Warmonger Bow" in P.data["Bows"] else next(iter(P.data["Bows"])), "", need); a.g_routes = {"cheapest": made(12.0)}
 plan((speed, 2, "Must have"), (phys, 2, "Must have"))
 check(not site.asked, "choosing stats asks nobody"); big, facts, text, cheaper = a._g_buy_info(None); check(big == "not checked" and not cheaper and not site.asked, (big, text))
 a._g_buy_check(); check(len(site.asked) == 1, "one click, one question")
@@ -85,7 +88,7 @@ q = site.asked[0]; lowest = lambda f, t: float(re.search(r"\(?(\d+)", f.tiers[t]
 check(filt(q) == {sid["#% increased Attack Speed (Local)"]: lowest(speed, "T2"), sid["#% increased Physical Damage (Local)"]: lowest(phys, "T2")}, (filt(q), "both stats at the lowest roll he takes"))
 check(q["query"]["filters"]["misc_filters"]["filters"]["corrupted"] == {"option": "false"}, q)
 big, facts, text, cheaper = a._g_buy_info(None); check("4.0 div" in big and cheaper and ("Sellers", "3") in facts and shows, (big, facts, text))
-check("ask" in text.lower() and "check" in text.lower(), text)
+check("cheapest sellers ask" in text, text)
 site.rows = site.rows[:1]; a._g_buy_check(); big, facts, text, cheaper = a._g_buy_info(None); check(big == "unknown" and not cheaper and "1 seller" in text, ("one seller isn't a market price", big, text))
 site.rows = []; a._g_buy_check(); big, _f, text, cheaper = a._g_buy_info(None); check(big == "unknown" and not cheaper and "nobody" in text, (big, text))
 site.err = TR.RateLimited("in 5 min"); a._g_buy_check(); big, _f, text, cheaper = a._g_buy_info(None); check(big == "unknown" and "busy" in text and not cheaper, (big, text))

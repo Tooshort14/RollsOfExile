@@ -236,8 +236,9 @@ check(abs(a._g_ex_to_div(500) - 0.5) < 1e-9, "exalted -> divine")
 a.g_status = Lbl()
 import threading as _th
 class SyncThread:
-    def __init__(self, target=None, daemon=None): self.t = target
-    def start(self): self.t()
+    def __init__(self, target=None, args=(), daemon=None): self.t, self.a = target, args
+    def start(self): self.t(*self.a)
+    def join(self): pass
 real = m.threading.Thread
 m.threading.Thread = SyncThread
 a.after = lambda ms_, fn=None, *x: fn() if fn else None
@@ -247,7 +248,7 @@ a._g_find()
 m.threading.Thread = real
 m.GD.best_routes = orig
 check(a.g_routes and a.g_routes.get("cheapest"), a.g_status.kw)
-check(a.vars["g_route"].get() in ("cheapest", "safest", "simplest"), "a route picked")
+check(a.vars["g_route"].get() in ("cheapest", "easiest"), "a route picked")
 a._g_show_routes()
 check(a.g_steps_list and a.g_steps_list[0]["id"] == "intro" and a.g_steps_list[1]["id"] == "buy", "steps shown")
 # share code round trip
@@ -773,17 +774,16 @@ MOD.GD.best_routes = lambda *x, **k: orig(*x, **dict(k, screen_runs=10, final_ru
 a._g_find()
 MOD.threading.Thread = real
 MOD.GD.best_routes = orig
-check(a.g_routes.get("lowil") and a.g_routes["lowil"].policy.pool.ilvl == lo8 and
-      f"Item level {lo8}+ bases" in a.g_status.kw.get("text", ""), a.g_status.kw.get("text"))
-bk_ = a._g_best_key(a.g_routes)
-check(a.vars["g_route"].get() == bk_ and a.g_routes[bk_].mean_cost() <= a.g_routes["cheapest"].mean_cost(),
+check(a.g_routes.get("lowil") and a.g_routes["lowil"].policy.pool.ilvl == lo8, a.g_status.kw.get("text"))
+bk_ = MOD.CH.two(a.g_routes)[0][0]
+check(a.vars["g_route"].get() == "cheapest" and a._g_picked() is a.g_routes[bk_] is a._g_best(a.g_routes) and a.g_routes[bk_].mean_cost() <= a.g_routes["cheapest"].mean_cost(),
       ("a new search shows the cheapest route first", bk_))
 # a base price he typed, and no rate to turn it into Divine Orbs: unknown, not free
 MOD.threading.Thread = SyncThread; MOD.GD.best_routes = lambda *x, **k: orig(*x, **dict(k, screen_runs=10, final_runs=30))
 found_, a.g_routes = a.g_routes, {}
 a.vars["g_base_price"].set("20"); a.vars["ex_per_chaos"].set(""); a._g_find()
 check(a.g_routes.get("base_unknown") and any("rate" in n_ for n_ in a.g_routes["notes"]), ("typed, but no rate", a.g_routes.get("base_unknown"), a.g_routes.get("notes"), a.g_status.kw.get("text")))
-a.vars["ex_per_chaos"].set(_epc); a.vars["g_base_price"].set(""); a.g_routes = found_; MOD.threading.Thread = real; MOD.GD.best_routes = orig; a.vars["g_route"].set(bk_)
+a.vars["ex_per_chaos"].set(_epc); a.vars["g_base_price"].set(""); a.g_routes = found_; MOD.threading.Thread = real; MOD.GD.best_routes = orig; a.vars["g_route"].set("cheapest")
 st_p = G.guide(a.g_routes["part"], b8, il8, start_label="Life") if a.g_routes.get("part") else None
 check(st_p is None or any(x_["id"] == "buy" and "magic" in x_["title"] and "Life" in x_["title"] for x_ in st_p),
       "part-done route buys magic bases with the stat")
@@ -798,8 +798,7 @@ MOD.threading.Thread = real
 MOD.GD.best_routes = orig
 check(a.vars["g_base_price"].get() == "2", ("white base price filled in", a.vars["g_base_price"].get()))
 check(a.vars["g_base_auto"].get() == "2", "remembered as looked up (refreshed next time, kept after a restart)")
-check(a.g_routes and a.g_routes.get("part") and "Buying a magic base" in a.g_status.kw.get("text", ""),
-      a.g_status.kw.get("text"))
+check(a.g_routes and a.g_routes.get("part") and a.g_routes["part_label"] and a.g_routes["part_div"] > 0, ("a magic base that already has the stat is priced, too", a.g_status.kw.get("text")))
 # the work cap holds even before 30 runs (a 6-stat goal used to hang "Trying essence plans" for many minutes)
 import time as _time
 _ap = AX.ModPool(); _vb = next(b_ for b_ in _ap.data["Body Armours"] if "Vile Robe" in b_)
