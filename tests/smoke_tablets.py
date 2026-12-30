@@ -243,6 +243,11 @@ check(len(asked) == 2 and a.ch_got["Mageblood"] == {"n": 2, "text": "Rarity: Uni
 a.vars["orb_prices"].set(json.dumps({"orb of transmutation": 0.0001, "regal orb": 0.001})); check(a._orbs_cost({"trans": 100, "regal": 10, "exalt": 5, "alch": 0}) == "100 Transmutation, 10 Regal, 5 Exalted: about 20 ex (estimate)", a._orbs_cost({"trans": 100, "regal": 10, "exalt": 5, "alch": 0}))
 check("price unknown" in a._orbs_cost({"alch": 3}) and a._orbs_cost({"alch": 0}) == "", "no price: unknown, not free")
 
+# the Ready check knows both pages
+a.vars["tb_mode"].set("stash"); check(a._ready_spots("tb")[0] == [] and len(a._ready_spots("tb")[1]) == 3 and a._ready_spots("ch")[0] == [], (a._ready_spots("tb"), a._ready_spots("ch")))
+kept, a.cho_cells["inventory"] = a.cho_cells["inventory"], set(); check("Find my orbs" in a._ready_spots("ch")[0], a._ready_spots("ch")); a.cho_cells["inventory"] = kept
+check(set(m.ReadyCheck.PAGES) >= {"tb", "ch"} and a._ready_facts("tb")[0]["cells"] == 3, "and has a window for them")
+
 # ---------------------------------------------------------------- settings
 a._set_status = old_status; a.vars["ch_max"].set(77); a.tbo_cells["inventory"] = {(4, 1)}; a._save_config(quiet=True); saved = json.load(open(m.CONFIG_FILE))
 check(saved["ch_max"] == 77 and saved["tbo_cells_inventory"] == [[4, 1]] and "ch_cells_quad" in saved and saved["tb_type"] == "Ritual Tablet", "kept")
