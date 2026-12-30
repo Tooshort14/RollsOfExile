@@ -13751,6 +13751,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                                     "price is rough (not a market price yet).")
         except TR.RateLimited as e:
             fail = f"Trade site busy ({e})"
+        except TR.TooComplex:
+            fail = TR.SMALL[:1].upper() + TR.SMALL[1:]
         except Exception as e:
             fail = f"The trade site didn't answer ({type(e).__name__}: {str(e)[:60]})"
         if fail and want_base and not known:       # 500 ex at this item level says nothing when the level below wasn't asked

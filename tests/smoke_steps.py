@@ -86,8 +86,8 @@ check({"trans", "aug", "regal", "done", "reveal"} <= kinds, kinds); print("step 
 pol, res, base = plan("Body Armours", BODY, mtier="Greater", rtier="Greater", omens=False, fix="chaos", forge="Greater"); g = {s["id"]: s for s in G.guide(res, base, 82)}
 if {"forge", "chaos", "exalt"} <= set(g):
     ex, fo, ch = (" ".join(t for _k, t in seen(g[k])) for k in ("exalt", "forge", "chaos")); n = lambda k: f"step {g[k]['n']}"
-    check(f"all 6 lines full, with junk: {n('forge')}" in ex and f"only the side you need is full: {n('chaos')}" in ex and "No room left" not in ex, ex)
-    check(f"all stats on: {n('done')}" in fo and "new base" in fo, fo); check(f"All 6 lines full: {n('forge')} instead." in ch, ch)
+    check(f"all 6 modifier slots full, with junk: {n('forge')}" in ex and f"only the side you need is full: {n('chaos')}" in ex and "No room left" not in ex, ex)
+    check(f"all stats on: {n('done')}" in fo and "new base" in fo, fo); check(f"All 6 modifier slots full: {n('forge')} instead." in ch, ch)
 else: check(False, ("no such steps", sorted(g)))
 
 # ---- the page: the switch, and a link to buy the base

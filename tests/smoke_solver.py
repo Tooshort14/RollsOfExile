@@ -100,6 +100,8 @@ for name, spec in (("gloves", GLOVE), ("belt", BELT)):
     ids = [s["id"] for s in steps]; words = " ".join(t for s in steps for _k, t in s["lines"]) + " ".join(s["title"] for s in steps) + " ".join(n for s in steps for n in s["uses"])
     check(ids[0] == "intro" and "buy" in ids and "done" in ids and len(ids) == len(set(ids)) and [s["n"] for s in steps[1:]] == list(range(1, len(steps))), ids)
     check(GD.summary(new) and AP.plain_steps(steps), "in short")
+    odd = [t for s in steps for _k, t in s["lines"] + [("", s["title"])] if any(x in f" {t} ".lower() for x in (" line ", " lines ", " line:", "the bin", " bin ", "still missing", "room for", "with room", " dear "))]
+    check(not odd, (name, "words that nobody but the app uses", odd[:4]))
     missing = [n for n in new.uses if n != GD.BASE and new.per_item(n) >= .05 and n not in words]
     check(not missing, (name, "used but not in the steps", missing))
     print(f"  {name}: {new.mean_cost():,.0f} Exalted calculated, {old['cheapest'].mean_cost():,.0f} with the best recipe ({time.time() - t0:.0f}s)")
@@ -170,7 +172,7 @@ for _ in range(4000):
         it = GD.new_item()
 check(bone is not None, "the Echoes are worth it here")
 say = e.policy.words(act, bone)
-check("Omen of Abyssal Echoes active" in say and "first three" in say and "eroll" in say and "second three" in say and "Chaos" in say, say)
+check("Omen of Abyssal Echoes active" in say and "first three" in say and "eroll" in say and "the new three" in say and "Chaos" in say, say)
 again = e.policy._again(e.policy._before(bone), GD.unrevealed(bone)[5], bone["bone"])
 opts = GD.reveal_options(Pe, e.policy._before(bone), GD.unrevealed(bone)[5], *bone["bone"], random.Random(3))
 took = e.policy.choose_reveal(opts, bone, False)
@@ -186,6 +188,17 @@ check(r60.uses.get("Gnawed Collarbone") and " to 64" in buy["title"] and buy["il
 import poe2_trade as TR
 check(TR.base_query("X", 60, 64)["query"]["filters"]["misc_filters"]["filters"]["ilvl"] == {"min": 60, "max": 64} and TR.base_query("X", 60)["query"]["filters"]["misc_filters"]["filters"]["ilvl"] == {"min": 60}, "the trade search, too")
 check(all(what.strip() and not what.rstrip().endswith(":") for x in (new, r60, mine) for what, _how, _odds in AP.plain_steps(GD.guide(x, "Heavy Belt", 71))), "no step without words")
+pol_, log_, st_ = r60.policy, r60.policy.log, "a stage"                      # one that is never worth another orb: said once, not six times in other words
+pol_.log = {("in", st_): 90, ("bin", st_): 90, ("sit", st_, 1, ()): 50, ("sit", st_, 2, ()): 40}; got = pol_._rare_lines(st_, r60); pol_.log = log_
+check([k for k, _t in got] == ["when", "miss"] and "Throw all of these away" in got[1][1], got)
+# ---- the game's words: modifier, prefix, suffix, open (the owner, 29 Dec 2026: "with an unwanted line", "with room only for a prefix" are confusing)
+told = pol_._told
+check(told((1, 1, 0, 1, 0, False)) == "You still need a prefix and a suffix, but only a prefix is open" and told((1, 0, 0, 1, 0, False)) == "You still need a prefix, and one is open"
+      and told((0, 2, 0, 0, 0, False)) == "You still need 2 suffixes, but no suffix is open" and told((1, 1, 0, 0, 0, True)) == "You still need a prefix and a suffix, but no prefix or suffix is open, and a modifier on it blocks one of your stats"
+      and told((2, 1, 0, 2, 1, False)) == "You still need 2 prefixes and a suffix, and all of them are open" and told((2, 1, 0, 1, 1, False)) == "You still need 2 prefixes and a suffix, but only a prefix and a suffix are open"
+      and told((0, 0, 1, 0, 0, False)) == "You still need one more of the 'Any of' stats" and told((1, 1, 0, 1, 1, False)) == "You still need a prefix and a suffix, and both are open", [told(x) for x in ((1, 1, 0, 1, 0, False), (2, 1, 0, 2, 1, False))])
+check(pol_._use(()) == "throw it away" and pol_._use(("Greater Exalted Orb",)) == "use a Greater Exalted Orb" and pol_._use(("Exalted Orb", "Omen of Dextral Exaltation")) == "use an Exalted Orb with the Omen of Dextral Exaltation active"
+      and pol_._use((GD.forge_material(pol_.cls, "Greater"),)).startswith("mark every unwanted modifier with "), pol_._use(("Exalted Orb", "Omen of Dextral Exaltation")))
 low.clear(); low.update(flux)
 
 # ---- progress can stop it

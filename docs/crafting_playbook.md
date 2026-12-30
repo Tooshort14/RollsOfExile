@@ -103,7 +103,7 @@ Fractured. An item that already has a Fractured modifier can't be Forgemarked, s
 | Amulet or Ring | Vermilion Gold | Auric Gold | Eternal Gold |
 | Jewel | Raw Bloodstone | - | - |
 - **Upgrading Forgemarks** (Acts 1-2, items up to item level 35): Sanguar Resin (weapon/quiver), Sanguar Thread
-  (armour/belt), Sanguar Oil (amulet/ring). The marked modifier goes up one tier instead of rerolling.
+  (armour/belt), Sanguar Oil (amulet/ring). The marked modifier goes up one tier instead of rerolling. One material for each marked modifier, as with the others.
 - **Bloodmarks** (Bloodvials): replace a suffix of your choice; at the bench it becomes an exclusive Bloodforged
   modifier (often a skill-granting one, like "Trigger Flesh Chunks on Kill"). Only one Bloodmark per item. Bloodvial
   of Komaki (weapon), Eldra (armour), Rithva (amulet or ring), Sevira (amulet or belt). Third-party guides say

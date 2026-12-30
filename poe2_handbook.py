@@ -172,9 +172,9 @@ def _craft(full, copy):
         bullet("Buy white bases. The item level decides which tiers can roll: 35% movement speed needs item level 82, 30% needs 65. Bases with a high level cost much more, so only buy the level you need."),
         bullet("Orb of Transmutation: the white base turns blue with one stat. Is it any one of yours? Go on. If not, take the next base."),
         bullet("Orb of Augmentation: adds the second stat. No luck? The planner says if you take a new base or remove the miss."),
-        bullet("Regal Orb: the item turns yellow and gets a third stat. The planner says which ones are worth another orb and which go in the bin."),
+        bullet("Regal Orb: the item turns yellow and gets a third stat. The planner says which ones are worth another orb and which to throw away."),
         bullet("Exalted Orbs: fill the open slots until your stats are there."),
-        bullet("A miss at the end: take one junk stat off and try again. The planner says with what, because it depends on today's prices."),
+        bullet("A miss at the end: take one unwanted modifier off and try again. The planner says with what, because it depends on today's prices."),
         why(f"Most bases fail right at the beginning, and that's how it should be. A failed blue base costs you a little. The same bad luck on a finished yellow item costs a lot. "
             f"So {e['bases'][1]} bases sounds worse than it is: most of them only ever saw one cheap orb."),
         head("Do it with the live helper"),

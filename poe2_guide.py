@@ -424,7 +424,7 @@ def essence_only_problem(goal, pool, cls, essences, crafts=1):
     eo = essence_only(goal, pool)
     if len(eo) > crafts:
         if len(eo) == 2:
-            return (f"{eo[0].label} and {eo[1].label} both come only from essences, and an item takes only one essence (crafted) mod. Pick one of them. "
+            return (f"{eo[0].label} and {eo[1].label} both come only from essences, and an item takes only one essence (crafted) modifier. Pick one of them. "
                     f"With the rune Astrid's Creativity in a socket it takes two: copy such an item and choose \"My item\".")
         return (f"{', '.join(w.label for w in eo[:-1])} and {eo[-1].label} all come only from essences, and an item takes only "
                 f"{'one' if crafts < 2 else crafts} of those. Pick fewer of them.")
@@ -1085,7 +1085,7 @@ class Policy:
                 if ess_only:
                     return "essence", {"use": "Essence", "essence": self.ess[:2], "name": self.o["essence"]}, \
                         "make it rare with the stat only this essence gives"
-                return "restart", None, "bad mod on the magic item"
+                return "restart", None, "bad modifier on the magic item"
             # one good mod, other side open: Augment if that side has a stat we want and the essence won't fill it
             sides = open_sides(item, self.pool)
             want_side = [s for s in sides if self._rollable(g.missing(mods, s))]
@@ -1110,7 +1110,7 @@ class Policy:
             dmb = item.get("desmods") or set()
             on = [m for m in mods if m[1] in self.pool.blood_by_id]
             if on and not any(g.good(m) for m in on):
-                return "restart", None, "the Bloodforged mod missed"
+                return "restart", None, "the Bloodforged modifier missed"
             if not on:
                 if len(self.bw) > 1 or not self.vial:
                     return "stuck", None, "only one Bloodmark fits on an item"
@@ -1120,7 +1120,7 @@ class Policy:
                         and m[1] not in dmb]
                 if junk:
                     return "blood", {"use": "Bloodmark", "mark": junk[0][1], "faction": self.vial[0],
-                                     "vial": self.vial[1]}, "Bloodmark a junk suffix and reforge"
+                                     "vial": self.vial[1]}, "Bloodmark an unwanted suffix and reforge"
                 if "suffix" in open_sides(item, self.pool):
                     act = {"use": "Exalted", "tier": "Orb"}
                     if self.o["omens"]:
@@ -1139,7 +1139,7 @@ class Policy:
                     step, act = self._des_act(item, w.side, w)
                     return step, act, f"only the Well of Souls offers {w.label}"
                 if des_on and self.o["light"] and any(m[1] in dm and not g.good(m) for m in mods):
-                    return "light", {"use": "Annulment", "light": True}, "take the desecrated mod off, try again"
+                    return "light", {"use": "Annulment", "light": True}, "take the desecrated modifier off, try again"
             left = [w for w in self._rollable(missing)]
             if not des_on and left:
                 tot = sum(need.values())
@@ -1157,7 +1157,7 @@ class Policy:
             if des_on and self.o["light"] and left:
                 for s in ("prefix", "suffix"):
                     if need[s] and s not in opened and any(m[1] in dm and not g.good(m) and m[5] == s for m in mods):
-                        return "light", {"use": "Annulment", "light": True}, "take the desecrated mod off, try again"
+                        return "light", {"use": "Annulment", "light": True}, "take the desecrated modifier off, try again"
             # the last stat's side is full of others: Essence of the Abyss puts the Mark there for the bone
             if self.o["abyss"] and not des_on and sum(need.values()) == 1 and not crafted_on(item):
                 for w in missing:
@@ -1167,7 +1167,7 @@ class Policy:
                             and any(m[5] == s and not g.good(m) and m[1] not in item["locked"] for m in mods) \
                             and not any(m[0] == "AbyssTargetMod" for m in mods):
                         return f"abyss_{s}", {"use": "AbyssEssence", "side": s}, \
-                            "swap a mod for the Abyss Mark, then the bone replaces it"
+                            "swap a modifier for the Abyss Mark, then the bone replaces it"
             mark = next((m for m in mods if m[0] == "AbyssTargetMod"), None)
             if mark is not None and not des_on:
                 step, act = self._des_act(item, mark[5])
@@ -1177,7 +1177,7 @@ class Policy:
         # the essence take a mod of that side only)
         eo_wait = []
         if crafted_on(item) and any(w in g.missing(mods) for w in self.eo_pess):
-            return "restart", None, "an item takes only one essence mod, and another one is on"
+            return "restart", None, "an item takes only one essence modifier, and another one is on"
         for w, pe in self.eo_pess.items():
             if w not in g.missing(mods) or set(pe[1][4]) & groups_on(item):
                 continue
@@ -1187,7 +1187,7 @@ class Policy:
                 act = {"use": "PerfectEssence", "essence": pe[:2], "name": pe[4]}
                 if self.o["omens"]:
                     act["side"] = s
-                return f"eo_{s}", act, "replace an unwanted mod with the stat only this essence gives"
+                return f"eo_{s}", act, "replace an unwanted modifier with the stat only this essence gives"
             eo_wait.append(w)
         miss = {s: self._rollable(g.missing(mods, s)) for s in ("prefix", "suffix")}
         # F. Fracturing Orb: lock a wanted mod once 4 regular mods are on and most of them are wanted
@@ -1195,7 +1195,7 @@ class Policy:
             dm = item.get("desmods") or set()
             frac = [m for m in mods if m[1] not in dm and m[1] not in (UNREVEALED, "AbyssMark")]
             if len(frac) >= 4 and sum(1 for m in frac if g.good(m)) * 2 >= len(frac) and not g.met(mods):
-                return "fracture", {"use": "Fracture"}, "lock a wanted mod in place"
+                return "fracture", {"use": "Fracture"}, "lock a wanted modifier in place"
         # U. Upgrading Forgemarks (item level 35 or less): every wanted stat is on and some are one tier short
         if self.o["upgrade"] and not item["locked"] and upgrade_material(self.cls) and \
                 self.pool.ilvl <= UPGRADE_MAX_ILVL:
@@ -1223,7 +1223,7 @@ class Policy:
                 if src and any(not g.good(m) for m in src) and \
                         all((flux_result(self.pool, m, w.family) or (None, None))[1] in w.ids for m in src):
                     return "flux", {"use": "Flux", "target": w.family}, \
-                        f"turn the junk resistance into {w.label}"
+                        f"turn the unwanted resistance into {w.label}"
         # R. Forgemarks: a full item with junk and nothing fractured yet: mark every junk line, reforge once
         # (only when every missing stat can come from the normal pool: a Well of Souls, essence-only or Bloodforged
         # stat needs a slot the fractured junk would hold for good)
@@ -1232,7 +1232,7 @@ class Policy:
             junk = [m for m in mods if not g.good(m) and m[1] != UNREVEALED]
             if junk and forge_material(self.cls, self.o["forge"]):
                 return "forge", {"use": "Reforge", "tier": self.o["forge"], "marks": [m[1] for m in junk]}, \
-                    "mark the junk lines and reforge them"
+                    "mark the unwanted modifiers and reforge them"
         # wanted stats that only an unwanted mod blocks (same mod group, e.g. a too-low tier of it)
         could = {s: self._rollable(g.missing(mods, s, ignore=bad)) + [w for w in g.missing(mods, s, ignore=bad)
                                                                         if w in self.dw or w in self.eo_pess]
@@ -1276,7 +1276,7 @@ class Policy:
             if bad_s:
                 pe = self.eo_pess[w]
                 return f"eo_{s}", {"use": "PerfectEssence", "essence": pe[:2], "name": pe[4]}, \
-                    "replace a mod with the stat only this essence gives"
+                    "replace a modifier with the stat only this essence gives"
         # 2. a side that needs stats is full, or a wanted stat is blocked: a bad mod has to go
         full = [s for s in ("prefix", "suffix") if could[s] and s not in opened]
         for b in blockers:
@@ -1291,7 +1291,7 @@ class Policy:
                 act = {"use": "PerfectEssence", "essence": self.pess[:2], "name": self.o["perfect"]}
                 if self.o["omens"] and s in opened:              # a full side is always the one it takes from: no omen needed
                     act["side"] = s
-                return f"pess_{s}", act, "replace a bad mod with a wanted one"
+                return f"pess_{s}", act, "replace a bad modifier with a wanted one"
             if self.o["fix"] == "whittle":
                 free = [m for m in mods if m[1] not in item["locked"]]
                 lo = min(m[2] for m in free) if free else 0
@@ -1336,7 +1336,7 @@ class Policy:
             # one material per marked line (the item texts say "a modifier"; two guides price it per mark, 29 Dec 2026)
             return [forge_material(self.cls, act.get("tier", "Forgemark"))] * max(1, len(act.get("marks") or ()))
         elif k == "Upgrade":
-            return [upgrade_material(self.cls)]
+            return [upgrade_material(self.cls)] * max(1, len(act.get("marks") or ()))
         elif k == "Bloodmark":
             return [act["vial"]]
         elif k == "Flux":
@@ -2032,16 +2032,16 @@ def _act_text(policy, step):
     if step == "fracture":
         return f"Use {a(FRACTURE)}"
     if step == "forge":
-        return (f"Mark every junk line, each with its own {forge_material(policy.cls, o['forge'])}, then reforge at the Reforging "
+        return (f"Mark every unwanted modifier, each with its own {forge_material(policy.cls, o['forge'])}, then reforge at the Reforging "
                 f"Bench")
     if step == "upgrade":
         return (f"Mark each stat that's one tier short with {upgrade_material(policy.cls)}, then reforge at the "
                 f"Reforging Bench")
     if step == "blood":
-        return (f"Put a Bloodmark on a junk suffix with {policy.vial[1] if policy.vial else 'a Bloodvial'}, then "
+        return (f"Put a Bloodmark on an unwanted suffix with {policy.vial[1] if policy.vial else 'a Bloodvial'}, then "
                 f"reforge at the Reforging Bench")
     if step == "flux":
-        return "Use an Arcane Flux to turn a junk resistance into the one you want"
+        return "Use an Arcane Flux to turn an unwanted resistance into the one you want"
     if step in ("abyss_prefix", "abyss_suffix"):
         sd = step.split("_")[1]
         return f"Activate {OMEN['cryst_' + sd]}, then use {a(ABYSS_ESSENCE)}"
@@ -2160,7 +2160,7 @@ def short_act(policy, step):
     if step == "essence":
         return o["essence"] if policy.ess else o.get("bonus") or t
     if step == "flux":
-        return "Arcane Flux on a junk resistance"
+        return "Arcane Flux on an unwanted resistance"
     return t
 
 
@@ -2238,17 +2238,17 @@ def guide(res, base_name, ilvl, start_label=None):
             return "all stats on"
         if b == step:
             return ("not yet" if step.startswith(("chaos", "whittle")) else (f"a {side} missing and room for it" if side else "one missing and room for it") if step.startswith(("exalt", "room")) else
-                    "junk still in the way" if step.startswith(("annul", "pess")) else "still missing")
+                    "an unwanted modifier still in the way" if step.startswith(("annul", "pess")) else "still missing")
         if b in ("stuck", "restart"):
             return "it can't get there any more"
         if b.startswith("des"):
             return f"{' or '.join(plain(w.label) for w in pol.dw) or 'the last stat'} missing and room for it"
         for start, words in (("exalt", f"a {side} missing and room for it" if side else "one missing and room for it"), ("room", "room for one more"), ("lock", "only one missing"),
-                             ("whittle", "full, and the lowest-level mod is junk"),
-                             (("annul", "chaos", "pess"), f"{side}es full, with junk" if side else "only the side you need is full" if "forge" in num else "full, with junk"),
-                             ("reveal", "the bone is on"), ("light", "junk from the Well in the way"), ("eo_", "the essence's stat missing"), ("abyss", "the last stat's side full"),
-                             (("aug", "regal", "essence"), "ready"), ("forge", f"all {full} lines full, with junk"), ("fracture", "4 or more lines, half of them yours"), ("flux", "a resistance of the wrong element"),
-                             ("blood", "a junk suffix on"), ("upgrade", "all on, some one tier short")):
+                             ("whittle", "full, and the lowest-level modifier is unwanted"),
+                             (("annul", "chaos", "pess"), f"{side}es full, with an unwanted one" if side else "only the side you need is full" if "forge" in num else "full, with unwanted modifiers"),
+                             ("reveal", "the bone is on"), ("light", "an unwanted modifier from the Well in the way"), ("eo_", "the essence's stat missing"), ("abyss", "the last stat's side full"),
+                             (("aug", "regal", "essence"), "ready"), ("forge", f"all {full} modifier slots full, some unwanted"), ("fracture", "4 or more modifiers, half of them yours"), ("flux", "a resistance of the wrong element"),
+                             ("blood", "an unwanted suffix on"), ("upgrade", "all on, some one tier short")):
             if b.startswith(start):
                 return words
         return "otherwise"
@@ -2262,7 +2262,7 @@ def guide(res, base_name, ilvl, start_label=None):
         rm = res.rm.get(s)
         out = []
         if rm and rm[1]:
-            out.append(("note", f"Takes junk about {round(100 * rm[0] / rm[1])}% of the time (on the items the planner crafted)."))
+            out.append(("note", f"Takes an unwanted modifier about {round(100 * rm[0] / rm[1])}% of the time (on the items the planner crafted)."))
         if keep and not (rm and rm[1] and rm[0] >= 0.99 * rm[1]):
             out.append(("miss", "Careful: it picks at random, so it can take a stat you want, too:"))
             out += [(w.side, asks(pol.pool, w)) for w in keep]
@@ -2292,7 +2292,7 @@ def guide(res, base_name, ilvl, start_label=None):
             lines += listed(ws, f"Want ({one_in(hit)}), one of these" + (" on the open side:" if both else " on its open side:"))
             lines.append(("miss", f"Miss: {go('magic_annul')}." if pol.o["magic"] == "annul" else "Miss: new base."))
         elif s == "magic_annul":
-            lines.append(("miss", f"1 in 2: takes the junk ({go('aug')} again) or your good stat (new base)."))
+            lines.append(("miss", f"1 in 2: takes the unwanted modifier ({go('aug')} again) or your good stat (new base)."))
         elif s == "essence" and pol.ess:
             lines += listed([pol.ess[2]], "For sure:")
             lines.append(("note", "An item takes one essence stat: no other essence after this."))
@@ -2324,7 +2324,7 @@ def guide(res, base_name, ilvl, start_label=None):
                 later += [f"{plain(w.label)} (Well of Souls)" for w in pol.dw]
                 lines.append(("note", f"Comes later, no orb gives it: {', '.join(later)}."))
             else:
-                lines.append(("basics", "A Regal Orb adds a random mod: nothing can promise one of your stats here except an essence."))
+                lines.append(("basics", "A Regal Orb adds a random modifier: nothing can promise one of your stats here except an essence."))
         elif s.startswith("exalt"):
             lines += listed(rolls, f"Want ({one_in(hit)}), any one of these:")
             fx = [b for b in nx if b in fixes or b == "forge"]
@@ -2347,7 +2347,7 @@ def guide(res, base_name, ilvl, start_label=None):
             if sd:
                 other = "suffix" if sd == "prefix" else "prefix"
                 lines.append(("note", f"The Necromancy omen makes it a {sd}. No {other} open? Then skip the omen."))
-            lines.append(("miss", f"Careful: never on an item with {full} mods, the bone would take a random one off."))
+            lines.append(("miss", f"Careful: never on an item with {full} modifiers, the bone would take a random one off."))
         elif s == "reveal":
             des_sides = {x.split("_")[1] for x in used if x.startswith("des_")}
             if "des" in used:
@@ -2367,64 +2367,64 @@ def guide(res, base_name, ilvl, start_label=None):
                 lines.append(("note", "Nothing you want? Press Reroll once: three new options, the first three are gone."))
             if pol.dw and not pol.o["light"]:
                 lines.append(("miss", f"No {' or '.join(plain(w.label) for w in pol.dw)}? This item can't get it any more: keep it as it is, new base."))
-            lines.append(("basics", "The game doesn't publish the Well of Souls rules. Known: on item level 65 or higher at least one option is a Well-only mod when the item type has one for that side."))
+            lines.append(("basics", "The game doesn't publish the Well of Souls rules. Known: on item level 65 or higher at least one option is a Well-only modifier when the item type has one for that side."))
         elif s == "fracture":
-            lines.append(("when", "When: 4 or more lines (the desecrated one doesn't count), at least half of them yours."))
-            lines += listed(pol.goal.wants, f"Locks one line at random, for good. Want ({one_in(hit) if hit else 'often'}):")
+            lines.append(("when", "When: 4 or more modifiers (the desecrated one doesn't count), at least half of them yours."))
+            lines += listed(pol.goal.wants, f"Locks one modifier at random, for good. Want ({one_in(hit) if hit else 'often'}):")
             lines.append(("miss", "Junk locked: that slot is lost for good. Think twice on an expensive base."))
         elif s == "forge":
             mn = FORGE_MIN[pol.o["forge"]]
-            lines.append(("when", f"When: the item is full ({full} lines), some are junk, nothing is fractured."))
-            lines += listed(rolls, "Every junk line becomes a new random one" + (f" of level {mn} or higher" if mn else "") + ". Want:")
-            lines.append(("miss", "Careful: every new line is locked for good, junk too. An item can be reforged only once."))
+            lines.append(("when", f"When: the item is full ({full} modifiers), some are unwanted, nothing is fractured."))
+            lines += listed(rolls, "Every unwanted modifier becomes a new random one" + (f" of level {mn} or higher" if mn else "") + ". Want:")
+            lines.append(("miss", "Careful: every new modifier is locked for good, unwanted ones too. An item can be reforged only once."))
         elif s == "flux":
-            lines.append(("when", "When: a resistance you want is missing, and one of another element is junk."))
+            lines.append(("when", "When: a resistance you want is missing, and one of another element is unwanted."))
             for w in pol.goal.wants:
                 if w.family in FLUX:
                     lines.append((w.side, f"{asks(pol.pool, w)}  →  {FLUX[w.family]}"))
             lines.append(("miss", "Careful: it takes one of the other elements at random. Was it one you want? Then use that element's Flux next."))
         elif s == "blood":
             v = pol.vial
-            lines.append(("when", "When: rare, with a junk suffix, nothing fractured yet. Do it early."))
+            lines.append(("when", "When: rare, with an unwanted suffix, nothing fractured yet. Do it early."))
             if v and pol.bw:
-                lines += listed(pol.bw[:1], f"The junk suffix becomes a random one from {v[1]}'s list, locked for good. Want ({one_in(v[2])}):")
+                lines += listed(pol.bw[:1], f"The unwanted suffix becomes a random one from {v[1]}'s list, locked for good. Want ({one_in(v[2])}):")
             lines.append(("miss", "Another one: it can't be removed, so new base."))
             skip = tuple(b for b in nx if b in ("restart", "stuck"))
         elif s == "upgrade":
             lines.append(("when", "When: all your stats are on, but some are one tier short (item level 35 or lower)."))
             lines.append(("keep", "Each marked stat goes up one tier and is locked for good. Nothing else changes."))
         elif s == "light":
-            lines.append(("when", "When: junk from the Well of Souls holds a slot you need."))
-            lines.append(("keep", "Takes off only the desecrated mod, so you can desecrate again."))
+            lines.append(("when", "When: an unwanted modifier from the Well of Souls takes a slot you need."))
+            lines.append(("keep", "Takes off only the desecrated modifier, so you can desecrate again."))
         elif s.startswith("abyss_"):
             lines.append(("note", f"Swaps a random {sd} for Mark of the Abyssal Lord. The next bone replaces the Mark."))
             lines += odds_of(s, [w for w in pol.goal.wants if w.side == sd])
         elif s.startswith("eo_"):
             for w, pe in pol.eo_pess.items():
                 if w.side == sd:
-                    lines.append(("want", f"For sure, from {pe[4]}, in place of a random {sd if pol.o['omens'] else 'mod'}:"))
+                    lines.append(("want", f"For sure, from {pe[4]}, in place of a random {sd if pol.o['omens'] else 'modifier'}:"))
                     lines.append((sd, pe[3].replace("—", "-")))
             keep = [w for w in pol.goal.wants if w not in pol.eo_pess and (w.side == sd or not pol.o["omens"])]
-            lines.append(("when", f"When: a junk {sd} is on it. The more junk {sd}es, the safer." if pol.o["omens"] else "When: as few of your stats are on it as possible."))
+            lines.append(("when", f"When: an unwanted {sd} is on it. The more unwanted {sd}es, the safer." if pol.o["omens"] else "When: as few of your stats are on it as possible."))
             lines += odds_of(s, keep)
         elif s.startswith("room"):
             eo = ", ".join(plain(w.label) for w in pol.eo_pess if not sd or w.side == sd)
-            lines.append(("when", f"When: the essence for {eo} has nothing to replace. Any {sd or 'mod'} will do."))
+            lines.append(("when", f"When: the essence for {eo} has nothing to replace. Any {sd or 'modifier'} will do."))
         elif s == "whittle" or s.startswith(("pess", "annul", "chaos")):
             lines.append(("when", f"When: {'no room left' if not sd else f'no room for a {sd}'}, a stat you want is missing" +
-                          (", and the lowest-level mod is junk (Alt shows the levels)." if s == "whittle" else " and junk is in the way.") +
-                          (f" All {full} lines full: {go('forge')} instead." if "forge" in num and "fracture" not in num and not (pol.dw or pol.eo or pol.bw) else "")))
+                          (", and the lowest-level modifier is unwanted (Alt shows the levels)." if s == "whittle" else " and an unwanted modifier is in the way.") +
+                          (f" All {full} modifier slots full: {go('forge')} instead." if "forge" in num and "fracture" not in num and not (pol.dw or pol.eo or pol.bw) else "")))
             keep = [w for w in pol.goal.wants if not sd or w.side == sd]
             if s == "whittle":
-                lines += listed(rolls, f"Swaps the lowest-level mod, never another one. Want ({one_in(hit)} per orb):")
+                lines += listed(rolls, f"Swaps the lowest-level modifier, never another one. Want ({one_in(hit)} per orb):")
             elif s.startswith("pess") and pol.pess:
-                lines += listed([pol.pess[2]], f"For sure, in place of a random {sd or 'mod'}:")
+                lines += listed([pol.pess[2]], f"For sure, in place of a random {sd or 'modifier'}:")
                 lines += odds_of(s, [w for w in keep if w is not pol.pess[2]])
             elif s.startswith("chaos"):
-                lines += listed(rolls, f"Swaps a random {sd or 'mod'} for a new one. Want ({one_in(hit)} per orb):")
+                lines += listed(rolls, f"Swaps a random {sd or 'modifier'} for a new one. Want ({one_in(hit)} per orb):")
                 rm = res.rm.get(s)
                 if rm and rm[1]:
-                    lines.append(("note", f"Takes junk about {round(100 * rm[0] / rm[1])}% of the time (on the items the planner crafted)."))
+                    lines.append(("note", f"Takes an unwanted modifier about {round(100 * rm[0] / rm[1])}% of the time (on the items the planner crafted)."))
                 if not (rm and rm[1] and rm[0] >= 0.99 * rm[1]):
                     lines.append(("miss", "Careful: it picks at random, so it can take one of these off, too."))
             else:
@@ -2516,62 +2516,62 @@ def howto(pol, step):
            "currency uses it up). "
     if step == "trans":
         return (f"Put the white bases in your inventory. Right-click the {orb('Transmutation', mt)}, then left-click a base: "
-                "it turns blue (magic) with one random line. Check it, then do the next base.")
+                "it turns blue (magic) with one random modifier. Check it, then do the next base.")
     if step == "aug":
-        return f"Right-click the {orb('Augmentation', mt)}, then left-click the blue item: it gets a second line."
+        return f"Right-click the {orb('Augmentation', mt)}, then left-click the blue item: it gets a second modifier."
     if step == "magic_annul":
-        return "Right-click the Orb of Annulment, then left-click the item: one random line disappears."
+        return "Right-click the Orb of Annulment, then left-click the item: one random modifier disappears."
     if step == "essence":
-        return "Right-click the essence, then left-click the blue item: it turns yellow (rare) with the essence's line."
+        return "Right-click the essence, then left-click the blue item: it turns yellow (rare) with the essence's modifier."
     if step == "regal":
-        return f"Right-click the {orb('Regal', rt)}, then left-click the blue item: it turns yellow (rare) and gains a third line."
+        return f"Right-click the {orb('Regal', rt)}, then left-click the blue item: it turns yellow (rare) and gains a third modifier."
     if step.startswith(("exalt", "room")) or step == "lock":
         lead = omen if "_" in step or o["omens"] else ""
         ex = orb("Exalted", "Orb" if step.startswith("room") else rt)
-        return lead + f"Right-click the {ex}, then left-click the item: it gains one new random line."
+        return lead + f"Right-click the {ex}, then left-click the item: it gains one new random modifier."
     if step.startswith("annul"):
         lead = omen if "_" in step else ""
-        return lead + "Right-click the Orb of Annulment, then left-click the item: one random line is removed."
+        return lead + "Right-click the Orb of Annulment, then left-click the item: one random modifier is removed."
     if step.startswith("chaos") or step == "whittle":
         lead = omen if ("_" in step or step == "whittle") else ""
-        return lead + (f"Right-click the {orb('Chaos', rt)}, then left-click the item: one line is removed and a "
-                       f"new random line is added in one go.")
+        return lead + (f"Right-click the {orb('Chaos', rt)}, then left-click the item: one modifier is removed and a "
+                       f"new random modifier is added in one go.")
     if step.startswith(("pess", "eo_", "abyss")):
         lead = omen if (o["omens"] or step.startswith("abyss")) else ""
-        return lead + ("Right-click the essence, then left-click the item: one line is removed and the essence's "
-                       "line is added.")
+        return lead + ("Right-click the essence, then left-click the item: one modifier is removed and the essence's "
+                       "modifier is added.")
     if step.startswith("des"):
-        return (omen + "Right-click the bone, then left-click the item. The new line shows as green symbols: it does "
+        return (omen + "Right-click the bone, then left-click the item. The new modifier shows as green symbols: it does "
                 "nothing until you reveal it.")
     if step == "reveal":
         txt = ("Open the world map and click the Well of Souls button (you unlock the Well in Act 2: Mastodon "
-               "Badlands, Lightless Passage). Put the item in the Well's window, press Reveal, click the line you "
+               "Badlands, Lightless Passage). Put the item in the Well's window, press Reveal, click the modifier you "
                "want, then Confirm.")
         if o["echoes"]:
             txt += " Activate the Omen of Abyssal Echoes in your inventory BEFORE pressing Reveal: a Reroll button lets " \
                    "you swap all three options once."
         return txt
     if step == "light":
-        return omen + "Right-click the Orb of Annulment, then left-click the item: only the desecrated line goes."
+        return omen + "Right-click the Orb of Annulment, then left-click the item: only the desecrated modifier goes."
     if step == "fracture":
-        return ("Right-click the Fracturing Orb, then left-click the item: one random line gets locked (it says "
+        return ("Right-click the Fracturing Orb, then left-click the item: one random modifier gets locked (it says "
                 "Fractured) and no currency can remove it after that.")
     if step == "forge":
         mat = forge_material(pol.cls, o["forge"])
-        return (f"Right-click the {mat}, then left-click the item and select every junk line (they get Forgemarks; one "
-                f"{mat} covers them all). Then open the Reforging Bench next to Varric, put the item in and press "
+        return (f"Right-click the {mat}, then left-click the item and select an unwanted modifier: it gets a Forgemark. Every unwanted modifier "
+                f"takes its own {mat}. Then open the Reforging Bench next to Varric, put the item in and press "
                 f"Reforge.")
     if step == "flux":
         return ("Right-click the Flux (Blazing = fire, Chilling = cold, Crackling = lightning, Void = chaos), then "
                 "left-click the item.")
     if step == "blood":
         v = pol.vial[1] if pol.vial else "Bloodvial"
-        return (f"Right-click the {v}, then left-click the item and select the junk suffix (it gets a Bloodmark). "
+        return (f"Right-click the {v}, then left-click the item and select the unwanted suffix (it gets a Bloodmark). "
                 f"Then put the item in the Reforging Bench and press Reforge.")
     if step == "upgrade":
         mat = upgrade_material(pol.cls)
         return (f"Right-click the {mat}, then left-click a stat that's one tier short (it gets an Upgrading "
-                f"Forgemark); one {mat} covers every stat you select. Then put the item in the Reforging Bench and "
+                f"Forgemark). Every stat you mark takes its own {mat}. Then put the item in the Reforging Bench and "
                 f"press Reforge.")
     return ""
 
@@ -2586,12 +2586,12 @@ def intro_lines(pol, base_name):
     npre, nsuf = pol.pool.slots["prefix"], pol.pool.slots["suffix"]
     out = [
         ("keep", f"Your goal on the {base_name}: " + "; ".join(sides) + "."),
-        ("note", f"A yellow (rare) {'item' if npre == nsuf == 3 else base_name} holds up to {npre + nsuf} lines: "
+        ("note", f"A yellow (rare) {'item' if npre == nsuf == 3 else base_name} holds up to {npre + nsuf} modifiers: "
                  f"{npre} prefix{'es' if npre != 1 else ''} and {nsuf} suffix{'es' if nsuf != 1 else ''}. Each of your "
-                 "stats is always one or the other, so a full side can't take more lines of that kind."),
-        ("note", "To see which line is a prefix or suffix and its tier: hold Alt while hovering the item (or copy it "
+                 "stats is always one or the other, so a full side can't take more modifiers of that kind."),
+        ("note", "To see which modifier is a prefix or suffix and its tier: hold Alt while hovering the item (or copy it "
                  "with Ctrl+Alt+C). Tier 1 (T1) is the best roll."),
-        ("note", "'Junk' in this guide = any line that isn't one of your stats."),
+        ("note", "'Unwanted' in this guide = any modifier that isn't one of your stats."),
         ("note", "Omens: right-click an omen in your inventory once to turn it on (it lights up). The next matching "
                  "currency uses it up. Turn them on just before the step that names them."),
         ("note", "Not sure where you are? Press 'Start live helper', then Ctrl+Alt+C on your item in the game: it "
@@ -2720,7 +2720,7 @@ def essence_routes(goal, pool, cls, price=None, base_price=0.0, essences=None, o
         k += 1
         if progress:
             progress(k, total)
-        if fin.done and "essence" in fin.steps:
+        if fin.done and "essence" in fin.steps and (not budget or fin.mean_cost() <= budget):
             out.append({"name": name, "kind": kind, "note": note, "res": fin, "goal": g2})
     return sorted(out, key=lambda x: x["res"].mean_cost())
 

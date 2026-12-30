@@ -128,6 +128,8 @@ check(st3 == "essence" and act3["name"] == "Greater Essence of Enhancement", (st
 ER = G.essence_routes(three, vp, "Body Armours", price=lambda n: 0.01, essences=ess, runs=60)
 check(ER and all("essence" in e["res"].steps for e in ER) and {e["kind"] for e in ER} >= {"lower"}, [(e["name"], e["kind"]) for e in ER])
 check(ER == sorted(ER, key=lambda e: e["res"].mean_cost()), "cheapest essence plan first")
+lim_ = 1.5 * ER[0]["res"].mean_cost(); some_ = G.essence_routes(three, vp, "Body Armours", price=lambda n: 0.01, essences=ess, runs=60, budget=lim_)
+check(some_ and all(e["res"].mean_cost() <= lim_ for e in some_) and not G.essence_routes(three, vp, "Body Armours", price=lambda n: 0.01, essences=ess, runs=60, budget=1e-4), "one far dearer than the best route is never shown (1,264 div beside 2.5, 29 Dec 2026)")
 rr3 = G.simulate(G.Policy(three, vp, dict(mtier="Greater"), ess, "Body Armours"), runs=40, price=lambda n: 0.01)
 reg3 = [x for x in G.guide(rr3, "Vile Robe", 82) if x["id"] == "regal"]
 lns = [t for _k, t in reg3[0]["lines"]] if reg3 else []
@@ -757,6 +759,13 @@ bx12, px12, note12 = a._g_trade_bases(c8, b8, il8, gp8, hard8)
 check(bx12 is None and px12 is None and "rate" in note12.lower(), (bx12, px12, note12))
 check(a._g_alt_base is None, "no rate: an older cheaper-base offer isn't reused")
 a.vars["ex_per_chaos"].set(_epc)
+class Small:                                                        # not logged in: the question about magic bases is too large, or already the one about white ones
+    def __init__(self, first): self.first = first
+    def prices(self, q, lg, n=10):
+        if '"magic"' in json.dumps(q) or not self.first: raise __import__("poe2_trade").TooComplex("x")
+        return 40, [{"amount": 2, "currency": "exalted"}] * 6
+a._g_trade = Small(True); bx13, px13, note13 = a._g_trade_bases(c8, b8, il8, gp8, hard8); check(bx13 == 2 and px13 is None and "The trade site only takes small searches from an app that isn't logged in: only the white bases were checked." in note13 and "TooComplex" not in note13, note13)
+a._g_trade = Small(False); bx14, px14, note14 = a._g_trade_bases(c8, b8, il8, gp8, hard8); check(bx14 is None and note14 == f"The trade site only takes small searches from an app that isn't logged in: what a white {b8} costs is unknown.", note14)
 a._g_trade = _ft
 a.vars["g_base_price"].set(""); a.vars["g_part"].set(False)
 MOD.threading.Thread = SyncThread

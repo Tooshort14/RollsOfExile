@@ -1629,15 +1629,28 @@ class Best(GD.Policy):
 
     @staticmethod
     def _told(sit):
-        """A situation in words."""
+        """A situation in the game's words: what's still needed, and whether there is an open prefix or suffix for it."""
         np, ns, either, rp, rs, blocked = sit
         some = lambda k, what: f"a {what}" if k == 1 else f"{k} {what}es"
-        miss = [some(k, w) for k, w in ((np, "prefix"), (ns, "suffix")) if k] + ([f"{either} of the 'Any of' stats"] if either else [])
-        out = "Still missing " + " and ".join([", ".join(miss[:-1]), miss[-1]] if len(miss) > 1 else miss)
+        both = lambda x: " and ".join([", ".join(x[:-1]), x[-1]] if len(x) > 1 else x)
+        miss = [some(k, w) for k, w in ((np, "prefix"), (ns, "suffix")) if k] + ([f"{'one' if either == 1 else either} more of the 'Any of' stats"] if either else [])
+        out = "You still need " + both(miss)
         if np + ns:
-            room = [some(k, w) for k, w in ((rp, "prefix"), (rs, "suffix")) if k]
-            out += ", with no room for " + ("it" if np + ns == 1 else "them") if not room else ", with room" if (rp, rs) == (np, ns) else f", with room only for {' and '.join(room)}"
-        return out + (", and a line on it that blocks one of yours" if blocked else "")
+            room, all_, kinds = [some(k, w) for k, w in ((rp, "prefix"), (rs, "suffix")) if k], (rp, rs) == (np, ns), [w for k, w in ((np, "prefix"), (ns, "suffix")) if k]
+            out += (", and " + ("one is open" if np + ns == 1 else "both are open" if np + ns == 2 else "all of them are open") if all_ else
+                    f", but no {' or '.join(kinds)} is open" if not room else f", but only {both(room)} {'is' if rp + rs == 1 else 'are'} open")
+        return out + (", and a modifier on it blocks one of your stats" if blocked else "")
+
+    def _use(p, names):
+        """What to do with these currencies, as a sentence without its first capital. (): the item isn't worth another orb."""
+        if not names:
+            return "throw it away"
+        omens, orbs = [n for n in names if n.startswith("Omen")], [n for n in dict.fromkeys(names) if not n.startswith("Omen")]
+        if orbs and orbs[0] in [GD.forge_material(p.cls, x) for x in FORGES]:
+            out = f"mark every unwanted modifier with {GD.a(orbs[0])} (one for each) and reforge the item"
+        else:
+            out = "use " + " and ".join(GD.a(n) for n in orbs)
+        return out + (f" with the {' and the '.join(omens)} active" if omens else "")
 
     def words(p, act, item=None):
         """What to do, in a sentence: the live helper says it for the item in your hands."""
@@ -1649,7 +1662,7 @@ class Best(GD.Policy):
             tell = "Reveal it at the Well of Souls" + (f" with {GD.OMEN['echoes']} active" if act.get("echoes") else "")
             return tell + (". " + p.offers(item) if item is not None and GD.unrevealed(item) is not None else "")
         if act["use"] == "Reforge":
-            return f"Mark every unwanted line, each with its own {orbs[0]}, then reforge at the Reforging Bench"
+            return f"Mark every unwanted modifier, each with its own {orbs[0]}, then reforge at the Reforging Bench"
         what = lead + GD.a(orbs[0])
         if act["use"] in ("Essence", "PerfectEssence"):
             w = next((w for w in p.goal.wants if act["essence"][1][1] in w.ids), None)
@@ -1679,8 +1692,8 @@ class Best(GD.Policy):
         if p._echoes(item):                              # what's worth keeping of the first three: the rest is rerolled
             again = p._again(x, u[5], item.get("bone", ("Preserved", "")))
             keep = [w for w in sorted(want, key=want.get) if want[w] <= again]
-            first = ("The first three: take " + ", else ".join(GD.asks(p.pool, w) for w in keep) + ". None of them? " if keep else "") + "Reroll once. The second three: "
-            first = first if keep else "Reroll the first three. Of the second three: "
+            first = ("Of the first three options take " + ", or else ".join(GD.asks(p.pool, w) for w in keep) + ". If none of them is there, reroll once. Of the new three: " if keep else
+                     "Reroll the first three options. Of the new three: ")
         out = ("take" if first else "Take") + " the first of these that is offered: " + ", ".join(GD.asks(p.pool, w) for w in sorted(want, key=want.get)) + "." if want else ""
         out = first + (out or "take what is best." if first else out)
         junk = [(v, m) for v, w, m in rows if w is None]
@@ -1692,9 +1705,9 @@ class Best(GD.Policy):
                 fams = {m[0] for m in bad}
                 own = [GD.plain(w.label) for w in p.goal.wants if w.side == u[5] and any(set(m[4]) & p.t.grp[p.t.W.index(w)] for m in bad)]
                 best = min(junk, key=by)[1]
-                out += f" None of them? {p.pool.text(best)} is the best of the rest" + (f"; not a lower tier of {' or '.join(own)}" if own and len(fams) < 6 else "") + "."
+                out += f" If none of them is there: take {p.pool.text(best)}" + (f", but not a lower tier of {' or '.join(own)}" if own and len(fams) < 6 else "") + "."
             else:
-                out += " None of them? Then it doesn't matter which."
+                out += " If none of them is there, it doesn't matter which one you take."
         return out.strip()
 
     def in_short(p, res):
@@ -1703,9 +1716,9 @@ class Best(GD.Policy):
         dear = [(k[1], x) for k in (p.log or {}) if k[0] == "use" and k[1][0] == "r" for x in k[2] if (p.t.price(x) or 0) >= 0.03 * res.mean_cost() and p.log[k] >= 0.05 * max(1, res.done)]
         first = min((s for s, _x in dear), default="")
         names = sorted({x for s, x in dear}, key=lambda x: -(p.t.price(x) or 0))[:3]
-        out = "Works out the cheapest next step for every item. Cheap orbs first, and a base that starts badly goes in the bin."
+        out = "Works out the cheapest next step for every item. Cheap orbs first, and a base that starts badly gets thrown away."
         if first and int(first[1:]) > 0:
-            out += f" The dear ones ({', '.join(names)}) only from {first[1:]} of your {n} stats on."
+            out += f" The expensive currency ({', '.join(names)}) only comes in once an item has {first[1:]} of your {n} stats."
         return out + " The live helper names each step."
 
     def written(p, res, base_name, ilvl, start_label=None):
@@ -1720,11 +1733,11 @@ class Best(GD.Policy):
         level = f"{need} to {top}" if top else f"{need} or higher"
         if start_label:
             steps.append({"id": "buy", "title": f"Buy magic {base_name} bases that already have {start_label} (item level {ilvl} or higher)", "ilvl": ilvl, "uses": {GD.BASE: res.per_item(GD.BASE)},
-                          "lines": [("note", f"About {res.per_item(GD.BASE):,.0f} for one finished item on average. Those that go wrong go in the bin."),
+                          "lines": [("note", f"You need about {res.per_item(GD.BASE):,.0f} for one finished item on average. Those that go wrong get thrown away."),
                                     ("basics", "Magic is blue. A failed base can't be wiped in PoE2: put it aside.")]})
         elif res.uses.get(GD.BASE):
             steps.append({"id": "buy", "title": f"Buy white {base_name} bases, item level {level}", "ilvl": need, "ilvl_max": top, "uses": {GD.BASE: res.per_item(GD.BASE)},
-                          "lines": [("note", f"About {res.per_item(GD.BASE):,.0f} for one finished item on average. Most go in the bin after one or two cheap orbs."),
+                          "lines": [("note", f"You need about {res.per_item(GD.BASE):,.0f} for one finished item on average. Most get thrown away after one or two cheap orbs."),
                                     ("basics", "White is normal rarity. A failed base can't be wiped in PoE2: put it aside.")] +
                                    ([("note", f"Not above item level {top}: {' and '.join(low)} can't be used there.")] if top else [])})
         used = [k for k in log if k[0] == "use"]
@@ -1733,7 +1746,7 @@ class Best(GD.Policy):
             steps.append({"id": "trans", "title": GD.orb("Transmutation", p.t.mtiers[p.sol.trans]) + " on each base", "uses": spent("trans"),
                           "lines": [("want", "These are your stats:")] + [(w.side, GD.asks(p.pool, w)) for w in goal.wants]})
         if log.get(("in", "magic")):
-            steps.append({"id": "magic", "title": "The magic (blue) item: keep it or bin it", "uses": spent("magic"), "lines": p._magic_lines()})
+            steps.append({"id": "magic", "title": "The magic (blue) item: keep it or throw it away", "uses": spent("magic"), "lines": p._magic_lines()})
         for k in range(0, n):
             st = f"r{k}"
             if not log.get(("in", st)):
@@ -1755,7 +1768,7 @@ class Best(GD.Policy):
 
         def ask(mods):
             step, act, _w = p._next(base(mods))
-            return "bin it" if act is None else " + ".join(p.cost_names(act))
+            return p._use(p.cost_names(act) if act else ())
         for w, m in best.items():
             if m is None:
                 continue
@@ -1763,56 +1776,60 @@ class Best(GD.Policy):
             o = SIDES[1 - SIDES.index(w.side)]
             other = ask([mod(m, w.side), mod(junk[o], o)]) if junk[o] else ""
             by.setdefault((alone, other), []).append(GD.plain(w.label))
-        for (alone, other), ws in sorted(by.items(), key=lambda kv: kv[0][0] == "bin it"):
-            who = " or ".join(ws)
+        for (alone, other), ws in sorted(by.items(), key=lambda kv: kv[0][0] == "throw it away"):
+            who, that = " or ".join(ws), "One of those" if len(ws) > 1 else "That"
             if alone == other or not other:
-                lines.append(("next", f"{who}: {alone}."))
+                lines.append(("next", f"{who}{', alone or with an unwanted modifier' if other else ''}: {alone}."))
             else:
-                lines.append(("next", f"{who}: {alone}. With an unwanted line beside it: {other}."))
+                lines.append(("next", f"Only {who}: {alone}. {that} plus an unwanted modifier: {other}."))
         both = {}
         for a, b in itertools.combinations([w for w in best if best[w]], 2):
             if a.side != b.side:
                 both.setdefault(ask([mod(best[a], a.side), mod(best[b], b.side)]), []).append((a, b))
         if both:
             top = sorted(both, key=lambda x: -len(both[x]))
-            lines.append(("keep", "Two of your stats: " + top[0] + "".join(f"; {x} for {' and '.join(GD.plain(w.label) for w in both[x][0])}" + (" and the like" if len(both[x]) > 1 else "") for x in top[1:3]) + "."))
+            pairs = lambda x: f"{GD.plain(both[x][0][0].label)} and {GD.plain(both[x][0][1].label)}" + (" (and some other pairs: the live helper says which)" if len(both[x]) > 1 else "")
+            lines.append(("keep", f"Two of your stats: {top[0]}." + "".join(f" If they are {pairs(x)}: {x} instead." for x in top[1:3])))
         none = {sd: ask([mod(junk[sd], sd)]) for sd in SIDES if junk[sd]}
         if none:
             if len(set(none.values())) == 1:
-                lines.append(("miss", f"One line, and not one of yours: {next(iter(none.values()))}."))
+                lines.append(("miss", f"Only one modifier, and it isn't one of yours: {next(iter(none.values()))}."))
             else:
                 lines += [("miss", f"Only an unwanted {sd}: {x}.") for sd, x in none.items()]
-        lines.append(("miss", "Two lines and none of them yours: bin it." if all(junk.values()) and ask([mod(junk[sd], sd) for sd in SIDES]) == "bin it" else "Two lines and none of them yours: the live helper says if it's worth another orb."))
+        lines.append(("miss", "Two modifiers, neither of them yours: throw it away." if all(junk.values()) and ask([mod(junk[sd], sd) for sd in SIDES]) == "throw it away" else "Two modifiers, neither of them yours: the live helper says if it's worth another orb."))
         return lines
 
     def _rare_lines(p, st, res):
         """What the calculation does with rares this far along: the situations that come up most, and the step for each."""
         log, lines = p.log, []
         came, binned = log.get(("in", st), 0), log.get(("bin", st), 0)
-        lines.append(("when", f"About {came / max(1, res.done):,.1f} of these for one finished item." if came >= res.done / 10 else "You rarely see this one."))
+        lines.append(("when", f"You get about {came / max(1, res.done):,.1f} of these for every finished item." if came >= res.done / 10 else "You rarely get one like this."))
         if came and binned / came >= 0.005:
-            lines.append(("miss", f"{'Most' if binned / came > 0.8 else 'About ' + str(max(1, round(100 * binned / came))) + '%'} of them go in the bin: what's on them blocks your other stats, or a new start is cheaper."))
+            lines.append(("miss", f"{'Most' if binned / came > 0.8 else 'About ' + str(max(1, round(100 * binned / came))) + '%'} of them get thrown away: their modifiers are in the way of your other stats, or a new base is cheaper."))
         by, bins = {}, len(lines)
         for k, c in log.items():
             if k[0] == "sit" and k[1] == st:
                 d = by.setdefault(k[2], {})
                 d[k[3]] = d.get(k[3], 0) + c
+        if by and binned and not any(names for d in by.values() for names in d):               # none of them is worth another orb
+            lines[-1] = ("miss", "Throw all of these away: their modifiers are in the way of your other stats, or a new base is cheaper.")
+            return lines
         tot = sum(sum(d.values()) for d in by.values())
         for sit, d in sorted(by.items(), key=lambda kv: -sum(kv[1].values()))[:6]:
             each = sum(d.values())
             if each < 0.04 * tot and len(by) > 1:
                 break
             top = sorted(d.items(), key=lambda x: -x[1])
-            said = [" + ".join(names) if names else "put it in the bin" for names, _c in top]
+            said = [p._use(names) for names, _c in top]
             if top[0][1] >= 0.75 * each:
                 lines.append(("next" if top[0][0] else "miss", f"{p._told(sit)}: {said[0]}."))
             elif len(top) > 1 and top[1][1] >= 0.25 * each:
                 lines.append(("next", f"{p._told(sit)}: {said[0]}, or {said[1]} (the live helper says which)."))
             else:
-                lines.append(("next", f"{p._told(sit)}: mostly {said[0]} (the live helper says when not)."))
+                lines.append(("next", f"{p._told(sit)}: usually {said[0]} (the live helper says when not)."))
         lines[bins:] = sorted(lines[bins:], key=lambda x: x[0] == "miss")          # what to do first, then what goes in the bin
         if any(k[0] == "use" and k[1] == st and k[3] == "Reveal" for k in log):
-            lines.append(("note", "After the bone: reveal it at the Well of Souls. The live helper says which option to take."))
+            lines.append(("note", "After a bone: reveal the desecrated modifier at the Well of Souls. The live helper says which option to take."))
         return lines
 
 
