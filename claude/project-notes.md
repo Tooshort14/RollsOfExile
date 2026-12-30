@@ -1552,6 +1552,11 @@ it" with the reason and the stat to accept a tier lower; unknown and why.
 - *Found on the way:* a fractured lower tier of a wanted stat made an item hopeless, but the live helper went on throwing bones at it (`Tables.dead`). The Well's three options were drawn 4,000 times, so a stat
   that comes once in a hundred was off by a sixth and the sums picked where it was too good: a hammer looked 20% too cheap; now `offered` works them out exactly. An essence card at 1,264 Divine beside 2.5.
 
+**Two real crafts with the app** (30 Dec 2026, the owner's own helmet and body armour, every step from the live helper): the steps, the odds it named and its costs fitted what happened. Found and fixed:
+the game writes an unrevealed modifier as "Veiled" / "Desecrated Prefix" and the app only knew the word "unrevealed" (`_VEILED_RE`; the old test had made the text up), so the helper asked for a second bone.
+Reading the clipboard failed once while another program had it (`_clip_get` tries for a tenth of a second). "Done." and the old item's name stayed after another item was chosen (`_g_item_note`).
+What the planner should learn from it: claude/ideas.md, 30 Dec.
+
 **The trade site without a login** (measured 29 Dec 2026): it refuses a search that costs more than 50: "Query is too complex ... Logging in will increase this limit". Four days earlier far larger ones went through.
 What a search costs: 10, +5 for the base's name, +5 if there are filters and 5 for each group and each filter, +5 if there are stats and 5 for each group and each stat, +5 for a group with a value (`TR.cost`,
 checked against his logged-in browser: 120/95/90/110/65). `TR.slims` makes smaller questions and the app checks the listings itself (`_find`), at most two pages. A ring or amulet is never priced by one base:

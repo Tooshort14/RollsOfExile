@@ -153,6 +153,8 @@ instead of attack speed (dadsofexile summary of the notes) — poe2db may lag.
   the new one takes that side (mobalytics quoting the game; conquestcapped). With only one side open it goes there.
 - Reveal at the Well of Souls: pick 1 of 3 offered mods from the item's desecrated pool (domain "desecrated"
   in mods.json, including Amanamu / Kurgal / Ulaman mods).
+- Until it's revealed the copied text says `{ Prefix Modifier "Veiled" }` and `Desecrated Prefix`, not "unrevealed" (copied in the game, 30 Dec 2026; the suffix one by the same pattern, not seen yet).
+- The way there: click any Waypoint, the Well of Souls is one of the round buttons on the right side of the map. The "Well" in a hideout is another one (30 Dec 2026).
 - An item with a desecrated mod (revealed or not) can't be desecrated again (poe2wiki), except Unstable
   Desecration with a Preserved Cranium on jewels.
 - Desecrated mods can't be fractured (1.0).
@@ -163,7 +165,8 @@ lightning / chaos resistance; can't make two of the same type (1.0 notes).
 - What becomes what (poe2db.tw Blazing Flux, "Mod Equivalencies", read 28 Dec 2026): the three elements swap tier for tier. Chaos has six tiers for their eight:
   6-10 -> 4-7, 11-15 -> 8-11, 16-20 -> 12-15, 21-25 and 26-30 -> 16-19, 31-35 and 36-40 -> 20-23, 41-45 -> 24-27. It can also take the Well's "Fire and Chaos" resistances (not in the planner).
 - A desecrated or essence resistance that a Flux changes: the app counts it as still desecrated or crafted, the careful guess (29 Dec 2026, not tried in the game).
-- Open: does swapping there and back roll a new number in the same tier? Two videos say so, a Reddit poster says no. Not tried in the game.
+- The number is rolled anew inside the same tier (three Fluxes used in the game, 30 Dec 2026): +27% Lightning T4 became +30% Cold T4, +36% Lightning T2 became +39% Cold T2, +37% Fire T2 became
+  +37% Lightning T2. It takes any of the item's other elemental resistances, the wanted one too: with Fire and Lightning on, a Chilling Flux took the Lightning both times. A fractured Chaos stayed.
 - Weapon DPS (28 Dec 2026, read off real listings on the trade site): it counts every weapon at 20% quality, more only when it has more. Quality multiplies all physical damage on the weapon at the end
   (220-510 at 1.00 a second is 438); fire, cold, lightning and chaos damage don't change with it.
 - Quality (28 Dec 2026): since 1.0 only the item level decides how much one orb gives, not the rarity, so it comes last. Whetstone: martial weapons; Etcher: wands, staves, sceptres; Scrap: armour.

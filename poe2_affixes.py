@@ -354,6 +354,8 @@ _HEADER_RE = re.compile(r'\{\s*((?:[A-Za-z]+\s+)*?)(Prefix|Suffix)\s+Modifier\s+
 # Any "{ ... Modifier ... }" header: the game's Advanced Mod Descriptions are on, even with no tiers
 # (uniques: "{ Unique Modifier — Speed }", "{ Implicit Modifier }").
 _ANY_HEADER_RE = re.compile(r'^\{\s*([A-Za-z ]*?)\s*Modifier\b\s*(?:[—–-]\s*([^}]*?))?\s*\}', re.I)
+# After a bone, until the Well of Souls: '{ Prefix Modifier "Veiled" }' and "Desecrated Prefix" (copied in the game, 30 Dec 2026)
+_VEILED_RE = re.compile(r"(?:Unrevealed )?Desecrated (?:Prefix|Suffix)$", re.I)
 # A rolled number with its range, as Advanced Mod Descriptions show it: 25(15-25)
 _ROLL_RE = re.compile(r'([+-]?\d+(?:\.\d+)?)\(([+-]?\d+(?:\.\d+)?)\s*[-–]\s*([+-]?\d+(?:\.\d+)?)\)')
 
@@ -418,6 +420,9 @@ def parse_item(text):
         if cur is not None:
             cur["lines"].append(t)
         info["lines"].append(t)
+    for b in info["blocks"]:
+        if len(b["lines"]) == 1 and _VEILED_RE.match(b["lines"][0]):
+            b["flags"] = f"{b['flags']} desecrated unrevealed".strip()
     return info
 
 

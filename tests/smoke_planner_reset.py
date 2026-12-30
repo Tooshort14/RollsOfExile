@@ -104,4 +104,24 @@ check(a.g_routes is None and "Choose stats" in a.g_status.text and len(steps) <=
 check(V["g_base_price"].get() == "", "nor the base price it looked up")
 plan(); a._g_find(); a.guide_set("Boots", [(F("Boots", "Suffix", "FireResistance"), 2, "Must have")], "Tasalian Greaves", "", 1); held.pop()()
 check(a.g_routes is None and "Find routes" in a.g_status.text and not a.g_status.text.startswith("Done"), ("other stats during the search: not the old routes under them", a.g_status.text))
+
+# ---- after a search something else is chosen: the old "Done" goes, and the line under "My item" says whose item it is (seen in the game, 30 Dec 2026)
+plan(); a._g_find(); held.pop()(); check(a.g_status.text.startswith("Done."), a.g_status.text)
+clip["t"] = BOW; a._g_read_item(); check("Made Up" in a.g_start_lbl.text and a.g_status.text == "Now click Find routes.", ("another item read", a.g_start_lbl.text, a.g_status.text))
+a.guide_set("Boots", [(F("Boots", "Suffix", "FireResistance"), 2, "Must have")], "Tasalian Greaves", "", 1); a._g_changed()
+check("Bows" in a.g_start_lbl.text and "Boots" in a.g_start_lbl.text and "Made Up" not in a.g_start_lbl.text, ("a plan for another item type", a.g_start_lbl.text))
+plan(); a._g_changed(); check("Made Up" in a.g_start_lbl.text, ("back to the first one", a.g_start_lbl.text))
+
+# ---- the clipboard is busy for a moment (another program reads it, too): it tries again
+del a._clip_get
+tries = []
+def busy():
+    tries.append(1)
+    if len(tries) < 3: raise RuntimeError("busy")
+    return BOW
+a.clipboard_get = busy
+check(a._clip_get() == BOW and len(tries) == 3, ("a busy clipboard", tries))
+def never(): tries.append(1); raise RuntimeError("no text there")
+del tries[:]; a.clipboard_get = never; t0 = m.time.time()
+check(a._clip_get() == "" and len(tries) <= 6 and m.time.time() - t0 < 0.5, ("no text on it: it says so soon", tries))
 print("OK smoke_planner_reset:", ok, "checks passed")

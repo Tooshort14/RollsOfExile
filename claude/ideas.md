@@ -27,3 +27,8 @@ One line each, with the date.
   It does: a quad tab (24 x 24) of 2x1 belts is 288 items = 29 stacks; of 1x1 amulets 576 items = 58 stacks, and the inventory has 60 cells. So no pick spot for each stack: the inventory's own grid, tick the cells with orbs.
   To settle first: an item can be
   destroyed by the orb, so an empty cell afterwards is normal and must not stop the run; it stops or marks the cell when a unique comes up; Full only, emergency stop key; cost per try and the odds are unknown.
+- 30 Dec 2026, from crafting two of the owner's own items in the game with the app from start to finish (a helmet for about a third of a Divine, a body armour for about 1.2). Both began with something the
+  planner doesn't look for. (1) A blue base with TWO wanted stats: it only prices one with one stat and asked for 75 white ones, while the site had 2,122 Ancestral Tiaras with two of the five from 1 Exalted, 188 good
+  ones from 2 Chaos. (2) A rare with all but one stat, above all one with the wrong element: a body armour with Fire where Cold should be was 1 Divine, the cheapest finished one 6, and two Fluxes made it right.
+  Both need new trade site searches: ask first. (3) When "My item" gets lost, begin again with another one like it, not with white bases. (4) A way that needs 93 of a base when 3 are for sale shouldn't come
+  first. (5) An item that is one step from done still waits minutes for "Find routes": work out only what's left of it.

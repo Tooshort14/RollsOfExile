@@ -215,6 +215,12 @@ for npre, nsuf, want in ((1, 1, 2), (2, 2, 0)):
     check(said.count("open") == want, ("live helper", npre, nsuf, said))
     # the key that reads it: only Safe listens for the player's own Ctrl+Alt+C (Full said that one, too, until 0.23.0, and nothing happened)
     check(not want or any("on the item again" in x and "F6" in x and "Ctrl+Alt+C" not in x for x in said), ("how to go on", said))
+# a modifier that isn't revealed yet is no miss, and the helper says where the Well of Souls is
+info = READ(text("Jewels", "Ruby", "Rare", 0, 0))
+info["mods"].append({"kind": "Prefix", "name": "Veiled", "lines": ["Desecrated Prefix"], "flags": "unrevealed", "tier": None})
+del said[:]
+m.GuideHelper._show(hp, G.item_from_analysis(info, jp), info)
+check("\u2717" not in said and any("not revealed" in x for x in said) and any("Waypoint" in x for x in said) and any("Well of Souls" in x for x in said), ("live helper, not revealed yet", said))
 m.tk.Label = real_label
 
 # ---- build import: stats no rare can hold, and a base that really holds four prefixes

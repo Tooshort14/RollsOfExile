@@ -12,6 +12,7 @@
 - **Your build:** the same ranges, warnings and answers for every item and for a whole stage. The app asks for your build's prices again once.
 - **Prices again:** the trade site now refuses large searches from apps that aren't logged in. The app asks smaller ones and checks the rest itself. If a price stays unknown, one click opens the search in your browser.
 - **Fixed:** every modifier you mark takes its own Forgemark material, and basic ones only work up to item level 64.
+- **Fixed, live helper:** after a bone it told you to use the bone again. Now it sends you to the Well of Souls, says how to get there and which of the three options to take.
 - Every number is still an estimate: the game hides the real odds.
 
 **Chaos spam**

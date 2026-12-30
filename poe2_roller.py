@@ -13190,6 +13190,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
 
     def _g_changed(self):
         self.g_routes = None
+        if hasattr(self, "g_status") and str(self.g_status.cget("text")).startswith("Done."):          # that was about the plan before
+            self.g_status.config(text="Now click Find routes." if self.guide_chosen() else "", fg=MUTED)
+        self._g_item_note()
         self._g_show_goal()
         self._g_show_routes()
 
@@ -13459,14 +13462,25 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             return
         self.vars["g_item_text"].set(text)
         self.vars["g_start"].set("item")
-        if info["item_class"] != self.vars["g_class"].get():
-            self.g_start_lbl.config(text=f"That's {info['item_class']}: choose stats for that item type.", fg=ORANGE)
-        else:
-            n = len(info.get("mods", []))
-            self.g_start_lbl.config(text=f"{info.get('name') or info.get('base')}: {info.get('rarity')}, "
-                                         f"{n} mod{'s' if n != 1 else ''}.", fg=GREEN)
+        self._g_item_note(info)
         self._save_config(quiet=True)
         self._g_changed()
+
+    def _g_item_note(self, info=None):
+        """The line under "My item": what was read, or that it's for another item type than the stats.
+        info: the item just read. Without it, a line that's there already is brought up to date."""
+        if not hasattr(self, "g_start_lbl") or not (info or self.g_start_lbl.cget("text")):
+            return
+        text, cls = self.vars["g_item_text"].get(), self.vars["g_class"].get()
+        info = info or (AX.analyze_item(text, self.affixes, self.pool, self.extra) if text else None)
+        if not info or not info.get("item_class"):
+            return
+        if info["item_class"] != cls:
+            self.g_start_lbl.config(text=f"That's {info['item_class']}: choose stats for that item type." if not cls else
+                                    f"The item you read is for {info['item_class']}, but your stats are for {cls}.", fg=ORANGE)
+            return
+        n = len(info.get("mods", []))
+        self.g_start_lbl.config(text=f"{info.get('name') or info.get('base')}: {info.get('rarity')}, {n} mod{'s' if n != 1 else ''}.", fg=GREEN)
 
     def _g_start_item(self, pool):
         text = self.vars["g_item_text"].get()
@@ -14356,8 +14370,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                  wraplength=grown(230), justify="left").grid(row=n + 2, column=0, columnspan=2, sticky="w", pady=(4, 0))
         c2, f2 = self._card(aside, "LIVE HELPER")
         c2.pack(fill="x", pady=(12, 0))
-        tk.Label(f2, text="Press Ctrl+Alt+C on your item in the game. The helper shows the step you're on and what "
-                          "to use next.", bg=CARD, fg=TEXT, font=("Segoe UI", 9), wraplength=grown(230),
+        tk.Label(f2, text=GuideHelper.how_to() + " The helper shows the step you're on and what to use next.", bg=CARD, fg=TEXT, font=("Segoe UI", 9), wraplength=grown(230),
                  justify="left").grid(row=1, column=0, sticky="w")
         tk.Label(f2, text="It only reads the clipboard: nothing is clicked.", bg=CARD, fg=MUTED,
                  font=("Segoe UI", 8), wraplength=grown(230), justify="left").grid(row=2, column=0, sticky="w", pady=(4, 8))
@@ -14978,8 +14991,17 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         self.clipboard_append(text)
 
     def _clip_get(self):
+        """The text on the clipboard, "" when there's none. Another program can be reading it at that moment, so it tries for a tenth of a second."""
+        for wait in (0.02, 0.03, 0.05, 0):
+            try:
+                text = self.clipboard_get()
+                break
+            except Exception:
+                if not wait:
+                    return ""
+                time.sleep(wait)
         try:
-            return self._tr(self.clipboard_get())
+            return self._tr(text)
         except Exception:
             return ""
 
@@ -21346,10 +21368,10 @@ class GuideHelper(tk.Toplevel):
                     row = tk.Frame(self.item_box, bg=CARD)
                     row.pack(fill="x", pady=1)
                     affix_tag(row, side.title()).pack(side="left")
-                    good = g.good(m)
-                    tk.Label(row, text=" / ".join(r.get("lines") or [])[:60], bg=CARD, fg=TEXT if good else MUTED,
+                    good, hidden = g.good(m), m[1] == GD.UNREVEALED
+                    tk.Label(row, text="Desecrated, not revealed yet" if hidden else " / ".join(r.get("lines") or [])[:60], bg=CARD, fg=TEXT if good else MUTED,
                              font=("Segoe UI", 9)).pack(side="left", padx=(4, 6))
-                    tk.Label(row, text="✓" if good else "✗", bg=CARD, fg=GREEN if good else RED,
+                    tk.Label(row, text="✓" if good else "?" if hidden else "✗", bg=CARD, fg=GREEN if good else ACCENT if hidden else RED,
                              font=("Segoe UI Semibold", 10)).pack(side="right")
                     if r.get("tier"):
                         tk.Label(row, text=f"T{r['tier']}", bg=CARD, fg=MUTED, font=("Segoe UI", 9)).pack(
@@ -21406,6 +21428,9 @@ class GuideHelper(tk.Toplevel):
                 if adv["risk"]:
                     tk.Label(self.next_box, text=f"Careful: it picks at random, so it can take a stat you want: {' or '.join(GD.plain(x) for x in adv['risk'])}.", bg=CARD, fg=ORANGE,
                              font=("Segoe UI", 10), wraplength=grown(480), justify="left").pack(anchor="w", pady=(2, 0))
+            if cur == "reveal":
+                tk.Label(self.next_box, text="To get there, click any Waypoint: the Well of Souls is one of the round buttons on the right side of the map.", bg=CARD, fg=MUTED,
+                         font=("Segoe UI", 10), wraplength=grown(480), justify="left").pack(anchor="w", pady=(4, 0))
             if cur not in ("done",):
                 tk.Label(self.next_box, text=f"Then press {copy_name() if SAFE else HOTKEYS['check'].upper()} on the item again.", bg=CARD, fg=MUTED,
                          font=("Segoe UI", 9)).pack(anchor="w", pady=(6, 0))

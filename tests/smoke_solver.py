@@ -220,6 +220,16 @@ opts = GD.reveal_options(Pe, e.policy._before(bone), GD.unrevealed(bone)[5], *bo
 took = e.policy.choose_reveal(opts, bone, False)
 check((took is None) == (min(e.policy.value(dict(e.policy._before(bone), mods=e.policy._before(bone)["mods"] + [m], desmods={m[1]})) for m in opts) > again), "the played craft rerolls by the same rule")
 low.clear(); low.update(flux)
+# after a bone the game's own text says "Veiled" and "Desecrated Prefix", never "unrevealed" (copied in the game, 30 Dec 2026): the helper said to use the bone again
+HEAD = "Item Class: Helmets\r\nRarity: Rare\r\nTest Halo\r\nAncestral Tiara\r\n--------\r\nItem Level: 80\r\n--------\r\n"
+FIRE = '{ Crafted Suffix Modifier "of the Volcano" (Tier: 3) \u2014 Elemental, Fire, Resistance }\n+31(31-35)% to Fire Resistance\r\n'
+for side in ("Prefix", "Suffix"):
+    read = AX.analyze_item(HEAD + FIRE + '{ %s Modifier "Veiled" }\nDesecrated %s\r\n' % (side, side), A, PO, EX)
+    veiled = GD.item_from_analysis(read, Pe)
+    check(GD.unrevealed(veiled) is not None and GD.unrevealed(veiled)[5] == side.lower() and GD.has_desecrated(veiled) and veiled["crafted"], ("an unrevealed modifier is read", side, read["mods"]))
+    check(e.policy.next_action(veiled)[0] == "reveal" and "Well of Souls" in e.policy.words(e.policy.next_action(veiled)[1], veiled), ("the next step is to reveal it", e.policy.next_action(veiled)))
+shown = AX.analyze_item(HEAD + '{ Desecrated Prefix Modifier "Pulsing" (Tier: 3) \u2014 Energy Shield }\n+44(42-47) to maximum Energy Shield\r\n', A, PO, EX)
+check(GD.unrevealed(GD.item_from_analysis(shown, Pe)) is None and GD.has_desecrated(GD.item_from_analysis(shown, Pe)), "a revealed one isn't unrevealed")
 
 # ---- a way with Gnawed bones only works up to item level 64: the step and the search say so
 low["gnawed collarbone"] = 1
