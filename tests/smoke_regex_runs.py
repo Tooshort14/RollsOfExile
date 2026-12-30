@@ -70,7 +70,7 @@ check(g.shown[0]["mark"] == "ok" and "Physical Damage" in g.shown[0]["text"] and
 bow, base = a.pool.data["Bows"]["Fanatic Bow"], "Fanatic Bow"
 phys = AX.Target(a.affixes.family("Bows", "Prefix", "LocalPhysicalDamagePercent"), ("T1", "T2"))
 per = AX.odds_per_orb(bow, phys.family, phys.tiers)
-check(g.shown[0]["chance"] == f"1 in {1 / per:,.0f}", g.shown[0]["chance"])
+check(g.shown[0]["chance"] == f"1 in {1 / per:,.0f} ({m.GD.percent(per)})", g.shown[0]["chance"])
 check(abs(g.mean * per - 1) < 0.25, ("one stat: 1 / its chance per orb", g.mean, 1 / per))
 check(g.cost.startswith("≈ ") and "Chaos (estimate)" in g.cost and "9 in 10 within" in g.cost and "Divine" in g.cost, g.cost)
 check("2 of 2" in g.found, g.found)
@@ -547,7 +547,7 @@ t.set_text('"cast speed"')
 t.refresh(now=True)
 fam = next(f for f in a.affixes.families("Wands") if "Cast Speed" in f.text("T1") and f.affix == "Suffix")
 check(t.status == "exact" and t.cost.startswith("1 hit per ≈ ") and "(estimate)" in t.cost and "Transmute" in t.cost, t.cost)
-check(t.shown[0]["chance"].startswith("1 in ") and t.shown[0]["chance"].endswith("bases"), t.shown[0])
+check(t.shown[0]["chance"].startswith("1 in ") and " bases (" in t.shown[0]["chance"] and t.shown[0]["chance"].endswith("%)"), t.shown[0])
 check([m.one_in(x) for x in (1 / 3580, 0.05, 0.3, 0.71, 1.0)] == ["3,580", "20", "3.3", "1.4", "1"], "1 in 1 only when it is every time")
 import math
 p_ = t.rec.transaug(82, 0, 0, bool(a.vars["ta_use_aug"].get()))["p"]

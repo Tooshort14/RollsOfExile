@@ -29,6 +29,7 @@ import poe2_affixes as AX
 import poe2_tools as TL
 import poe2_guide as GD
 import poe2_solver as SV
+import poe2_choice as CH
 import poe2_update as UP
 import poe2_trade as TR
 import poe2_alerts as AL
@@ -12166,8 +12167,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             if r is None:
                 out["why_craft"] = "no route found at these tiers"
                 return out
-            bad = r.pct_cost(0.9)
-            out.update(craft=r.mean_cost(), bad=bad if bad != float("inf") else None, bases=r.per_item(GD.BASE),
+            out.update(CH.kept(r), bases=r.per_item(GD.BASE),
                        uses={(f"{job['base']} (white)" if nm == GD.BASE else nm): r.per_item(nm) for nm in r.uses if r.uses[nm]})
             out["unknown"] += sorted(x for x in r.cost_unknown if x != GD.BASE)
         except UG.Stopped:
@@ -12213,19 +12213,17 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         plan = self._pb_targets(item) if item is not None else None
         if plan is None or not R.get("cheapest") or R.get("plan", self._pb_sig(plan)) != self._pb_sig(plan):
             return
-        r = R[self._g_best_key(R)]
+        r = self._g_best(R)
         allp = self._pb_json("pb_prices", {})
         key = self._pb_key(item)
         old = allp.get(key) if (allp.get(key) or {}).get("sig") == self._pb_sig(plan) else None
         res = dict(old or {"buy": None, "sellers": 0, "listed": None, "why_buy": "", "url": ""})
-        bad = r.pct_cost(0.9)
         unknown = sorted(x for x in r.cost_unknown if x != GD.BASE)
         if R.get("base_unknown"):
             unknown.append(f"white {plan['base']}")
         if old:                                          # its buy price was asked then, not now
             res.setdefault("t_buy", old.get("t", 0))
-        res.update({"t": int(time.time()), "sig": self._pb_sig(plan), "craft": r.mean_cost(), "league": self.vars["league"].get(),
-                    "bad": bad if bad != float("inf") else None, "unknown": unknown, "why_craft": "", "base_few": R.get("base_few", 0), "bases": r.per_item(GD.BASE), "base_listed": R.get("base_listed"),
+        res.update({"t": int(time.time()), "sig": self._pb_sig(plan), **CH.kept(r), "league": self.vars["league"].get(), "unknown": unknown, "why_craft": "", "base_few": R.get("base_few", 0), "bases": r.per_item(GD.BASE), "base_listed": R.get("base_listed"),
                     "uses": {(f"{plan['base']} (white)" if nm == GD.BASE else nm): r.per_item(nm)
                              for nm in r.uses if r.uses[nm]}})
         res.pop("near", None)                                # that was worked out beside the old number
@@ -12431,13 +12429,11 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
 
         rh = tk.Frame(root, bg=BG)
         rh.grid(row=3, column=0, sticky="ew", pady=(4, 6))
-        tk.Label(rh, text="ROUTES", bg=BG, fg=ACCENT, font=("Segoe UI Semibold", 9)).pack(side="left")
-        tk.Label(rh, text="   Costs come from poe.ninja prices. Odds come from the app's mod weights (estimates).",
+        tk.Label(rh, text="CRAFT IT OR BUY IT", bg=BG, fg=ACCENT, font=("Segoe UI Semibold", 9)).pack(side="left")
+        tk.Label(rh, text="   Estimates: costs from today's poe.ninja prices, odds from modifier weights that players worked out.",
                  bg=BG, fg=MUTED, font=("Segoe UI", 9)).pack(side="left")
         self.g_cards = tk.Frame(root, bg=BG)
         self.g_cards.grid(row=4, column=0, sticky="ew")
-        for i in range(4):
-            self.g_cards.columnconfigure(i, weight=1, uniform="gcard")
         self.g_steps = tk.Frame(root, bg=BG)
         self.g_steps.grid(row=5, column=0, sticky="ew", pady=(14, 0))
         self.g_steps.columnconfigure(0, weight=1)
@@ -13530,8 +13526,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         omen_prices = [p for k, p in self._g_prices().items() if k.startswith("omen")]
         med_omen = sorted(omen_prices)[len(omen_prices) // 2] if omen_prices else None
 
-        def price(name):
-            p = self._g_price(name)
+        def price(name):                                 # the prices as they are now, for all of it: it works in several threads
+            p = self._g_price(name, pr_)
             if p is None and all_omens and name.startswith("Omen"):
                 return med_omen
             return p
@@ -13619,46 +13615,58 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                         part = ({"rarity": "magic", "mods": [tuple(m[1]) + (m[0],)], "locked": set(),
                                  "corrupted": False, "desmods": set()}, self._g_ex_to_div(px), hard0.label)
             try:
-                # the cheapest next step for every item first (poe2_solver), then the fixed recipes. Those are easier to follow, so one shows when it isn't much
-                # dearer. When your own item goes wrong it goes on with white bases: their price is only known there when you typed it
-                calc = SV.route(goal, pool, cls, price, None if base_unknown or start is not None and not base_div else base_div, ess, allowed=allowed,
-                                progress=lambda i, n: prog(i, 2 * n), own=start, crafts=(start or {}).get("crafts", 1))
+                # the cheapest next step for every item (poe2_solver), from every base there is a price for, side by side: each is a sum of its own and takes a while.
+                # What it can't do is left to the fixed recipes (they cost 10 to 100 times as much where both can). When your own item goes wrong it goes on with white
+                # bases: their price is only known when you typed it
+                listed = self._g_base_listed if look_base else None
+                ways, todo, at = {}, {}, {}
+                blank = base_unknown or start is not None and not base_div
+                todo["calc"] = (pool, None if blank else base_div, dict(own=start, crafts=(start or {}).get("crafts", 1), ease=SV.EASE, most=CH.most_bases(listed)))
+                if part:
+                    todo["part"] = (pool, part[1], dict(start=part[0]))
+                alt = getattr(self, "_g_alt_base", None) if look_base else None
+                if alt:
+                    pool_lo = GD.Pool({k: list(pool.base[k]) for k in ("prefix", "suffix")}, alt[0], {k: list(pool.des[k]) for k in ("prefix", "suffix")}, pool.texts,
+                                      slots=tuple(pool.slots.values()))
+                    todo["lowil"] = (pool_lo, self._g_ex_to_div(alt[1]), {})
+
+                def told(name, i, n):
+                    at[name] = i / max(1, n)
+                    prog(sum(at.values()), len(todo))
+
+                def solve(name):
+                    pl, bp, more = todo[name]
+                    try:
+                        ways[name] = SV.route(goal, pl, cls, price, bp, ess, allowed=allowed, progress=lambda i, n: told(name, i, n), **more)
+                    except Exception as err:
+                        ways[name] = err
+
+                def alone(name):
+                    low_priority_thread()
+                    solve(name)
+                others = [threading.Thread(target=alone, args=(k,), daemon=True) for k in todo if k != "calc"]
+                for t in others:
+                    t.start()
+                solve("calc")
+                for t in others:
+                    t.join()
+                for x in ways.values():
+                    if isinstance(x, Exception):
+                        raise x
+                calc = ways["calc"]
                 if calc and start is not None and not base_div and calc.uses.get(GD.BASE):
                     base_unknown = True
                 if calc and start is not None and calc.policy.next_action(start)[0] == "restart":
                     notes.append(f"With your item it isn't worth going on: a new white {base} gets there cheaper.")
-                R = GD.best_routes(goal, pool, cls, price=price, base_price=base_div, essences=ess, start=start, worth=calc.mean_cost() if calc else None,
-                                   allowed=allowed, progress=lambda i, n: prog(n + i, 2 * n) if calc else prog(i, n))
-                recipes = [r.policy.o for r in (R.get("all") or [])[:4]]
-                R = SV.join(R, calc)
-                self.after(0, lambda: seq == self._g_seq and self.g_status.config(
-                    text="Trying essence plans...", fg=MUTED))
-                # an essence plan far dearer than the best route is never shown: stop trying it early
-                cap = (3 if calc else 12) * R["cheapest"].mean_cost() if R.get("cheapest") else None
-                R["essence"] = GD.essence_routes(goal, pool, cls, price=price, base_price=base_div, essences=ess,
-                                                 allowed=allowed, start=start, budget=cap,
-                                                 tiers_from=recipes)
-                if part:
-                    self.after(0, lambda: seq == self._g_seq and self.g_status.config(
-                        text="Trying a part-done magic base...", fg=MUTED))
-                    # the same from a magic base that already has the hardest stat
-                    R["part"] = SV.route(goal, pool, cls, price, part[1], ess, allowed=allowed, start=part[0]) or GD.recheck(R, goal, pool, cls, price=price, base_price=part[1], essences=ess,
-                                           start=part[0], start_repeat=True, allowed=allowed)
+                R = SV.join({} if calc else GD.best_routes(goal, pool, cls, price=price, base_price=base_div, essences=ess, start=start, allowed=allowed,
+                                                           progress=lambda i, n: prog(n + i, 2 * n)), calc)
+                if part:                                         # the same from a magic base that already has the hardest stat
+                    R["part"] = ways.get("part") or GD.recheck(R, goal, pool, cls, price=price, base_price=part[1], essences=ess, start=part[0], start_repeat=True, allowed=allowed)
                     R["part_label"], R["part_div"], R["part_q"] = part[2], part[1], self.__dict__.get("_g_part_q")
-                alt = getattr(self, "_g_alt_base", None) if look_base else None
-                if alt:
-                    self.after(0, lambda: seq == self._g_seq and self.g_status.config(
-                        text=f"Trying item level {alt[0]} bases...", fg=MUTED))
-                    pool_lo = GD.Pool({k: list(pool.base[k]) for k in ("prefix", "suffix")}, alt[0],
-                                      {k: list(pool.des[k]) for k in ("prefix", "suffix")}, pool.texts,
-                                      slots=tuple(pool.slots.values()))
-                    lo = SV.route(goal, pool_lo, cls, price, self._g_ex_to_div(alt[1]), ess, allowed=allowed) or \
-                        GD.recheck(R, goal, pool_lo, cls, price=price, base_price=self._g_ex_to_div(alt[1]), essences=ess, allowed=allowed)
+                if alt:                                          # and from white bases of a lower item level, when they are a lot cheaper
+                    lo = ways.get("lowil") or GD.recheck(R, goal, pool_lo, cls, price=price, base_price=self._g_ex_to_div(alt[1]), essences=ess, allowed=allowed)
                     if lo:
                         R["lowil"], R["lowil_info"] = lo, alt
-                listed, r0 = self._g_base_listed if look_base else None, R.get("cheapest")
-                if r0 is not None and PC.short_of_bases({"bases": r0.per_item(GD.BASE), "base_listed": listed}):
-                    notes.append(f"It takes about {r0.per_item(GD.BASE):,.0f} white {base}, and only {listed:,} {'are' if listed != 1 else 'is'} for sale now. The more you buy, the dearer they get, so it can cost more than this.")
                 R["goal"], R["pool"], R["cls"], R["base"], R["ilvl"], R["own"], R["plan"] = goal, pool, cls, base, ilvl, start is not None, plan_sig
                 R["asked"] = asked
                 R["base_listed"] = listed
@@ -13830,50 +13838,27 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                        "group, or more stats than slots). Try fewer stats.")
             self.g_status.config(text=tip, fg=ORANGE)
         else:
-            unk, used = set(), set()
-            for k in ("cheapest", "safest", "simplest", "part", "lowil"):
-                if R.get(k):
-                    unk |= R[k].cost_unknown
-                    used |= R[k].kinds()
+            unk, used, shown = set(), set(), CH.two(R)
+            for _k, res in shown:
+                unk |= res.cost_unknown
+                used |= res.kinds()
             unk.discard(GD.BASE)
-            msg = "Done. Pick a route to see its steps."
-            pr, ch = R.get("part"), R.get("cheapest")
-            if pr and ch:
-                buy, roll = pr.mean_cost(), ch.mean_cost()
-                msg += (f"  Buying a magic base with {R.get('part_label', 'the hardest stat')} and crafting from it: "
-                        f"{self._g_cost(pr)}; rolling it yourself: {self._g_cost(ch)}. "
-                        + ("Buying is cheaper (route D)." if buy < roll else "Which is cheaper depends on the missing price."
-                           if self._g_cost(ch).startswith("At least") else "Rolling it yourself is cheaper."))
-            lo = R.get("lowil")
-            if lo and ch:
-                lv, lpx, hit = R["lowil_info"]
-                worse = ", ".join(f"{lb} {r:.1f}x rarer" for lb, r in hit)
-                msg += (f"  Item level {lv}+ bases ({lpx:.1f} ex each; {worse} there): {self._g_money(lo.mean_cost())}"
-                        f" vs {self._g_money(ch.mean_cost())} at item level {R['ilvl']}+. "
-                        + ("Lower item level is cheaper (route L)." if lo.mean_cost() < ch.mean_cost()
-                           else "The higher item level is still cheaper."))
-            for n in R.get("notes") or []:
-                msg += "  " + n
-            if ch and R.get("goal") is not None:
-                tip = GD.loosen_tip(R["goal"], R["pool"], ch.mean_cost())
-                if tip:
-                    msg += "  " + tip
+            msg = " ".join(["Done. Every number is an estimate."] + list(R.get("notes") or []))
             if unk:
-                msg += "  No price for: " + ", ".join(sorted(unk)) + "."
+                msg += " No price for: " + ", ".join(sorted(unk)) + "."
             if unk or R.get("base_unknown"):
-                msg += "  A cost with something in it that has no price is the least it takes."
+                msg += " A cost with something in it that has no price is the least it takes."
             old = self._old_prices(used)
             self.g_status.config(text=msg + old, fg=ORANGE if unk or old or R.get("base_unknown") else GREEN)
-            # a new search shows the cheapest route first
-            self.vars["g_route"].set(self._g_best_key(R))
+            self.vars["g_route"].set("cheapest")                     # a new search shows the cheapest route first
+            self._g_open, self._g_anyway = set(), False
         self._g_show_routes()
 
     @staticmethod
-    def _g_best_key(R):
-        """The cheapest route that makes exactly the item you asked for (the essence card may accept a lower
-        tier, so it isn't counted)."""
-        keys = [k for k in ("cheapest", "part", "lowil") if R.get(k)]
-        return min(keys, key=lambda k: R[k].mean_cost()) if keys else "cheapest"
+    def _g_best(R):
+        """The cheapest route: from white bases, white ones of a lower item level, or a magic base that already has a stat."""
+        two = CH.two(R or {})
+        return two[0][1] if two else None
 
     def _g_show_routes(self):
         if hasattr(self, "g_cards"):
@@ -13910,102 +13895,136 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             w.destroy()
         self.g_steps.config(height=1)                  # an emptied frame keeps its size: a hole in the page
         R = self.g_routes
-        if not R or not R.get("cheapest"):
-            tk.Label(self.g_cards, text="Choose stats, then Find routes. The three best ways to craft it show "
-                                        "here.", bg=BG, fg=MUTED, font=("Segoe UI", 9)).grid(row=0, column=0,
-                                                                                           columnspan=4, sticky="w")
+        item = self._pb_current_item()
+        two = CH.two(R) if R else []
+        if not two:
+            tk.Label(self.g_cards, text="Choose stats, then Find routes. The cheapest and the easiest way to craft it show here, next to what a finished one costs.", bg=BG, fg=MUTED,
+                     font=("Segoe UI", 9)).grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 6))
+            for i in range(3):
+                self.g_cards.columnconfigure(i, weight=1, uniform="gcard")
             if R:                                      # no route: somebody may still sell one
-                self._g_buy_card(self._pb_current_item(), 0, strip=True)
+                self._g_buy_card(item, 0)
             self.after(50, lambda: self._refit_page(self.g_cards))
             return
-        same = R.get("same", {})
-        best = self._g_best_key(R)
-        a_title = ("A · Cheapest" if best == "cheapest" else "A · Cheapest from white bases") + \
-            (" and safest" if same.get("safest") else "") + \
-            (" and simplest" if same.get("simplest") and R["simplest"] is R["cheapest"] else "")
-        cards = [("cheapest", a_title)]
-        if not same.get("safest"):
-            cards.append(("safest", "B · Safest" + (" and simplest" if same.get("simplest") and
-                                                      R["simplest"] is R["safest"] else "")))
-        if not same.get("simplest"):
-            cards.append(("simplest", "C · Simplest"))
-        if R.get("part"):
-            cards.append(("part", "D · Part-done base" + (" · cheapest" if best == "part" else "")))
-        if R.get("lowil"):
-            cards.append(("lowil", f"L · Item level {R['lowil_info'][0]}+ bases" +
-                          (" · cheapest" if best == "lowil" else "")))
-        if R.get("essence"):
-            cards.append(("essence", "E · With an essence"))
-        picked = self.vars["g_route"].get()
-        if picked not in [k for k, _t in cards]:
-            picked = "cheapest"
-            self.vars["g_route"].set(picked)
-        buy_item = self._pb_current_item()
-        buy_card = len(cards) < 5      # with 5+ routes it's a strip below, so titles fit
-        ncol = max(3, len(cards) + (1 if buy_card else 0))
-        for i in range(6):
-            self.g_cards.columnconfigure(i, weight=1 if i < ncol else 0, uniform="gcard" if i < ncol else "")
-        for i, (key, title) in enumerate(cards):
-            res = R["essence"][0]["res"] if key == "essence" else R.get(key)
-            if not res:
-                continue
-            on = key == picked
-            card = tk.Frame(self.g_cards, bg=CARD, highlightthickness=2 if on else 1,
-                            highlightbackground=ACCENT if on else BORDER, highlightcolor=ACCENT if on else BORDER)
-            card.grid(row=0, column=i, sticky="nsew", padx=(0 if i == 0 else 6, 0))
-            inner = tk.Frame(card, bg=CARD, padx=14, pady=12)
-            inner.pack(fill="both", expand=True)
-            top = tk.Frame(inner, bg=CARD)
-            top.pack(fill="x")
-            if on:
-                tk.Label(top, text="picked", bg=CARD, fg=ACCENT, font=("Segoe UI", 9)).pack(side="right", anchor="n")
-            tl = tk.Label(top, text=title, bg=CARD, fg=TEXT, font=("Segoe UI Semibold", 11), justify="left",
-                          anchor="w")
-            tl.pack(side="left", fill="x", expand=True)
-            self._fit_wrap(tl, pad=60 if on else 4)
-            cost = tk.Label(inner, text=self._g_cost(res), bg=CARD, fg=ACCENT if on else TEXT, justify="left", anchor="w",
-                            font=("Segoe UI Semibold", 18))
-            cost.pack(fill="x", pady=(4, 6))
-            self._fit_wrap(cost)
-            grid = tk.Frame(inner, bg=CARD)
-            grid.pack(fill="x")
-            n_steps = len([s for s in res.steps if res.steps[s][0]]) + 2
-            bases = res.per_item(GD.BASE)
-            p90 = res.pct_cost()
-            compact = ncol >= 5          # five cards side by side: short labels so the numbers fit
-            facts = [("Bad run" if compact else "Bad run (9 in 10 cost less)",
-                      self._g_cost(res, p90) if p90 != float("inf") else ("swingy" if compact else "very swingy")),
-                     ("Bases" if compact else "Bases per finished item",
-                      f"≈ {bases:,.1f}" if bases < 10 else f"≈ {bases:,.0f}"),
-                     ("Steps", str(n_steps)), ("Currencies" if compact else "Kinds of currency", str(len(res.kinds())))]
-            if key == "part":
-                facts[1] = ("Part-done bases" if not compact else "Bases", f"≈ {bases:,.1f}")
-            for j, (a_, b_) in enumerate(facts):
-                tk.Label(grid, text=a_, bg=CARD, fg=MUTED, font=("Segoe UI", 9)).grid(row=j, column=0, sticky="w")
-                tk.Label(grid, text=b_, bg=CARD, fg=TEXT, font=("Segoe UI", 9)).grid(row=j, column=1, sticky="e",
-                                                                                     padx=(8, 0))
-            grid.columnconfigure(1, weight=1)
-            summ = GD.summary(res)
-            if key == "part":
-                summ = f"Start from a magic base with {R.get('part_label', 'the hardest stat')}. " + summ
-            if key == "lowil":
-                lv, lpx, hit = R["lowil_info"]
-                summ = (f"Cheaper item level {lv}+ white bases; their top tiers can't roll, so "
-                        + ", ".join(f"{lb} is {r:.1f}x rarer" for lb, r in hit) + ". " + summ)
-            if key == "essence":
-                summ = R["essence"][0]["note"] + " " + summ
-                others = [f"{e['name']} {self._g_cost(e['res']).replace('At', 'at')}" for e in R["essence"][1:4]]
-                if others:
-                    summ += "\nOther essences: " + ", ".join(others) + "."
-            lbl = tk.Label(inner, text=summ, bg=CARD, fg=MUTED, font=("Segoe UI", 9), justify="left", anchor="w",
-                           wraplength=grown(220))
-            lbl.pack(fill="x", pady=(8, 8))
+        keys = [k for k in ("cheapest", "easiest")][:len(two)]
+        if self.vars["g_route"].get() not in keys:
+            self.vars["g_route"].set("cheapest")
+        picked, best = self.vars["g_route"].get(), two[0][1]
+        n = len(two) + 1
+        for i in range(3):
+            self.g_cards.columnconfigure(i, weight=1 if i < n else 0, uniform="gcard" if i < n else "")
+        kind = self._g_verdict_card(R, best, item, n)
+        hide = kind == "not" and not self.__dict__.get("_g_anyway")           # nobody should follow these: they show on a click
+        for i, (way, res) in enumerate(two):
+            title = "Craft it: cheapest" + ("" if len(two) > 1 else " and easiest") if i == 0 else "Craft it: easiest"
+            self._g_craft_card(R, keys[i], way, res, title, i, keys[i] == picked and not hide)
+        self._g_buy_card(item, len(two), kind)
+        if hide:
+            self.after(50, lambda: self._refit_page(self.g_cards))
+        else:
+            self._g_show_steps(self._g_picked() or best)
+
+    def _g_round(self, div):
+        """An amount for a range or a sentence: two digits are as exact as an estimate gets. "14 div", "5.7 div", "190 ex"."""
+        text = self._g_money(div)
+        try:
+            cpd, epc = AX.number(self.vars["chaos_per_div"].get()), AX.number(self.vars["ex_per_chaos"].get())
+        except Exception:
+            cpd = epc = 0
+        if div is None or div == float("inf"):
+            return text
+        x, unit = (div, "div") if div >= 1 or not (cpd and epc) else (div * cpd * epc, "ex")
+        if x <= 0:
+            return f"0 {unit}"
+        digits = max(0, 1 - math.floor(math.log10(x)))
+        return f"≈ {round(x, 1 - math.floor(math.log10(x))):,.{min(digits, 2)}f}".replace(".0", "") + f" {unit}"
+
+    def _g_unpriced(self, R, res):
+        """What a route uses that has no price: its cost is then the least it takes."""
+        bought = any(R.get(k) is res for k in ("part", "lowil"))              # these start from a base with a price
+        return sorted(x for x in res.cost_unknown if x != GD.BASE) + ([f"white {R.get('base', 'base')}"] if R.get("base_unknown") and not bought else [])
+
+    def _g_span(self, res):
+        """A route's cost as a range: "2.1 to 14 div". What has no price makes it "at least 5.7 div"."""
+        lo, hi = CH.span(res)
+        if self._g_unpriced(self.g_routes or {}, res):
+            return "at least " + self._g_round(res.mean_cost()).replace("≈ ", "")
+        if hi is None:
+            return f"{self._g_round(lo if lo is not None else res.mean_cost()).replace('≈ ', '')} or far more"
+        return CH.amounts(lo, hi, self._g_round)
+
+    def _g_verdict_card(self, R, best, item, columns):
+        """The answer above the cards: craft it or buy it, and why. Returns its kind (poe2_choice.verdict)."""
+        p = self._g_buy_price(item) or {}
+        known = PC.buy_known(p)
+        checked = bool(p) and (p.get("buy") is not None or bool(p.get("why_buy")))
+        kind, head, text = CH.verdict(best.mean_cost(), p["buy"] if known else None, self._g_money, self._g_unpriced(R, best), p.get("least"),
+                                      best.per_item(GD.BASE) if CH.far_too_many(best) else None, checked)
+        color = {"craft": GREEN, "buy": GREEN, "same": GREEN, "not": ORANGE}.get(kind, TEXT)
+        box = tk.Frame(self.g_cards, bg=CARD, highlightthickness=1, highlightbackground=color if color != TEXT else BORDER)
+        box.grid(row=0, column=0, columnspan=columns, sticky="ew", pady=(0, 8))
+        inner = tk.Frame(box, bg=CARD, padx=14, pady=10)
+        inner.pack(fill="x")
+        inner.columnconfigure(0, weight=1)
+        for row, (words, font, fg) in enumerate(((head, ("Segoe UI Semibold", 14), color), (text, ("Segoe UI", 10), TEXT))):
+            if words:
+                lbl = tk.Label(inner, text=words, bg=CARD, fg=fg, font=font, anchor="w", justify="left")
+                lbl.grid(row=row, column=0, sticky="ew")
+                self._fit_wrap(lbl)
+        tip = CH.easier_tier(R["goal"], R["pool"]) if kind != "craft" and R.get("goal") is not None and best.mean_cost() >= 1 else None
+        row = self._g_row_of(tip[0]) if tip else None
+        if tip and row is not None:
+            w, depth, times = tip
+            floor = (self._g_row_floor(self._g_rows()[row]) or depth) + 1
+            f = tk.Frame(inner, bg=CARD)
+            f.grid(row=2, column=0, sticky="ew", pady=(6, 0))
+            lbl = tk.Label(f, text=f"Cheaper to craft: accept T{floor} for {GD.plain(w.label)}, too. That stat then comes about {f'{times:.1f}'.replace('.0', '')} times as often.", bg=CARD, fg=MUTED,
+                           font=("Segoe UI", 9), anchor="w", justify="left")
+            lbl.pack(side="left", fill="x", expand=True)
             self._fit_wrap(lbl)
-            ttk.Button(inner, text="Showing steps" if on else "Show steps",
-                       style="Hero.TButton" if on else "TButton",
-                       command=lambda k=key: (self.vars["g_route"].set(k), self._g_show_routes())).pack(fill="x")
-        self._g_buy_card(buy_item, len(cards), strip=not buy_card)
-        self._g_show_steps(self._g_picked() or R["cheapest"])
+            ttk.Button(f, text=f"Accept T{floor} and look again", command=lambda r_=row, k=floor: (self._g_set_floor(r_, k), self._g_find())).pack(side="right", padx=(10, 0))
+        return kind
+
+    def _g_row_of(self, want):
+        """The planner's row of a wanted stat, or None."""
+        return next((i for i, r in enumerate(self._g_rows()) if (r.get("affix") or "").lower() == want.side and r.get("family") == want.family), None)
+
+    def _g_craft_card(self, R, key, way, res, title, col, on):
+        """One way to craft it. way: which bases it starts from ("cheapest", "part", "lowil", "easiest")."""
+        card = tk.Frame(self.g_cards, bg=CARD, highlightthickness=2 if on else 1, highlightbackground=ACCENT if on else BORDER, highlightcolor=ACCENT if on else BORDER)
+        card.grid(row=1, column=col, sticky="nsew", padx=(0 if col == 0 else 6, 0))
+        inner = tk.Frame(card, bg=CARD, padx=14, pady=12)
+        inner.pack(fill="both", expand=True)
+
+        def text(words, fg=MUTED, font=("Segoe UI", 9), **pack):
+            lbl = tk.Label(inner, text=words, bg=CARD, fg=fg, font=font, justify="left", anchor="w")
+            lbl.pack(fill="x", **pack)
+            self._fit_wrap(lbl)
+        text(title, TEXT, ("Segoe UI Semibold", 11))
+        text(self._g_span(res), ACCENT if on else TEXT, ("Segoe UI Semibold", 18), pady=(4, 0))
+        text("8 in 10 crafts cost between these two" if CH.span(res)[1] is not None and not self._g_unpriced(R, res) else "An estimate", pady=(0, 6))
+        grid = tk.Frame(inner, bg=CARD)
+        grid.pack(fill="x")
+        lo, mean, hi = CH.bases(res)
+        few = lambda v: f"{v:,.1f}".replace(".0", "") if v < 10 else f"{v:,.0f}"
+        facts = [("On average", self._g_cost(res)), ("Bases", f"{lo:,} to {hi:,}, about {few(mean)} on average" if hi is not None else f"about {few(mean)} on average"),
+                 ("Orbs to use", f"about {few(CH.orbs(res))}"), ("Kinds of currency", str(len(CH.kinds(res))))]
+        for j, (a_, b_) in enumerate(facts):
+            tk.Label(grid, text=a_, bg=CARD, fg=MUTED, font=("Segoe UI", 9)).grid(row=j, column=0, sticky="w")
+            tk.Label(grid, text=b_, bg=CARD, fg=TEXT, font=("Segoe UI", 9)).grid(row=j, column=1, sticky="e", padx=(8, 0))
+        grid.columnconfigure(1, weight=1)
+        if way == "part":
+            text(f"Starts from a magic base that already has {R.get('part_label', 'the hardest stat')} ({self._g_money(R.get('part_div'))} each).", pady=(8, 0))
+        elif way == "lowil":
+            lv, lpx, _hit = R["lowil_info"]
+            text(f"Starts from item level {lv}+ bases ({lpx:.1f} ex each). Not every top tier can come on them, but they cost a lot less.", pady=(8, 0))
+        warn = CH.base_warning(res, R.get("base_listed") if way in ("cheapest", "easiest") else None)
+        if warn:
+            text("⚠ " + warn, ORANGE, ("Segoe UI", 9), pady=(8, 0))
+        fill = tk.Frame(inner, bg=CARD)
+        fill.pack(fill="both", expand=True)
+        ttk.Button(inner, text="Showing steps" if on else "Show steps", style="Hero.TButton" if on else "TButton",
+                   command=lambda k=key: (self.vars["g_route"].set(k), setattr(self, "_g_anyway", True), self._g_show_routes())).pack(fill="x", pady=(8, 0))
 
     def _open_url(self, url, ask=True):
         """A page in his browser: whether it was opened. A search on the trade site counts there like two of the app's own questions: the site sees one address,
@@ -14029,11 +14048,10 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         cls, base = (self._pb_info(item)[0], item.base) if item is not None else self._g_pool()[:2]
         base, asked_ = TR.looked_for(cls, base), "every stat at your floors" if item is not None else "the stats you asked for"
         R = self.g_routes or {}
-        best = R.get(self._g_best_key(R)) if R.get("cheapest") else None
+        best = self._g_best(R)
         craft = best.mean_cost() if best is not None else None
         if not p or (p.get("buy") is None and not p.get("why_buy")):
-            return ("not checked", [], f"One search on the trade site for {base} with {asked_}. "
-                                       "It only reads the site.", False)
+            return ("not checked", [], f"One search on the trade site for {base} with {asked_}. It only reads the site.", False)
         known = PC.buy_known(p)
         big = self._g_money(p["buy"]) if known else "unknown"
         asked = p.get("listed") is not None or p.get("buy") is not None
@@ -14043,8 +14061,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         except Exception:
             pass
         if known:
-            summ = (f"{p.get('only') or base} with {asked_}: what the {min(5, p['sellers'])} cheapest sellers ask on average (one price each). "
-                    + (f"It only looked at this base, as {TR.SMALL}. Another one can be cheaper. " if p.get("only") else "") + "Prices move: check before you buy.")
+            summ = f"{p.get('only') or base} with {asked_}: what the {min(5, p['sellers'])} cheapest sellers ask on average." + (
+                f" It only looked at this base, as {TR.SMALL}. Another one can be cheaper." if p.get("only") else "")
         elif p.get("buy") is not None:
             summ = (f"Only {p['sellers']} seller{'s' if p['sellers'] != 1 else ''} at {self._g_money(p['buy'])}: "
                     f"one seller isn't a market price, so it's unknown.")
@@ -14154,52 +14172,29 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             b.state(["disabled"])
         return b
 
-    def _g_buy_card(self, item, col, strip=False):
-        big, facts, summ, cheaper = self._g_buy_info(item)
-        card = tk.Frame(self.g_cards, bg=CARD, highlightthickness=1, highlightbackground=GREEN if cheaper else BORDER)
+    def _g_buy_card(self, item, col, kind=""):
+        """Buy a finished one, next to the ways to craft it and as big as they are. kind: what the answer above the cards is."""
+        big, facts, summ, _cheaper = self._g_buy_info(item)
+        win = kind in ("buy", "not") and big not in ("unknown", "not checked")
         p = self._g_buy_price(item) or {}
-        if strip:
-            card.grid(row=1, column=0, columnspan=6, sticky="ew", pady=(8, 0))
-            inner = tk.Frame(card, bg=CARD, padx=14, pady=10)
-            inner.pack(fill="x")
-            inner.columnconfigure(2, weight=1)
-            tk.Label(inner, text="Buy it instead" + (" · cheaper" if cheaper else ""), bg=CARD,
-                     fg=GREEN if cheaper else TEXT, font=("Segoe UI Semibold", 11)).grid(row=0, column=0, sticky="w")
-            tk.Label(inner, text=big, bg=CARD, fg=TEXT if big != "unknown" else ORANGE,
-                     font=("Segoe UI Semibold", 14)).grid(row=0, column=1, sticky="w", padx=(14, 14))
-            facts_t = "  ·  ".join(f"{a_} {b_}" for a_, b_ in facts)
-            tk.Label(inner, text=summ + (f"  ({facts_t})" if facts_t else ""), bg=CARD, fg=MUTED,
-                     font=("Segoe UI", 9), justify="left", anchor="w", wraplength=grown(470)).grid(row=0, column=2,
-                                                                                             sticky="w")
-            bf = tk.Frame(inner, bg=CARD)
-            bf.grid(row=0, column=3, sticky="e", padx=(10, 0))
-            if p.get("url"):
-                ttk.Button(bf, text="Open the trade search", command=lambda u=p["url"]: self._open_url(u)).pack(
-                    side="left")
-            self._g_buy_button(bf, item, p).pack(side="left", padx=(6, 0))
-            return
-        card.grid(row=0, column=col, sticky="nsew", padx=(6, 0))
+        card = tk.Frame(self.g_cards, bg=CARD, highlightthickness=1, highlightbackground=GREEN if win else BORDER)
+        card.grid(row=1, column=col, sticky="nsew", padx=(6 if col else 0, 0))
         inner = tk.Frame(card, bg=CARD, padx=14, pady=12)
         inner.pack(fill="both", expand=True)
-        tl = tk.Label(inner, text="Buy it instead" + (" · cheaper" if cheaper else ""), bg=CARD,
-                      fg=GREEN if cheaper else TEXT, font=("Segoe UI Semibold", 11), anchor="w", justify="left")
-        tl.pack(fill="x")
-        tk.Label(inner, text=big, bg=CARD, fg=TEXT if big != "unknown" else ORANGE,
-                 font=("Segoe UI Semibold", 18)).pack(anchor="w", pady=(4, 6))
+        tk.Label(inner, text="Buy it", bg=CARD, fg=GREEN if win else TEXT, font=("Segoe UI Semibold", 11), anchor="w", justify="left").pack(fill="x")
+        tk.Label(inner, text=big.replace("≈ ", "about "), bg=CARD, fg=ORANGE if big == "unknown" else MUTED if big == "not checked" else TEXT, font=("Segoe UI Semibold", 18)).pack(anchor="w", pady=(4, 6))
         grid = tk.Frame(inner, bg=CARD)
         grid.pack(fill="x")
         for j, (a_, b_) in enumerate(facts):
             tk.Label(grid, text=a_, bg=CARD, fg=MUTED, font=("Segoe UI", 9)).grid(row=j, column=0, sticky="w")
-            tk.Label(grid, text=b_, bg=CARD, fg=TEXT, font=("Segoe UI", 9)).grid(row=j, column=1, sticky="e",
-                                                                                 padx=(8, 0))
+            tk.Label(grid, text=b_, bg=CARD, fg=TEXT, font=("Segoe UI", 9)).grid(row=j, column=1, sticky="e", padx=(8, 0))
         grid.columnconfigure(1, weight=1)
-        lbl = tk.Label(inner, text=summ, bg=CARD, fg=MUTED, font=("Segoe UI", 9), justify="left", anchor="w",
-                       wraplength=grown(220))
+        lbl = tk.Label(inner, text=summ, bg=CARD, fg=MUTED, font=("Segoe UI", 9), justify="left", anchor="w", wraplength=grown(220))
         lbl.pack(fill="x", pady=(8, 8))
         self._fit_wrap(lbl)
+        tk.Frame(inner, bg=CARD).pack(fill="both", expand=True)
         if p.get("url"):
-            ttk.Button(inner, text="Open the trade search", command=lambda u=p["url"]: self._open_url(u)).pack(
-                fill="x")
+            ttk.Button(inner, text="Open the trade search", command=lambda u=p["url"]: self._open_url(u)).pack(fill="x")
         self._g_buy_button(inner, item, p).pack(fill="x", pady=(4, 0))
 
     def _g_base_div(self, R, res):
@@ -14211,8 +14206,12 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         return None if R.get("base_unknown") else R.get("base_div", 0.0)
 
     def _g_lines(self, st):
-        """The lines of a step to show: how to click and what the words mean only with "Explain the basics"."""
-        return [x for x in st["lines"] if x[0] not in GD.BASICS or self.vars["g_basics"].get()]
+        """The lines of a step to show: what to use and what to keep. The rest is behind its "More", or shows with "Explain every step"."""
+        return st["lines"] if self.vars["g_basics"].get() or st["id"] in self.__dict__.get("_g_open", ()) else GD.short_lines(st)
+
+    def _g_more(self, sid):
+        self.__dict__.setdefault("_g_open", set()).symmetric_difference_update({sid})
+        self._g_show_routes()
 
     def _g_buy_base(self, st):
         """Opens the trade site in the browser with the bases of step 1: white and at the item level it names, or the magic ones with the stat, cheapest first."""
@@ -14234,7 +14233,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         hd.grid(row=0, column=0, sticky="ew", pady=(0, 6))
         tk.Label(hd, text="STEPS", bg=BG, fg=ACCENT, font=("Segoe UI Semibold", 9)).pack(side="left")
         ttk.Button(hd, text="Start live helper", style="Accent.TButton", command=self._g_helper).pack(side="right")
-        ttk.Checkbutton(hd, text="Explain the basics", variable=self.vars["g_basics"], style="Bg.TCheckbutton",
+        ttk.Checkbutton(hd, text="Explain every step", variable=self.vars["g_basics"], style="Bg.TCheckbutton",
                         command=lambda: (self._save_config(quiet=True), self._g_show_routes())).pack(side="right", padx=(0, 14))
         colors = {"want": GREEN, "keep": GREEN, "miss": ORANGE, "note": MUTED, "option": BLUE, "how": TEXT, "when": TEXT, "next": TEXT}
         for i, st in enumerate(steps):
@@ -14242,9 +14241,11 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             if st["id"] == "intro" and not shown:
                 continue
             fix = st["title"].startswith("After a miss")
+            opened = st["id"] in self.__dict__.get("_g_open", ())
             card = tk.Frame(left, bg=CARD, highlightthickness=1, highlightbackground=BORDER)
             card.grid(row=i + 1, column=0, sticky="ew", pady=3)
             card.columnconfigure(1, weight=1)
+            card.rowconfigure(1, weight=1)                        # a long list of currencies beside it doesn't push the text apart
             num_bg = GREEN if st["id"] == "done" else FIELD
             tk.Label(card, text=str(st["n"]), bg=num_bg, fg=("#14161a" if st["id"] == "done" else
                                                                ORANGE if fix else ACCENT),
@@ -14270,13 +14271,20 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                               anchor="w", justify="left", wraplength=grown(520))
                 ll.pack(anchor="w", fill="x")
                 self._fit_wrap(ll)
+            if not self.vars["g_basics"].get() and (opened or len(GD.short_lines(st)) < len(st["lines"])):
+                ml = tk.Label(lines, text="Less" if opened else "More", bg=CARD, fg=BLUE, font=("Segoe UI", 9), cursor="hand2", anchor="w")
+                ml.pack(anchor="w", pady=(3, 0))
+                ml.bind("<Button-1>", lambda e, sid=st["id"]: self._g_more(sid))
             if st["id"] == "buy":
                 ttk.Button(lines, text="Buy bases on the trade site", command=lambda s=st: self._g_buy_base(s)).pack(anchor="w", pady=(6, 0))
             uses = [(n, v) for n, v in st["uses"].items() if v >= 0.05]
+            full, all_ = opened or self.vars["g_basics"].get(), uses
+            if not full and len(uses) > 4:                       # the ones it needs the most of; the shopping list has them all
+                uses = sorted(uses, key=lambda x: -x[1])[:3]
             ut = "\n".join(f"≈ {v:,.1f} {self._g_short(n)}" if v < 10 else f"≈ {v:,.0f} {self._g_short(n)}"
-                           for n, v in uses)
+                           for n, v in uses) + (f"\nand {len(all_) - len(uses)} more" if len(all_) > len(uses) else "")
             if uses:
-                known = [(self._g_price(n) if n != GD.BASE else self._g_base_div(R, res), v) for n, v in uses]
+                known = [(self._g_price(n) if n != GD.BASE else self._g_base_div(R, res), v) for n, v in all_]
                 cost, gap = sum(p * v for p, v in known if p is not None), any(p is None for p, _v in known)
                 if cost:
                     ut += f"\nat least {self._g_money(cost)[2:]}" if gap else f"\n{self._g_money(cost)}"
@@ -14298,16 +14306,12 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 row=j + 1, column=1, sticky="e", padx=(12, 0))
         n = len(rows) + 1
         tk.Frame(f, bg=BORDER, height=1).grid(row=n, column=0, columnspan=2, sticky="ew", pady=8)
-        tk.Label(f, text="Average total", bg=CARD, fg=TEXT, font=("Segoe UI Semibold", 9)).grid(row=n + 1, column=0,
+        tk.Label(f, text="On average", bg=CARD, fg=TEXT, font=("Segoe UI Semibold", 9)).grid(row=n + 1, column=0,
                                                                                             sticky="w")
         tk.Label(f, text=self._g_cost(res), bg=CARD, fg=ACCENT, font=("Segoe UI Semibold", 9)).grid(
             row=n + 1, column=1, sticky="e")
-        p90 = res.pct_cost()
-        tk.Label(f, text=(f"For a bad run (9 in 10 cost less) bring {self._g_cost(res, p90).replace('At', 'at')}."
-                          if p90 != float("inf") else
-                          "Very swingy: some tries take hundreds of bases. Bring spare currency."), bg=CARD,
-                 fg=MUTED, font=("Segoe UI", 8), wraplength=grown(230), justify="left").grid(
-            row=n + 2, column=0, columnspan=2, sticky="w", pady=(4, 0))
+        tk.Label(f, text=f"Usually {self._g_span(res)}. This list is the average: a lucky craft needs less, an unlucky one more.", bg=CARD, fg=MUTED, font=("Segoe UI", 8),
+                 wraplength=grown(230), justify="left").grid(row=n + 2, column=0, columnspan=2, sticky="w", pady=(4, 0))
         c2, f2 = self._card(aside, "LIVE HELPER")
         c2.pack(fill="x", pady=(12, 0))
         tk.Label(f2, text="Press Ctrl+Alt+C on your item in the game. The helper shows the step you're on and what "
@@ -14341,12 +14345,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         return name
 
     def _g_picked(self):
-        R = self.g_routes
-        if not R:
-            return None
-        if self.vars["g_route"].get() == "essence" and R.get("essence"):
-            return R["essence"][0]["res"]
-        return R.get(self.vars["g_route"].get()) or R.get("cheapest")
+        two = CH.two(self.g_routes or {})
+        return (two[-1] if self.vars["g_route"].get() == "easiest" else two[0])[1] if two else None
 
     def _luck_show(self, c):
         try:
@@ -20516,10 +20516,10 @@ class RegexGoal(SearchBox):
             if self.kind == "ta":
                 t = self.rec.transaug(None if opt.get("item") else opt["ilvl"], opt["trans"], opt["aug"], opt["use_aug"],
                                       only=r)
-                out["chance"] = f"1 in {one_in(t['p'])} bases" if t and t["p"] else ""
+                out["chance"] = f"1 in {one_in(t['p'])} bases ({GD.percent(t['p'])})" if t and t["p"] else ""
             else:
                 p = self.rec.per_orb(r)
-                out["chance"] = f"1 in {one_in(p)}" if p else ""
+                out["chance"] = f"1 in {one_in(p)} ({GD.percent(p)})" if p else ""
         return out
 
     # ---------- drawing ----------
@@ -20544,7 +20544,7 @@ class RegexGoal(SearchBox):
             lbl = tk.Label(self.list, text=s["text"], bg=CARD, fg=TEXT if s["mark"] == "ok" else color,
                            font=("Segoe UI", 10), anchor="w", justify="left")
             lbl.grid(row=2 * i, column=col, columnspan=(4 if s["chance"] else 5) - col, sticky="ew", pady=1)
-            self._wraps.append((lbl, sum(wide[:col]) + ((125 if self.kind == "ta" else 105) if s["chance"] else 8)))
+            self._wraps.append((lbl, sum(wide[:col]) + ((170 if self.kind == "ta" else 150) if s["chance"] else 8)))
             if s["chance"]:
                 tk.Label(self.list, text=s["chance"], bg=CARD, fg=MUTED, font=("Segoe UI", 9), anchor="e").grid(
                     row=2 * i, column=4, sticky="ne", padx=(12, 0), pady=2)

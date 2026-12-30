@@ -199,7 +199,7 @@ check(R["same"]["safest"] == (R["safest"] is R["cheapest"]), "same-route flags")
 Rn = G.best_routes(goal, pool, cls, price=price, essences=ess, screen_runs=15, final_runs=40,
                    allowed=lambda nme: not nme.startswith("Omen"))
 check(Rn["cheapest"] and not any(k.startswith("Omen") for k in Rn["cheapest"].kinds()), "no omen without a price")
-check(G.one_in(0.25) == "about 1 in 4" and G.one_in(1) == "almost always" and G.one_in(0.6) == "60%", "odds words")
+check(G.one_in(0.25) == "about 1 in 4 (25%)" and G.odds(1 / 24) == "1 in 24 (4%)" and G.odds(1 / 593) == "1 in 593 (0.2%)" and G.odds(1 / 24, of="bases") == "1 in 24 bases (4%)" and G.odds(0) == "rarely" and G.one_in(1) == "almost always" and G.one_in(0.6) == "60%", "odds words")
 
 # live helper: advice on a copied-item analysis
 info = {"rarity": "Rare", "mods": [{"kind": "Prefix", "mid": sorted(ms.ids)[0], "flags": ""},

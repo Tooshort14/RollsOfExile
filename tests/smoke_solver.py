@@ -60,7 +60,7 @@ for cls, base, side, fam, tier in (("Rings", "Amethyst Ring", "suffix", "FireRes
     for b in (0.5, 50.0):
         with_aug = (b + .5 + on_other * 2.0) / (p + on_other * q)
         without = (b + .5) / p
-        r = SV.route(g, P, c, lambda n: only.get(n.lower()), b, {}, runs=3000, easy=0)
+        r = SV.route(g, P, c, lambda n: only.get(n.lower()), b, {}, runs=3000, easy=0, most=0)
         check(abs(r.policy.sol.R / min(with_aug, without) - 1) < 1e-6, (fam, b, "by hand", with_aug, without, "calculated", r.policy.sol.R))
         check(abs(r.mean_cost() / min(with_aug, without) - 1) < .08, (fam, b, "played", r.mean_cost(), min(with_aug, without)))
 
@@ -72,7 +72,7 @@ says = {}
 for name, spec in (("gloves", GLOVE), ("belt", BELT)):
     g, P, c = setup(*spec)
     for way, use in WAYS.items():
-        r = SV.route(g, P, c, price, 5.0, ESS, use=use, runs=400, work=300000, easy=0)
+        r = SV.route(g, P, c, price, 5.0, ESS, use=use, runs=400, work=300000, easy=0, most=0)
         check(r is not None and r.done >= 100, (name, way, r and r.done))
         R = r.policy.sol.R; says[name, way] = R
         spread = math.sqrt(sum((x - r.mean_cost()) ** 2 for x in r.costs) / (r.done - 1) / r.done)
@@ -82,7 +82,7 @@ for name, spec in (("gloves", GLOVE), ("belt", BELT)):
         check(r.pct_cost(.9) >= r.pct_cost(.5) and r.per_item(GD.BASE) >= 1, (name, way, "bad run, bases"))
     check(says[name, "everything"] <= 1.002 * min(v for (n, w_), v in says.items() if n == name), (name, "more ways can't make it dearer", says))
     # ---- of the ways that cost up to a tenth more it takes the one with the least to do
-    few = SV.route(g, P, c, price, 5.0, ESS, runs=400, work=300000)
+    few = SV.route(g, P, c, price, 5.0, ESS, runs=400, work=300000, most=0)
     sol, least = few.policy.sol, r.policy.sol
     work = lambda x: sum(x.uses.values()) / x.done + (SV.TRIP - 1) * x.per_item(GD.BASE)              # a base counts for several orbs
     check(.998 * least.R < sol.low < 1.1 * least.R and sol.R <= (1 + SV.EASY) * (sol.low + SV.WORK * price("Divine Orb") * work(r)) * 1.05, (name, "at most a tenth dearer, the work counted in", sol.R, sol.low, least.R))
@@ -108,10 +108,29 @@ for name, spec in (("gloves", GLOVE), ("belt", BELT)):
 
 # ---- a base that costs next to nothing: nobody buys thousands of them to save a little
 g, P, c = setup("Amulets", "Azure Amulet", 75, ("prefix", "IncreasedMana", 2), ("suffix", "GlobalIncreaseSpellSkillGemLevel", 1), ("suffix", "FireResistance", 3))
-many, few = (SV.route(g, P, c, price, .1, ESS, easy=e, runs=300, work=600000) for e in (0, SV.EASY))
+many, few = (SV.route(g, P, c, price, .1, ESS, easy=e, most=m, runs=300, work=600000) for e, m in ((0, 0), (SV.EASY, SV.MANY)))
 whole = lambda x: x.mean_cost() + SV.WORK * price("Divine Orb") * work(x)              # money and work together
 check(few.per_item(GD.BASE) < .5 * many.per_item(GD.BASE) and whole(few) < 1.05 * whole(many) and many.mean_cost() < few.mean_cost(), ("fewer bases for a little more", many.per_item(GD.BASE), few.per_item(GD.BASE), many.mean_cost(), few.mean_cost(), whole(many), whole(few)))
 print(f"    amulet: {few.mean_cost():,.0f} and {few.per_item(GD.BASE):,.0f} bases instead of {many.mean_cost():,.0f} and {many.per_item(GD.BASE):,.0f} ({time.time() - t0:.0f}s)", flush=True)
+
+# ---- about 100 bases at most for one item (the owner, 29 Dec 2026): it costs more then, and the sums still hold. A limit nobody can keep: the way with the fewest
+check(few.per_item(GD.BASE) <= 1.25 * SV.FAR and few.policy.sol.bases <= SV.FAR and few.mean_cost() < 8 * many.mean_cost(), ("somewhat more than 100 when that is a lot cheaper", few.per_item(GD.BASE), few.policy.sol.bases, few.mean_cost()))
+tight = SV.route(g, P, c, price, .1, ESS, most=40, runs=600, work=600000)
+sol = tight.policy.sol
+check(sol.bases <= 80 and abs(tight.per_item(GD.BASE) / sol.bases - 1) < .2 and tight.mean_cost() > few.mean_cost(),
+      ("about 40 at most", sol.bases, tight.per_item(GD.BASE), sol.R, tight.mean_cost(), few.mean_cost()))
+check(sol.wide > 40 and len(tight.based) == tight.done and tight.pct_bases(.1) <= tight.per_item(GD.BASE) <= tight.pct_bases(.9) and abs(sum(tight.based) / tight.done - tight.per_item(GD.BASE)) < 1e-9,
+      ("what it would take without the limit, and the luck", sol.wide, tight.pct_bases(.1), tight.pct_bases(.9)))
+one = SV.route(g, P, c, price, .1, ESS, most=1, runs=30, work=300000)
+check(one is not None and one.policy.sol.bases <= 2 and one.policy.sol.R >= tight.policy.sol.R * .98, ("one base, and never throw it away: that has its price", one and one.policy.sol.bases, one and one.policy.sol.R, sol.R, sol.bases))
+print(f"    amulet with 40 bases at most: {tight.mean_cost():,.0f} and {tight.per_item(GD.BASE):,.0f} bases; with one: {one.policy.sol.bases:,.0f} ({time.time() - t0:.0f}s)", flush=True)
+
+# ---- a fractured modifier that is a lower tier of a stat you want: that item can never have it. The live helper went on throwing bones at it (29 Dec 2026)
+low_, high = sorted((m for m in P.base["prefix"] if m[0] == "IncreasedMana"), key=lambda m: m[2])[-4], next(w for w in g.wants if w.side == "prefix")
+check(low_[1] not in high.ids, "the lower tier isn't one of those you want")
+dead = dict(GD.new_item(), rarity="rare", mods=[tuple(low_) + ("prefix",)], locked={low_[1]})
+check(few.policy.look(dead) == -1 and few.policy.next_action(dead)[0] == "restart" and few.policy.look(dict(dead, locked=set())) >= 0, ("throw it away", few.policy.next_action(dead)))
+few.policy.lost = 0
 
 # ---- two resistances with different tiers wanted, one of them desecrated: a Flux swapped them to and fro for ever (29 Dec 2026)
 g, P, c = setup("Helmets", "Ancestral Tiara", 82, ("suffix", "FireResistance", 4), ("suffix", "LightningResistance", 2), ("suffix", "ColdAndChaosDamageResistance", 1))

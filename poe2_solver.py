@@ -20,6 +20,9 @@ import poe2_guide as GD
 SIDES = ("prefix", "suffix")
 EASY = 0.10                         # route(): of all the ways up to this much dearer than the cheapest, take the one with the fewest things to do
 WORK = 0.001                        # and a thousand things to do count as much as a Divine Orb: nobody buys 40,000 cheap bases to save a few
+MANY = 100                          # about 100 bases for one item is the most that's a sensible craft (the owner, 29 Dec 2026): route() then looks for a way with fewer
+FAR = 200                           # and a way that takes more than this isn't one at all. In between: 130 bases for a third of the money of 80 is the better way
+EASE = 1.0                          # the easiest way may cost up to this much more than the cheapest: twice as much
 TRIP = 5                            # getting a white base (the trip to a seller shared by a few of them) is as much work as using this many orbs
 R_START = 1e7                       # "a new base" costs this at the start of the calculation: more than any craft
 KINDS = ("", "restart", "trans", "aug", "mannul", "regal", "ess", "ex", "ex2", "chaos", "annul", "light", "pess", "des", "frac", "flux", "forge")
@@ -54,8 +57,9 @@ class TooBig(Exception):
 class Tables:
     """Everything the calculation needs about one goal on one base, as plain numbers."""
 
-    def __init__(s, goal, pool, cls, price, base_price, essences, crafts=1, limit=900000, use=None, buckets=3, allowed=None, easy=0.0, start=None):
+    def __init__(s, goal, pool, cls, price, base_price, essences, crafts=1, limit=900000, use=None, buckets=3, allowed=None, easy=0.0, start=None, most=0.0, ease=0.0):
         s.goal, s.pool, s.cls, s.essences, s.crafts, s.base, s.easy = goal, pool, cls, essences or {}, crafts, float(base_price or 0), easy
+        s.most, s.ease = float(most or 0), float(ease or 0)
         s.price, s.start = _once(price), start
         s.W, s.n = list(goal.wants), len(goal.wants)
         s.use = use or {"fracture", "des", "whittle", "ess", "light", "flux", "forge", "echoes", "ancient"}
@@ -301,6 +305,8 @@ class Tables:
                     return None                     # two fixed mods
                 L = n + 1 + k if i is None else i + 1
                 if i is None:
+                    if s.kind(k, m)[1]:             # fixed, and it blocks one of the stats (a lower tier of it, say): this item can never have it
+                        return None
                     continue
             if i is not None:
                 g[k] |= 1 << i
@@ -338,7 +344,7 @@ class Tables:
 
     # -- for the calculation
     def pack(s):
-        n, out = s.n, {"n": s.n, "cap": list(s.cap), "nl": s.nl, "nd": s.nd, "mc": s.mc, "base": s.base, "R0": R_START, "easy": s.easy, "trip": TRIP, "least": WORK * (s.price("Divine Orb") or 0.0) if s.easy else 0.0}
+        n, out = s.n, {"n": s.n, "cap": list(s.cap), "nl": s.nl, "nd": s.nd, "mc": s.mc, "base": s.base, "R0": R_START, "easy": s.easy, "trip": TRIP, "most": s.most, "ease": s.ease, "least": WORK * (s.price("Divine Orb") or 0.0) if s.easy else 0.0}
         gb = [s.bucket(x) for x in s.lvl]
         out["gb"], out["nthr"] = gb, len(s.thr)
         out["eg"] = sum(1 << i for i in {x[1] for x in s.magE + s.rareE})
@@ -1252,7 +1258,7 @@ return function(Q, tick)
   local tr = 0
   local function start()
     -- the first orb on a white base: what a finished item costs with the best tier
-    local bv, bn = huge, 0
+    local bv, bn, bb = huge, 0, huge
     if Q.start then                            -- the base isn't white: from these items, one as likely as the other
       local x, y, z, w = 0.0, 0.0, 0.0, 1 / #Q.start
       for i = 1, #Q.start do
@@ -1261,23 +1267,24 @@ return function(Q, tick)
         if f < 0 then f = fit(a[2], 0, a[4], a[5], a[6]) end
         if f < 0 then y = y + w else x = x + w * uo[f]; y = y + w * q[f]; z = z + w * un[f] end
       end
-      return y < 1 - 1e-13 and (base + x) / (1 - y) or huge, (Q.trip + z) / (1 - y)
+      return y < 1 - 1e-13 and (base + x) / (1 - y) or huge, (Q.trip + z) / (1 - y), 1 / (1 - y)
     end
     for t = 0, nm - 1 do if C.trans[t] < huge then
       tn = 0
       adds(TM[t], MB, pe, se, true, true, 1)
       local x, y, z = C.trans[t], 0.0, 1.0
       for i = 0, tn - 1 do x = x + tP[i] * uo[tT[i]]; y = y + tP[i] * q[tT[i]]; z = z + tP[i] * un[tT[i]] end
-      if y < 1 - 1e-13 then local v = (base + x) / (1 - y); if v < bv then bv, bn, tr = v, (Q.trip + z) / (1 - y), t end end
+      if y < 1 - 1e-13 then local v = (base + x) / (1 - y); if v < bv then bv, bn, bb, tr = v, (Q.trip + z) / (1 - y), 1 / (1 - y), t end end
     end end
-    return bv, bn
+    return bv, bn, bb
   end
-  -- a price for the work: what every thing to do costs on top of its orbs (fee), a base counts for Q.trip of them
+  -- a price for the work: what every thing to do costs on top of its orbs (fee), a base counts for Q.trip of them. toll: what a base costs on top of that (see Q.most)
   local C0, base0, len = {}, base, {}
   for k, t in pairs(C) do C0[k] = type(t) == "number" and t or {} end
   for k, t in pairs(Q.cost) do if type(t) == "table" then len[k] = #t; for i = 0, #t - 1 do C0[k][i] = C[k][i] end end end
+  local toll = 0
   local function charge(x)
-    fee, base = x, base0 + x * Q.trip
+    fee, base = x, base0 + x * Q.trip + toll
     for k, t in pairs(C0) do if type(t) == "number" then C[k] = t < huge and t + x or t else for i = 0, len[k] - 1 do C[k][i] = t[i] < huge and t[i] + x or t[i] end end end
   end
   charge(Q.least)
@@ -1305,15 +1312,15 @@ return function(Q, tick)
   improve(2e-4)
   -- Many ways cost nearly the same, and some of them need a tenth of the bases and orbs. So the price of the work goes up as far as it can while the money
   -- (with the work at its lowest price) stays within Q.easy of the cheapest way.
-  local money, todo, low = R, 0, R
+  local money, todo, low, wide = R, 0, R, 0
   if Q.easy > 0 and R < Q.R0 then
-    evaluate(true); local r0, N0 = start()
-    todo, low = N0, r0 - fee * N0
+    evaluate(true); local r0, N0, B0 = start()
+    todo, low, wide = N0, r0 - fee * N0, B0
     money = low
-    local keepA, keepV, keepT, keepR = ffi.new("int32_t[?]", TOT), ffi.new("double[?]", TOT), tr, R
+    local keepA, keepV, keepT, keepR, keepF = ffi.new("int32_t[?]", TOT), ffi.new("double[?]", TOT), tr, R, fee
     ffi.copy(keepA, act, TOT * 4); ffi.copy(keepV, V, TOT * 8)
     local share = 1.0
-    for go = 1, 3 do
+    for go = 1, Q.most > 0 and B0 > 3 * Q.most and 0 or 3 do                 -- far too many bases: that comes next, and changes all of it anyway
       charge(Q.least + share * low / N0)
       evaluate(false); R = start(); values()
       improve(2e-3)
@@ -1321,7 +1328,7 @@ return function(Q, tick)
       local r1, n1 = start()
       local m = r1 - fee * n1
       if m + Q.least * n1 <= (low + Q.least * N0) * (1 + Q.easy) and n1 < todo then           -- money and work together
-        money, todo, keepT, keepR = m, n1, tr, R
+        money, todo, keepT, keepR, keepF = m, n1, tr, R, fee
         ffi.copy(keepA, act, TOT * 4); ffi.copy(keepV, V, TOT * 8)
         if share < 1 then break end
         share = share * 4
@@ -1330,10 +1337,70 @@ return function(Q, tick)
     end
     ffi.copy(act, keepA, TOT * 4); ffi.copy(V, keepV, TOT * 8)
     tr, R = keepT, keepR
+    charge(keepF)
+  end
+  -- Hundreds of bases for one item is a way nobody goes. So a base gets dearer until about Q.most are needed. Somewhat more is fine when it saves a lot of money: twice
+  -- as many have to be four times as cheap. If it can't be done at all, the way with the fewest bases stays.
+  local bases = 0
+  if R < Q.R0 then
+    evaluate(true); local r0, n0, b0 = start(); bases = b0
+    if Q.most > 0 and b0 > Q.most then
+      local fee0 = fee
+      local keepA, keepV, keepT, keepR, keepO = ffi.new("int32_t[?]", TOT), ffi.new("double[?]", TOT), tr, R, 0
+      ffi.copy(keepA, act, TOT * 4); ffi.copy(keepV, V, TOT * 8)
+      local x, got, xl, bl, xh, bh = math.max(money, R) / Q.most, b0
+      local far = Q.most * 2
+      local function score(m, b) return b <= far and m * math.max(1, b / Q.most) ^ 2 or huge end
+      for go = 1, 7 do
+        toll = x; charge(fee0)
+        evaluate(false); R = start(); values()
+        improve(1e-3)
+        evaluate(true)
+        local r1, n1, b1 = start()
+        local m = r1 - fee * n1 - toll * b1
+        local ok, a, b = b1 <= Q.most, score(m, b1), score(money, got)
+        if a < b or a == huge and b == huge and b1 < got * 0.99 then
+          money, todo, bases, got, keepT, keepR, keepO = m, n1, b1, b1, tr, R, toll
+          ffi.copy(keepA, act, TOT * 4); ffi.copy(keepV, V, TOT * 8)
+        elseif b1 > far and go > 3 then break end                                              -- dearer bases, and it still takes as many
+        if ok then xh, bh = x, b1 else xl, bl = x, b1 end
+        if ok and b1 >= Q.most * 0.7 or xl and xh and xh < xl * 1.25 then break end
+        -- what a base would have to cost: from the last two tries, or as if twice as dear means about half as many
+        local slope = xl and xh and math.log(bl / bh) / math.log(xh / xl) or 0.9
+        x = x * (b1 / (Q.most * 0.92)) ^ (1 / math.max(slope, 0.2))
+        if xl and x < xl * 1.05 then x = xl * 1.05 end
+        if xh and x > xh / 1.05 then x = xh / 1.05 end
+      end
+      ffi.copy(act, keepA, TOT * 4); ffi.copy(V, keepV, TOT * 8)
+      tr, R = keepT, keepR
+      toll = keepO; charge(fee0)
+    end
+  end
+  -- And the easiest way: the one with the least to do that costs at most 1 + Q.ease times as much. Only when that is a lot less to do.
+  local more = {}
+  if Q.ease > 0 and R < Q.R0 then
+    local A1, V1, T1, R1, fee1 = ffi.string(act, TOT * 4), ffi.string(V, TOT * 8), tr, R, fee
+    local share, best1 = 1.0, todo * 0.7
+    for go = 1, 5 do
+      charge(fee1 + share * money / todo)
+      evaluate(false); R = start(); values()
+      improve(2e-3)
+      evaluate(true)
+      local r1, n1, b1 = start()
+      local m = r1 - fee * n1 - toll * b1
+      if m > money * (1 + Q.ease) then break end
+      if n1 < best1 then
+        best1 = n1
+        more = {m, tr, ffi.string(act, TOT * 4), ffi.string(V, TOT * 8), R, n1, b1}
+      end
+      share = share * 3
+    end
+    ffi.copy(act, A1, TOT * 4); ffi.copy(V, V1, TOT * 8)
+    tr, R = T1, R1
   end
   local offs, nss = {}, {}
   for b = 0, nb do offs[b + 1] = blk[b].on and blk[b].off or -1; nss[b + 1] = blk[b].on and blk[b].ns or 0 end
-  return money, nst, K, rounds, tr, offBy, table.concat(offs, ","), table.concat(nss, ","), ffi.string(act, TOT * 4), ffi.string(V, TOT * 8), ffi.string(valid, TOT), R, low, todo
+  return money, nst, K, rounds, tr, offBy, table.concat(offs, ","), table.concat(nss, ","), ffi.string(act, TOT * 4), ffi.string(V, TOT * 8), ffi.string(valid, TOT), R, low, todo, bases, wide, unpack(more)
 end
 """
 
@@ -1361,7 +1428,15 @@ class Solved:
         s.R, s.states, s.active, s.rounds, s.trans, s.off = got[:6]
         s.offs, s.nss = ([int(x) for x in got[i].split(b",")] for i in (6, 7))
         s.act, s.V, s.valid = array.array("i"), array.array("d"), got[10]
-        s.top, s.low, s.todo = got[11:]           # a new base in the unit of V; what the cheapest way costs; things to do for one item (with easy)
+        # a new base in the unit of V; what the cheapest way costs; things to do for one item (with easy); bases for one item, and for the cheapest way
+        s.top, s.low, s.todo, s.bases, s.wide = got[11:16]
+        s.easier = None                           # the easiest way as another Solved: more money, a lot less to do
+        if len(got) > 16:
+            x = s.easier = object.__new__(Solved)
+            x.__dict__.update(s.__dict__, easier=None, act=array.array("i"), V=array.array("d"))
+            x.R, x.trans, a, v, x.top, x.todo, x.bases = got[16:]
+            x.act.frombytes(a)
+            x.V.frombytes(v)
         s.act.frombytes(got[8])
         s.V.frombytes(got[9])
         s.seconds = time.time() - t0
@@ -1727,17 +1802,19 @@ class Best(GD.Policy):
         n = sum(k for k, _w in goal.groups)
         steps = [{"id": "intro", "title": "Read this first", "lines": GD.intro_lines(p, base_name) + ([("basics", f"The cost counts orbs and bases. To choose the way, the app counts your time, too: "
                   f"{1 / WORK:,.0f} orbs used as much as a Divine Orb, and getting a base as much as {TRIP} orbs.")] if p.t.easy else []), "uses": {}}]
+        mean, many = res.per_item(GD.BASE), res.pct_bases(.9)
+        need_ = f"You need about {mean:,.0f} for one finished item" + (f", and up to {many:,.0f} when you're unlucky." if many != float("inf") and many > mean + 1 else ".")
         need = min(GD.needed_ilvl(goal, p.pool), ilvl)
         low = [x for x in res.uses if res.uses[x] and p.pool.ilvl <= GD.PLAIN_MAX_ILVL and (x.startswith("Gnawed ") or x == GD.forge_material(p.cls, "Forgemark") and p.cls != "Jewels")]
         top = GD.PLAIN_MAX_ILVL if low else None                  # they don't work on items above that level
         level = f"{need} to {top}" if top else f"{need} or higher"
         if start_label:
             steps.append({"id": "buy", "title": f"Buy magic {base_name} bases that already have {start_label} (item level {ilvl} or higher)", "ilvl": ilvl, "uses": {GD.BASE: res.per_item(GD.BASE)},
-                          "lines": [("note", f"You need about {res.per_item(GD.BASE):,.0f} for one finished item on average. Those that go wrong get thrown away."),
+                          "short": [("note", need_)], "lines": [("note", f"{need_} Those that go wrong get thrown away."),
                                     ("basics", "Magic is blue. A failed base can't be wiped in PoE2: put it aside.")]})
         elif res.uses.get(GD.BASE):
             steps.append({"id": "buy", "title": f"Buy white {base_name} bases, item level {level}", "ilvl": need, "ilvl_max": top, "uses": {GD.BASE: res.per_item(GD.BASE)},
-                          "lines": [("note", f"You need about {res.per_item(GD.BASE):,.0f} for one finished item on average. Most get thrown away after one or two cheap orbs."),
+                          "short": [("note", need_)], "lines": [("note", f"{need_} Most get thrown away after one or two cheap orbs."),
                                     ("basics", "White is normal rarity. A failed base can't be wiped in PoE2: put it aside.")] +
                                    ([("note", f"Not above item level {top}: {' and '.join(low)} can't be used there.")] if top else [])})
         used = [k for k in log if k[0] == "use"]
@@ -1746,21 +1823,87 @@ class Best(GD.Policy):
             steps.append({"id": "trans", "title": GD.orb("Transmutation", p.t.mtiers[p.sol.trans]) + " on each base", "uses": spent("trans"),
                           "lines": [("want", "These are your stats:")] + [(w.side, GD.asks(p.pool, w)) for w in goal.wants]})
         if log.get(("in", "magic")):
-            steps.append({"id": "magic", "title": "The magic (blue) item: keep it or throw it away", "uses": spent("magic"), "lines": p._magic_lines()})
+            steps.append({"id": "magic", "title": "The magic (blue) item: keep it or throw it away", "uses": spent("magic"), "lines": p._magic_lines(), "short": p._magic_short()})
         for k in range(0, n):
             st = f"r{k}"
             if not log.get(("in", st)):
                 continue
             top = sorted(((sum(log[x] for x in used if x[1] == st and x[2] == names), names) for names in {x[2] for x in used if x[1] == st and x[3] != "Reveal"}), reverse=True)
             mostly = ", then ".join(" + ".join(names) for c, names in top[:2] if c >= 0.2 * sum(x[0] for x in top))
-            steps.append({"id": st, "title": f"Rare with {k if k else 'none'} of your {n} stats", "uses": spent(st), "lines": p._rare_lines(st, res),
+            steps.append({"id": st, "title": f"Rare with {k if k else 'none'} of your {n} stats", "uses": spent(st), "lines": p._rare_lines(st, res), "short": p._rare_short(st, n - k),
                           "plain": (f"With {k} of the {n} stats on it, mostly: {mostly}", "What's best depends on the item: the Craft planner's live helper names the step for yours.") if mostly else
                           (f"With {k} of the {n} stats on it: put it aside", "Starting over with another one is cheaper from there.")})
         return GD.numbered(steps + GD.last_steps(res, ["essence"] if any(k[3] in ("Essence", "PerfectEssence") for k in used) else []))
 
-    def _magic_lines(p):
-        """What to do with a blue item, for every way it can look: exactly what the calculation says."""
-        t, lines, by = p.t, [], {}
+    def _mostly(p, d):
+        """{the currencies of a step: how often} as words: the one thing it is, or the two it can be. An omen for prefixes and the same one for suffixes are one thing to do."""
+        sides, ways = lambda n: n.replace("Sinistral", "*").replace("Dextral", "*"), {}
+        for names, c in d.items():
+            w = ways.setdefault(tuple(sides(n) for n in names), {})
+            w[names] = w.get(names, 0) + c
+        said = {}
+        for key, w in ways.items():
+            names = max(w, key=w.get)
+            text = p._use(names)
+            if len(w) > 1:
+                for n in names:
+                    if sides(n) != n:
+                        kind = n.replace("Omen of ", "").replace("Sinistral ", "").replace("Dextral ", "")
+                        text = text.replace(n, f"Omen of Sinistral {kind} (for a prefix) or Dextral {kind} (for a suffix)")
+            said[text] = said.get(text, 0) + sum(w.values())
+        top, each = sorted(said.items(), key=lambda x: -x[1]), sum(said.values())
+        if top[0][1] >= 0.9 * each:
+            return top[0][0]
+        if top[0][1] >= 0.6 * each or len(top) == 1:
+            return f"usually {top[0][0]}"
+        two = top[1][0]
+        return f"{top[0][0]} or {two.removeprefix('use ') if top[0][0].startswith('use ') else two} (the live helper says which)"
+
+    def _magic_short(p):
+        """What to do with a blue item, in a few lines: by how many of your stats are on it."""
+        ways = p._magic_ways()
+        count = lambda xs: {x: xs.count(x) for x in xs}
+        lines = []
+        one, more = p._mostly(count([a for a, _b in ways["one"].values()])), p._mostly(count([a if b is None else b for a, b in ways["one"].values()]))
+        if one == more:
+            lines.append(("next", f"One of your stats: {one}."))
+        else:
+            lines += [("next", f"Only one of your stats: {one}."), ("next", f"One of your stats and an unwanted modifier: {more}.")]
+        if ways["two"]:
+            lines.append(("keep", f"Two of your stats: {p._mostly({k: len(v) for k, v in ways['two'].items()})}."))
+        none = p._mostly(count(list(ways["none"].values()))) if ways["none"] else "throw it away"
+        end = "throw it away" if ways["bad"] else "the live helper says if it's worth another orb"
+        lines.append(("miss", f"None of your stats: {none}." if none == end else f"Only an unwanted modifier: {none}. Two of them: {end}."))
+        return lines
+
+    def _rare_short(p, st, missing):
+        """What to do with a rare this far along, in a line or two: is there an open prefix or suffix for what it still needs?"""
+        ok, no = {}, {}
+        for k, c in p.log.items():
+            if k[0] == "sit" and k[1] == st:
+                np, ns, _either, rp, rs, blocked = k[2]
+                d = ok if (rp, rs) == (np, ns) and not blocked else no
+                d[k[3]] = d.get(k[3], 0) + c
+        if not ok and not no:
+            return [("miss", "Throw it away.")]
+        up = lambda x: x[:1].upper() + x[1:]
+        a, b = (p._mostly(d) if d else "" for d in (ok, no))
+        if not a or not b or a.removeprefix("usually ") == b.removeprefix("usually "):
+            both = max((x for x in (a, b) if x), key=len)                # "usually" when one of the two says so
+            lines = [("miss" if both == "throw it away" else "next", up(both) + ".")]
+        else:
+            open_ = "the prefix or suffix it still needs is open" if missing == 1 else "every prefix and suffix it still needs is open"
+            lines = [("miss" if a == "throw it away" else "next", f"If {open_}: {a}."), ("miss" if b == "throw it away" else "next", f"If not: {b}.")]
+        if any(k[0] == "use" and k[1] == st and k[3] == "Reveal" and p.log[k] >= 0.1 * p.log.get(("in", st), 1) for k in p.log):
+            lines.append(("next", "After a bone: reveal the desecrated modifier at the Well of Souls."))
+        return lines
+
+    def _magic_ways(p):
+        """What the calculation does with a blue item: {"one": {stat: (alone, with an unwanted modifier beside it)}, "two": {what to do: [pairs of stats]},
+        "none": {side: what to do with one unwanted modifier}, "bad": are two unwanted ones thrown away?}"""
+        if "_ways" in p.__dict__:
+            return p._ways
+        t = p.t
         base = lambda mods: dict(GD.new_item(), rarity="magic", mods=mods)
         best = {w: max((p.pool.by_id[i][1] for i in w.ids if i in p.pool.by_id), key=lambda m: m[2], default=None) for w in t.W}
         junk = {sd: next((m for m in sorted(p.pool.base[sd], key=lambda m: -m[3]) if t._want_of(k, m[1]) is None and not t.kind(k, m)[1]), None) for k, sd in enumerate(SIDES)}
@@ -1768,35 +1911,42 @@ class Best(GD.Policy):
 
         def ask(mods):
             step, act, _w = p._next(base(mods))
-            return p._use(p.cost_names(act) if act else ())
+            return tuple(p.cost_names(act)) if act else ()
+        one, two = {}, {}
         for w, m in best.items():
-            if m is None:
-                continue
-            alone = ask([mod(m, w.side)])
-            o = SIDES[1 - SIDES.index(w.side)]
-            other = ask([mod(m, w.side), mod(junk[o], o)]) if junk[o] else ""
-            by.setdefault((alone, other), []).append(GD.plain(w.label))
+            if m is not None:
+                o = SIDES[1 - SIDES.index(w.side)]
+                one[w] = ask([mod(m, w.side)]), ask([mod(m, w.side), mod(junk[o], o)]) if junk[o] else None
+        for a, b in itertools.combinations(one, 2):
+            if a.side != b.side:
+                two.setdefault(ask([mod(best[a], a.side), mod(best[b], b.side)]), []).append((a, b))
+        p._ways = {"one": one, "two": two, "none": {sd: ask([mod(junk[sd], sd)]) for sd in SIDES if junk[sd]},
+                   "bad": all(junk.values()) and ask([mod(junk[sd], sd) for sd in SIDES]) == ()}
+        return p._ways
+
+    def _magic_lines(p):
+        """What to do with a blue item, for every way it can look: exactly what the calculation says."""
+        ways, lines, by = p._magic_ways(), [], {}
+        for w, (a, b) in ways["one"].items():
+            by.setdefault((p._use(a), "" if b is None else p._use(b)), []).append(GD.plain(w.label))
         for (alone, other), ws in sorted(by.items(), key=lambda kv: kv[0][0] == "throw it away"):
             who, that = " or ".join(ws), "One of those" if len(ws) > 1 else "That"
             if alone == other or not other:
                 lines.append(("next", f"{who}{', alone or with an unwanted modifier' if other else ''}: {alone}."))
             else:
                 lines.append(("next", f"Only {who}: {alone}. {that} plus an unwanted modifier: {other}."))
-        both = {}
-        for a, b in itertools.combinations([w for w in best if best[w]], 2):
-            if a.side != b.side:
-                both.setdefault(ask([mod(best[a], a.side), mod(best[b], b.side)]), []).append((a, b))
+        both = {p._use(k): v for k, v in ways["two"].items()}
         if both:
             top = sorted(both, key=lambda x: -len(both[x]))
             pairs = lambda x: f"{GD.plain(both[x][0][0].label)} and {GD.plain(both[x][0][1].label)}" + (" (and some other pairs: the live helper says which)" if len(both[x]) > 1 else "")
             lines.append(("keep", f"Two of your stats: {top[0]}." + "".join(f" If they are {pairs(x)}: {x} instead." for x in top[1:3])))
-        none = {sd: ask([mod(junk[sd], sd)]) for sd in SIDES if junk[sd]}
+        none = {sd: p._use(x) for sd, x in ways["none"].items()}
         if none:
             if len(set(none.values())) == 1:
                 lines.append(("miss", f"Only one modifier, and it isn't one of yours: {next(iter(none.values()))}."))
             else:
                 lines += [("miss", f"Only an unwanted {sd}: {x}.") for sd, x in none.items()]
-        lines.append(("miss", "Two modifiers, neither of them yours: throw it away." if all(junk.values()) and ask([mod(junk[sd], sd) for sd in SIDES]) == "throw it away" else "Two modifiers, neither of them yours: the live helper says if it's worth another orb."))
+        lines.append(("miss", "Two modifiers, neither of them yours: throw it away." if ways["bad"] else "Two modifiers, neither of them yours: the live helper says if it's worth another orb."))
         return lines
 
     def _rare_lines(p, st, res):
@@ -1845,57 +1995,64 @@ def fits(goal, pool):
     return False
 
 
-def route(goal, pool, cls, price, base_price=0.0, essences=None, crafts=1, allowed=None, progress=None, runs=250, work=900000, seed=3, start=None, own=None, easy=EASY, **kw):
+def route(goal, pool, cls, price, base_price=0.0, essences=None, crafts=1, allowed=None, progress=None, runs=250, work=900000, seed=3, start=None, own=None, easy=EASY, most=MANY, ease=0.0, **kw):
     """The calculated way played out: a poe2_guide.Result (its policy is a Best), or None: the library is missing, the goal is too big, or nothing can make it.
     base_price None: nobody knows what a white base costs. It then counts as nothing in the cost (the caller says so), but the way is chosen as if one cost a few
     Exalted Orbs: with free bases it would throw thousands away. progress(done, of) may raise to stop. start: a base that isn't white (an item, or several
     that it can be): base_price is what one of those costs, and a craft that goes wrong takes another one. own: the player's item to begin with; when that goes
-    wrong it goes on with white bases."""
+    wrong it goes on with white bases. ease: also look for the easiest way that costs at most this much more (1.0: twice as much). It's the answer's .easier, or None."""
     if own and own.get("slots", pool.slots) != pool.slots:
         return None
     if not available() or not fits(goal, pool):
         return None
     try:
-        t = Tables(goal, pool, cls, price, base_price if base_price is not None else 5 * (price("Exalted Orb") or 0.003), essences, crafts=crafts, allowed=allowed, easy=easy,
+        t = Tables(goal, pool, cls, price, base_price if base_price is not None else 5 * (price("Exalted Orb") or 0.003), essences, crafts=crafts, allowed=allowed, easy=easy, most=most, ease=ease,
                    start=[start] if isinstance(start, dict) else start, **kw)
         s = Solved(t, (lambda k, *_r: progress(min(k, 60), 100)) if progress else None)
     except TooBig:
         return None
     if s.R >= R_START * 0.99:
         return None
-    pol = Best(s)
-    if own and pol.look(own) < 0 and not goal.met(own["mods"]):
-        return None
-    pol.log, pol.noting = {}, True
-    res = GD.simulate(pol, runs=runs, seed=seed, price=price, base_price=base_price or 0.0, max_actions=100000, max_bases=10 ** 7, work=work, record=False,
-                      start=own or start, start_repeat=bool(start), then_white=bool(own))
-    pol.noting = False                                # the live helper asks it, too: that isn't part of the craft
+    def play(s):
+        pol = Best(s)
+        if own and pol.look(own) < 0 and not goal.met(own["mods"]):
+            return None
+        pol.log, pol.noting = {}, True
+        res = GD.simulate(pol, runs=runs, seed=seed, price=price, base_price=base_price or 0.0, max_actions=100000, max_bases=10 ** 7, work=work, record=False,
+                          start=own or start, start_repeat=bool(start), then_white=bool(own))
+        pol.noting = False                            # the live helper asks it, too: that isn't part of the craft
+        for k, c in pol.log.items():                  # for the card: how many different things there are to do
+            if k[0] == "use":
+                res.steps[k[1]] = [res.steps.get(k[1], [0, 0])[0] + c, 0]
+        return res if res.done else None
+    res = play(s)
+    if res is not None:
+        res.easier = play(s.easier) if s.easier else None
     if progress:
         progress(100, 100)
-    if not res.done:
-        return None
-    for k, c in pol.log.items():                      # for the card: how many different things there are to do
-        if k[0] == "use":
-            res.steps[k[1]] = [res.steps.get(k[1], [0, 0])[0] + c, 0]
     return res
 
 
-SIMPLE = 2.5              # a fixed recipe is worth showing beside the calculated way up to this many times its cost
+def effort(res):
+    """How much there is to do for one finished item: the orbs, and every base as much as TRIP of them."""
+    return (sum(res.uses.values()) + (TRIP - 1) * res.uses.get(GD.BASE, 0)) / res.done
 
 
 def join(R, res):
-    """What poe2_guide.best_routes found with the calculated way in it (res: None changes nothing). A recipe far dearer than that isn't shown any more."""
-    if res is None:
-        return R
+    """What poe2_guide.best_routes found with the calculated way in it (res: None leaves out only what takes far too many bases): "cheapest", and "easiest", the one with the
+    least to do that costs at most EASE more than that. None: the cheapest is the easiest, too (nothing that costs so little has a third less to do)."""
     out = dict(R)
-    old = [r for r in (R.get("all") or []) if r.done]
-    every = sorted([res] + old, key=GD.Result.mean_cost)
+    ways = [r for r in ([res, getattr(res, "easier", None)] if res is not None else []) + (R.get("all") or []) if r is not None and r.done]
+    few = [r for r in ways if r.per_item(GD.BASE) <= 1.25 * FAR]            # 1.25: what a few hundred plays are off by
+    every = sorted(few or ways, key=GD.Result.mean_cost)
+    if not every:
+        return out
     low = every[0]
-    safe = min(every, key=lambda r: (r.pct_cost(), r.mean_cost()))
-    if safe is not low and safe.pct_cost() > 0.95 * low.pct_cost():          # as good as the same: one card
-        safe = low
-    easy = min((r for r in old if r.mean_cost() <= SIMPLE * low.mean_cost()), key=lambda r: (len(r.kinds()), r.mean_cost()), default=None)
-    out.update(cheapest=low, safest=safe, simplest=easy, all=every, same={"safest": safe is low, "simplest": easy is None or easy is low or easy is safe})
-    out.pop("hard", None)
-    out.pop("far", None)
+    easy = min((r for r in every if r.mean_cost() <= 1.1 * (1 + EASE) * low.mean_cost()), key=lambda r: (effort(r), r.mean_cost()))
+    out.update(cheapest=low, easiest=easy if easy is not low and effort(easy) <= 0.7 * effort(low) else None, all=every)
+    for k in ("safest", "simplest", "same"):
+        out.pop(k, None)
+    if res is not None:
+        out.pop("hard", None)
+        out.pop("far", None)
     return out

@@ -1370,6 +1370,7 @@ class Result:
         self.runs = 0
         self.done = 0
         self.costs = []            # cost of each finished item (everything spent on it, bases included)
+        self.based = []            # and how many bases it took
         self.spent = 0.0           # everything spent in all runs, failed ones too
         self.uses = {}             # currency name -> total uses
         self.steps = {}            # step id -> [uses, forward moves]
@@ -1399,6 +1400,11 @@ class Result:
             return float("inf")
         s = sorted(self.costs) + [float("inf")] * max(0, self.runs - self.done)
         return s[min(len(s) - 1, int(q * len(s)))]
+
+    def pct_bases(self, q=0.9):
+        """q of all finished items took at most this many bases (inf like pct_cost)."""
+        s = sorted(self.based) + [float("inf")] * max(0, self.runs - self.done)
+        return s[min(len(s) - 1, int(q * len(s)))] if self.based else float("inf")
 
     def per_item(self, name):
         return self.uses.get(name, 0) / self.done if self.done else 0.0
@@ -1551,6 +1557,7 @@ def simulate(policy, runs=400, seed=1, price=None, base_price=0.0, start=None, m
         if ok:
             res.done += 1
             res.costs.append(spent)
+            res.based.append(bases)
     return res
 
 
@@ -1959,15 +1966,27 @@ def recheck(routes, goal, pool, cls, price=None, base_price=0.0, essences=None, 
 # ---------------------------------------------------------------------------------------------------------------
 # the written guide
 # ---------------------------------------------------------------------------------------------------------------
-def one_in(p):
-    if p <= 0:
+def percent(p):
+    """0.0417 -> "4%", 0.0017 -> "0.2%"."""
+    x = 100 * p
+    return f"{x:.0f}%" if x >= 1.95 else f"{x:.1f}%" if x >= 0.095 else f"{x:.2f}%" if x >= 0.0095 else "under 0.01%"
+
+
+def odds(p, about=False, of=""):
+    """A chance both ways (the owner's wish, 29 Dec 2026): "1 in 24 (4%)". about: "about 1 in 24 (4%)". of="bases": "1 in 24 bases (4%)"."""
+    if not p or p <= 0:
         return "rarely"
     if p >= 0.95:
         return "almost always"
     n = 1 / p
     if n < 1.9:
-        return f"{round(p * 100)}%"
-    return f"about 1 in {n:.1f}".replace(".0", "") if n < 10 else f"about 1 in {round(n)}"
+        return percent(p)
+    n = f"{n:.1f}".replace(".0", "") if n < 9.95 else f"{n:,.0f}"
+    return f"{'about ' if about else ''}1 in {n}{' ' + of if of else ''} ({percent(p)})"
+
+
+def one_in(p):
+    return odds(p, True)
 
 
 def _act_text(policy, step):
@@ -2112,7 +2131,15 @@ def signature(res):
     return tuple(sorted(n for n in res.uses if res.uses[n] / max(1, res.done) > 0.02))
 
 
-BASICS = ("how", "basics")          # the lines of a step that only show with "Explain the basics"
+BASICS = ("how", "basics")          # the lines of a step that explain how to click and what the words mean
+
+
+def short_lines(st):
+    """What to use and what to keep, in as few lines as it takes: the rest of a step only shows with its "More" (the owner: less text, 29 Dec 2026)."""
+    if "short" in st:
+        return st["short"]
+    out = [x for x in st["lines"] if x[0] not in BASICS + ("note", "option")]
+    return out or [x for x in st["lines"] if x[0] == "note"][:1]
 
 
 def plain(label):
@@ -2282,14 +2309,14 @@ def guide(res, base_name, ilvl, start_label=None):
         elif s == "trans":
             br = {t: lb for t, lb in trans_branches(pol).items() if t in num}
             to = {lb: go(t) for t, lbs in br.items() for lb in lbs}
-            lines += listed([w for w in rolls if w.label in to] or rolls, f"Want ({one_in(hit)}), any one of these:", to if len(br) > 1 else None)
+            lines += listed([w for w in rolls if w.label in to] or rolls, f"Want any one of these, {one_in(hit)}:", to if len(br) > 1 else None)
             if pol.o.get("seed") == "hard" and pol.hard:
                 lines.append(("note", f"As a {pol.hard.side} only {plain(pol.hard.label)} counts: the hardest stat comes first."))
             lines.append(("miss", "Miss: next base."))
         elif s == "aug":
             ws = [w for w in rolls if not (pol.ess and w is pol.ess[2])]
             both = len({w.side for w in ws}) > 1
-            lines += listed(ws, f"Want ({one_in(hit)}), one of these" + (" on the open side:" if both else " on its open side:"))
+            lines += listed(ws, f"Want one of these on {'the' if both else 'its'} open side, {one_in(hit)}:")
             lines.append(("miss", f"Miss: {go('magic_annul')}." if pol.o["magic"] == "annul" else "Miss: new base."))
         elif s == "magic_annul":
             lines.append(("miss", f"1 in 2: takes the unwanted modifier ({go('aug')} again) or your good stat (new base)."))
@@ -2326,7 +2353,7 @@ def guide(res, base_name, ilvl, start_label=None):
             else:
                 lines.append(("basics", "A Regal Orb adds a random modifier: nothing can promise one of your stats here except an essence."))
         elif s.startswith("exalt"):
-            lines += listed(rolls, f"Want ({one_in(hit)}), any one of these:")
+            lines += listed(rolls, f"Want any one of these, {one_in(hit)}:")
             fx = [b for b in nx if b in fixes or b == "forge"]
             lines.append(("miss", f"Miss: again while {slot} is open." + (f" No room left: {go(fx[0])}." if len(fx) == 1 else "")))
             skip = (s, *fx) if len(fx) == 1 else (s,)                           # more than one way on: the last line says which one when
@@ -2335,7 +2362,7 @@ def guide(res, base_name, ilvl, start_label=None):
             if pol.bw:
                 lines.append(("note", "It also gives the Bloodmark a suffix to replace."))
         elif s == "lock":
-            lines += listed(rolls, f"Look for ({one_in(hit)}):")
+            lines += listed(rolls, f"Look for one of these, {one_in(hit)}:")
             lines.append(("keep", "In the preview? Use that Exalted Orb: done."))
             lines.append(("miss", f"Not in it? Use a {DIVINE} instead (it uses up the preview, the item stays the same) and lock it again."))
             skip = tuple(nx)
@@ -2370,7 +2397,7 @@ def guide(res, base_name, ilvl, start_label=None):
             lines.append(("basics", "The game doesn't publish the Well of Souls rules. Known: on item level 65 or higher at least one option is a Well-only modifier when the item type has one for that side."))
         elif s == "fracture":
             lines.append(("when", "When: 4 or more modifiers (the desecrated one doesn't count), at least half of them yours."))
-            lines += listed(pol.goal.wants, f"Locks one modifier at random, for good. Want ({one_in(hit) if hit else 'often'}):")
+            lines += listed(pol.goal.wants, f"Locks one modifier at random, for good. Want, {one_in(hit) if hit else 'often'}:")
             lines.append(("miss", "Junk locked: that slot is lost for good. Think twice on an expensive base."))
         elif s == "forge":
             mn = FORGE_MIN[pol.o["forge"]]
@@ -2387,7 +2414,7 @@ def guide(res, base_name, ilvl, start_label=None):
             v = pol.vial
             lines.append(("when", "When: rare, with an unwanted suffix, nothing fractured yet. Do it early."))
             if v and pol.bw:
-                lines += listed(pol.bw[:1], f"The unwanted suffix becomes a random one from {v[1]}'s list, locked for good. Want ({one_in(v[2])}):")
+                lines += listed(pol.bw[:1], f"The unwanted suffix becomes a random one from {v[1]}'s list, locked for good. Want, {one_in(v[2])}:")
             lines.append(("miss", "Another one: it can't be removed, so new base."))
             skip = tuple(b for b in nx if b in ("restart", "stuck"))
         elif s == "upgrade":
@@ -2416,12 +2443,12 @@ def guide(res, base_name, ilvl, start_label=None):
                           (f" All {full} modifier slots full: {go('forge')} instead." if "forge" in num and "fracture" not in num and not (pol.dw or pol.eo or pol.bw) else "")))
             keep = [w for w in pol.goal.wants if not sd or w.side == sd]
             if s == "whittle":
-                lines += listed(rolls, f"Swaps the lowest-level modifier, never another one. Want ({one_in(hit)} per orb):")
+                lines += listed(rolls, f"Swaps the lowest-level modifier, never another one. Want, {one_in(hit)} per orb:")
             elif s.startswith("pess") and pol.pess:
                 lines += listed([pol.pess[2]], f"For sure, in place of a random {sd or 'modifier'}:")
                 lines += odds_of(s, [w for w in keep if w is not pol.pess[2]])
             elif s.startswith("chaos"):
-                lines += listed(rolls, f"Swaps a random {sd or 'modifier'} for a new one. Want ({one_in(hit)} per orb):")
+                lines += listed(rolls, f"Swaps a random {sd or 'modifier'} for a new one. Want, {one_in(hit)} per orb:")
                 rm = res.rm.get(s)
                 if rm and rm[1]:
                     lines.append(("note", f"Takes an unwanted modifier about {round(100 * rm[0] / rm[1])}% of the time (on the items the planner crafted)."))

@@ -165,10 +165,10 @@ check(sorted([g_(4.3, 7.2, 6.0), g_(3.2, 4.6, 4.6), g_(3.0, None, 9.0)], key=AP.
 # the steps, from the planner's own: only what to do from here (no base to buy, no "go to step 3")
 raw_ = [{"id": "intro", "title": "Read this first", "lines": [("note", "x")], "uses": {}}, {"id": "buy", "title": "Buy white bases", "lines": [], "uses": {}},
         {"id": "exalt_prefix", "title": "Activate Omen of Sinistral Exaltation, then use a Greater Exalted Orb", "uses": {},
-         "lines": [("how", "How: First right-click the omen."), ("keep", "Hit (about 1 in 17): one of +# to Spirit, +# to maximum Life lands."), ("miss", "Miss: go to step 3."), ("note", "Next: step 4")]},
+         "lines": [("how", "How: First right-click the omen."), ("keep", "Hit (about 1 in 17 (6%)): one of +# to Spirit, +# to maximum Life lands."), ("miss", "Miss: go to step 3."), ("note", "Next: step 4")]},
         {"id": "done", "title": "Done.", "lines": [], "uses": {}}]
 st_ = AP.plain_steps(raw_)
-check(st_ == [("Activate Omen of Sinistral Exaltation, then use a Greater Exalted Orb", "First right-click the omen.", "about 1 in 17")], st_)
+check(st_ == [("Activate Omen of Sinistral Exaltation, then use a Greater Exalted Orb", "First right-click the omen.", "about 1 in 17 (6%)")], st_)
 print(ok, "module checks passed")
 
 # ======================================================================== the app: page, popup button, the work
@@ -504,7 +504,7 @@ check("nobody sells" not in said and m.TR.SMALL in said and "These prices are of
 Market = OneClean; OneClean.dear = 8; out, said, log = amu(lambda q: 20); Market = market_
 gains_ = re_.findall(r"\| (\+[\d.]+ (?:div|ex))\b", said); good_ = [f for f in out["finishes"] if f["verdict"][0] in ("worth", "gamble")]
 check(len(gains_) == len(good_) < len(out["finishes"]) and all(f["sell"] > 8 for f in good_), (gains_, [(f["sell"], f["verdict"]) for f in out["finishes"]]))
-check([AP.odds(p) for p in (.07, .2, .3, .4, .67, 1)] == ["1 in 14", "1 in 5", "30%", "40%", "67%", "100%"], [AP.odds(p) for p in (.07, .2, .3, .4, .67, 1)])
+check([AP.odds(p) for p in (.07, .2, .3, .4, .67, 1)] == ["1 in 14 (7%)", "1 in 5 (20%)", "30%", "40%", "67%", "100%"], [AP.odds(p) for p in (.07, .2, .3, .4, .67, 1)])
 # Essence of the Breach and catalysts: +3 at 34% quality or more is +4 (every +4 amulet on the site had the fractured "+20% to Maximum Quality", 27 Dec 2026). Held against +4 ones, and
 # that fracture isn't one "nobody looks for"
 known_, load_before = None, m.TR.load_stats

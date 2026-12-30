@@ -321,8 +321,8 @@ def more_like_it(fin, money=str):
 
 
 def odds(p):
-    """A chance in words: "1 in 14", and above a quarter "40%", because 1 in 2.5 isn't 1 in 2."""
-    return f"{p:.0%}" if p > .25 else f"1 in {max(1, round(1 / max(p, .001)))}"
+    """A chance in words: "1 in 14 (7%)", and above a quarter "40%", because 1 in 2.5 isn't 1 in 2."""
+    return f"{p:.0%}" if p > .25 else f"1 in {max(1, round(1 / max(p, .001)))} ({100 * p:.{0 if p >= .0195 else 1}f}%)"
 
 
 def ask_first(v, brings, own, why):
@@ -366,7 +366,7 @@ def plain_steps(steps):
             out.append((*st["plain"], ""))
             continue
         how = next((t for k, t in st["lines"] if k == "how"), "").removeprefix("How: ")
-        odds = next((m.group(0) for _k, t in st["lines"] for m in [re.search(r"about 1 in [\d,.]+|about \d+%", t)] if m), "")
+        odds = next((m.group(0) for _k, t in st["lines"] for m in [re.search(r"about 1 in [\d,.]+(?: \([^)]*%\))?|about \d+%", t)] if m), "")
         out.append((st["title"], how, odds.rstrip(".,")))
     return out
 
