@@ -97,13 +97,16 @@ class Sweeper:
                     left, tries = 0, tries + 1
                     self.spent.discard(at)
                     if tries < TRIES:
-                        hands.slower()
+                        if kind in self.worked:               # else it may be the game that takes none of these here (a tablet without the Atlas passive): waiting longer changes nothing
+                            hands.slower()
                         continue
                     bad, tries, i = bad + 1, 0, i + 1
                     if bad >= REFUSALS:
                         return done, "refused"
                     continue
                 if first:
+                    if tries and kind not in self.worked:
+                        hands.slower()                        # the second try worked: the first click was missed
                     bad = tries = 0
                     self.worked.add(kind)
                 done.append(thing)

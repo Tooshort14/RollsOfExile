@@ -648,7 +648,7 @@ DEFAULTS = {
     "wr_on_hit": "Keep going",
     # Tablets: where they are, what happens to the good and the bad ones, how many "Want" a good one has (blue, and after an Alchemy), the marks, where the orbs are
     "tb_mode": "stash", "tb_type": "Breach Tablet", "tb_marks": "{}", "tb_regal": True, "tb_exalt": False, "tb_alch": "alch", "tb_need": 2, "tb_need_rare": 2,
-    "tb_limit": 10,                  # "Always keep" from this price on (Chaos Orbs)
+    "tb_limit": 2,                   # "Always keep" from this price on (Chaos Orbs)
     "tb_orbs": "inventory",          # or currency: the Currency tab, with the tablets in the inventory
     "tb_trans_x": 0, "tb_trans_y": 0, "tb_aug_x": 0, "tb_aug_y": 0, "tb_regal_x": 0, "tb_regal_y": 0, "tb_exalt_x": 0, "tb_exalt_y": 0, "tb_alch_x": 0, "tb_alch_y": 0,
     # Orb of Chance

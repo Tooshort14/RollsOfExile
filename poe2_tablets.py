@@ -263,7 +263,8 @@ class Run:
             said.append("Out of " + " and ".join(out) + ".")
         shut = [k for k, why in self.no.items() if why == "refused"]
         if "regal" in shut or "alch" in shut:
-            said.append(f"The game took no {RO.ORBS['regal' if 'regal' in shut else 'alch']} on them: rare tablets need a passive on your Atlas tree (Reverse Transcription or Partial Translation).")
+            said.append("The game took " + " and ".join(f"no {RO.ORBS[k]}" for k in ("regal", "alch") if k in shut) + " on them. It says \"You must unlock an Atlas Passive Skill to use this item on a Tablet\" when "
+                        "your Atlas tree has neither Reverse Transcription nor Partial Translation. No orb was lost.")
         elif "exalt" in shut:
             said.append("The game took no Exalted Orb on them: a 4th modifier needs both Atlas passives, Reverse Transcription and Partial Translation.")
         elif shut:

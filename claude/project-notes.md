@@ -1583,15 +1583,24 @@ and 16 Strength and 56 Dexterity, which the build file doesn't say anywhere.
 - *The game refuses an orb* (no Atlas passive): two tries on each of three tablets, then that orb is left out and the end says why. Out of an orb: the others go on. A tablet with one modifier never gets an Alchemy.
 - *Marks:* Always keep / Want / Dead for each affix (`tb_marks`, "me" or "app"). A friend of the owner: mostly 2 of 2 is a keep, and some affixes sell alone. `verdict`: one Always keep, or so many Want: one number for
   blue ones (also a rare one with three: it came from a Regal), one for after an Alchemy.
-- *What sells:* `TB.ask`, 86 affixes + 8 plain kinds, once a day at most, kept in `tablet_prices.json` after every answer. Two requests each; 6 of the 26 in ten minutes stay for others, so about 95 minutes. Only full
-  tablets (10 uses). `suggest`: Dead below twice what any tablet of its kind asks, else Want, and Always keep from the player's price on (Chaos, 10 at first). Looked at on the site on 30 Dec 2026 in the owner's browser: any
+- *What sells:* `TB.ask`, 86 affixes + 8 plain kinds, once a day at most, kept in `tablet_prices.json` after every answer. Two requests each; 6 of the 26 in ten minutes stay for others, so about 95 minutes for all, 25 for one kind. Only full
+  tablets (10 uses). `suggest`: Dead below twice what any tablet of its kind asks, else Want, and Always keep from the player's price on (Chaos, 2 at first). Looked at on the site on 30 Dec 2026 in the owner's browser: any
   Ritual Tablet with 10 uses from 2 Chaos (over 100,000 listed), one with "increased chance to be Omens" from 5 (46,880), all of them rare with nothing else worth having. The cheapest with an affix mostly have a dead second one, so that price is the affix alone. Pairs aren't seen.
 - *Orbs:* the inventory's own grid, "Find my orbs" ticks them (only the plain ones: never a Greater or Perfect one). Tablets in the inventory can take theirs from the Currency tab.
 - *Orb of Chance:* the first Start reads the tab, the second uses the orbs (the list is good for ten minutes, and eight items are looked at again first). Belts take two cells: a belt found at a cell covers the next one.
   Runs only with Shift: without it, a right-click the game misses would pick an item up, and an empty cell is normal here, so nobody would notice.
 - *Tablets are off the Waystone roller* (nobody spends Chaos Orbs on them). `_wr_run` could still do them.
-- Tests: smoke_rounds (the rules, with a game that misses clicks), smoke_tablets (the pages and whole runs), window_tablets. **Not tried in the game yet:** everything here, above all how fast it may click from item to item
-  (`ORB_GAP`, 0.2 s), what an orb does that can't be used (does it stay on the mouse?), and an Orb of Chance's empty cell. The app's own price list wasn't run against the real site, only two of its searches in the browser.
+- *In the game* (30 Dec 2026, his character, 3440x1440): Orb of Chance on 30 belts in a stash tab, orbs in the inventory: "Find my orbs" 30 s for 60 cells, reading the tab 55 s for 144, then all 30 orbs with the reading
+  afterwards 30 s, no click missed at `ORB_GAP` 0.2. Tablets in the inventory, orbs in the Currency tab ("Fill from screen size" was right): 9 and 10 white ones, 38 Transmutations and Augmentations, none missed, about
+  0.3 s each. Reading empty cells is what takes time (half a second each). Regal and Alchemy were refused for want of the Atlas passive: noticed, said, no orb lost. **Not tried:** a Regal, Alchemy or Exalted Orb that the
+  game takes, tablets in a stash tab with the orbs in the inventory, a quad tab, Pause and Stop in the middle.
+- *The price list with the real trade site* found four mistakes: (1) "an additional Strongbox" is there twice, and the app asked for the Overseer Tablet's own one: 17.8 Chaos instead of 0.1 (`site_ids`, "Areas with Powerful
+  Map Bosses"). (2) Any Ritual Tablet: 2 Chaos, while those with one of its own affixes asked 1. The site doesn't sort 100,000 results, so a kind asks no more than the cheapest of its own affixes (`_any_of_kind`). (3) The
+  affixes only the kind on the page has come first now: ten answers in the first half minute. (4) "Always keep from" starts at 2 Chaos, not 10: most tablets ask 0.1 to 0.2. The other lookups of a tablet's lines
+  (`StatIndex.find_all`, for example a price check of one tablet) still take the wrong Strongbox.
+- *What sold on 30 Dec 2026* (asked, the five cheapest of ten sellers): Ritual "allow rerolling Favours additional times" 131 Chaos, Temple "additional Crystal from Vaal Beacons" 10, Abyss "chance to lead to an Abyssal Depths" 8,
+  Ritual "to be Omens" 5, "1 additional random Modifier" 2.2. All 13 prefixes under 0.2.
+- Tests: smoke_rounds (the rules, with a game that misses clicks), smoke_tablets (the pages and whole runs), window_tablets.
 
 **The trade site without a login** (measured 29 Dec 2026): it refuses a search that costs more than 50: "Query is too complex ... Logging in will increase this limit". Four days earlier far larger ones went through.
 What a search costs: 10, +5 for the base's name, +5 if there are filters and 5 for each group and each filter, +5 if there are stats and 5 for each group and each stat, +5 for a group with a value (`TR.cost`,

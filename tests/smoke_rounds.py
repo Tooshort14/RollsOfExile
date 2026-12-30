@@ -178,6 +178,7 @@ for seed in range(60):
 # many missed clicks: the app slows down
 out, g, h, heard, run = play([Tab() for _ in range(30)], miss=set(range(4, 30, 2))); check(h.slow and all(len(t.mods) == 4 for t in g.items.values()), ("slower", h.slow))
 out, g, h, heard, run = play([Tab() for _ in range(30)], miss={9}); check(not h.slow, "one missed click is no reason")
+out, g, h, heard, run = play([Tab() for _ in range(6)], miss={1}); check(h.slow == 1 and all(len(t.mods) == 4 for t in g.items.values()), ("the very first click missed: the second try shows that it wasn't the game's no", h.slow))
 # never an Alchemy on one that is good, also when the first look at it brought another tablet's text (a game that hangs answers late)
 class Late(Hands):
     """The first look at a good tablet shows the bad one beside it."""
@@ -202,6 +203,8 @@ Game = real_game
 # without the Atlas passives the game takes no Regal: that is said once, nothing is lost, and the rest goes on
 out, g, h, heard, run = play([blue(gold, rares) for _ in range(12)] + [Tab() for _ in range(6)], passives=False)
 check("regal" not in g.order and "Atlas" in out[1] and all(t.rarity == "Magic" for t in g.items.values()) and run.stats["sell"] >= 12, (out, g.order))
+# in the game on 30 Dec 2026: Regal and Alchemy both refused ("You must unlock an Atlas Passive Skill to use this item on a Tablet."). Both are named, and it isn't taken for missed clicks: the waits stay as they are
+check(not h.slow and "no Regal Orb and no Orb of Alchemy" in out[1] and "You must unlock an Atlas Passive Skill to use this item on a Tablet" in out[1], (h.slow, out))
 check(g.lefts < 60, ("it doesn't try them all", g.lefts))
 out, g, h, heard, run = play([blue(gold, rares) for _ in range(12)], fourth=False); check(g.order.count("regal") == 12 and "exalt" not in g.order and "Atlas" in out[1] and run.stats["sell"] == 12, out)
 # out of an orb: what the other orbs can do is still done, and a tablet with one modifier never gets an Alchemy for that
