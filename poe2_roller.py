@@ -12129,20 +12129,27 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                         res["why_buy"] = f"trade site error ({type(e).__name__})"
                 if self._pb_stop:
                     break
-                post(lambda h=head: self.pb_price_lbl.config(
-                    text=h + "finding a craft route (this can take a minute)...", fg=MUTED))
-                res.update(self._craft_cost(job, price, base_div, ess))
+
+                def going(what):
+                    """progress for _craft_cost: how far it is, on the page. A hard item takes a minute or two."""
+                    seen = [-1]
+
+                    def told(i, of):
+                        k = int(20 * i / max(1, of)) * 5
+                        if k != seen[0]:
+                            seen[0] = k
+                            post(lambda h=head: self.pb_price_lbl.config(text=f"{h}{what}, {k}%...", fg=MUTED))
+                    told(0, 1)
+                    return told
+                res.update(self._craft_cost(job, price, base_div, ess, going("working out the craft")))
                 if job.get("near") and (res["craft"] or 0) >= PC.NEAR_FROM and not self._pb_stop:
-                    post(lambda h=head: self.pb_price_lbl.config(text=h + "the same with every stat one tier lower...", fg=MUTED))
-                    low = self._craft_cost(job["near"], price, base_div, ess)
+                    low = self._craft_cost(job["near"], price, base_div, ess, going("the same with every stat one tier lower"))
                     if low["craft"] is not None and low["craft"] < res["craft"]:
                         res["near"] = {k: low.get(k) for k in ("craft", "low", "bad", "unknown", "bases")}
                 up = job.get("up")
                 if up and not self._pb_stop:
-                    post(lambda h=head, s=up["stage"]: self.pb_price_lbl.config(
-                        text=h + f"what crafting on the one from {s} costs...", fg=MUTED))
                     try:
-                        R = {} if up["met"] else {"cheapest": SV.route(up["goal"], up["pool"], job["cls"], price, up["worth"], ess, start=up["start"])}
+                        R = {} if up["met"] else {"cheapest": SV.route(up["goal"], up["pool"], job["cls"], price, up["worth"], ess, start=up["start"], progress=going(f"crafting on the one from {up['stage']}"))}
                         if not up["met"] and R["cheapest"] is None:
                             R = GD.best_routes(up["goal"], up["pool"], job["cls"], price=price, base_price=up["worth"] or 0.0, essences=ess, start=up["start"],
                                                start_repeat=True, allowed=lambda nm: price(nm) is not None)
