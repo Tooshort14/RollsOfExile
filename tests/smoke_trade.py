@@ -280,6 +280,77 @@ check(says(400, "Query is too complex. Please reduce the amount of filters used.
 seen = []; ids = [f"i{n}" for n in range(30)]
 got = site(200, [{"id": "Q1", "total": 1234, "result": ids}, {"result": [{"id": x} for x in ids[:10]]}, {"result": [{"id": x} for x in ids[10:15]] + [None]}], seen).entries({"query": 1}, "My League", 15)
 check(got == (1234, [{"id": x} for x in ids[:15]]) and [x[1].split("/api/trade2/")[1] for x in seen] == ["search/poe2/My%20League", f"fetch/{','.join(ids[:10])}?query=Q1&realm=poe2", f"fetch/{','.join(ids[10:15])}?query=Q1&realm=poe2"], seen)
+# ---- somebody who isn't logged in only gets small searches (measured 29 Dec 2026): what a search costs is known, and the app checks the rest itself
+S0 = {"status": {"option": "securable"}}
+stat = lambda *ids, least=10: {"type": "and", "filters": [{"id": f"explicit.stat_{i}", "value": {"min": least}} for i in ids]}
+LIFE_, FIRE_, COLD_, LIGHT_, CAST_ = "3299347043", "3372524247", "4220027924", "1671376347", "2891184298"
+part = lambda group, **k: {group: {"filters": k}}
+RING_, NORMAL_, NO = {"option": "accessory.ring"}, {"option": "normal"}, {"option": "false"}
+for want, q in ((10, S0), (25, dict(S0, stats=[stat(LIFE_)])), (30, dict(S0, stats=[stat(LIFE_, FIRE_)])), (40, dict(S0, stats=[stat(LIFE_, FIRE_, COLD_, LIGHT_)])), (25, dict(S0, filters=part("type_filters", category=RING_))),
+                (30, dict(S0, filters=part("type_filters", category=RING_, rarity={"option": "nonunique"}))), (45, dict(S0, stats=[stat(LIFE_, FIRE_)], filters=part("type_filters", category=RING_))),
+                (50, dict(S0, stats=[stat(LIFE_, FIRE_, COLD_)], filters=part("type_filters", category=RING_))), (25, dict(S0, filters=part("misc_filters", corrupted=NO))),
+                (40, dict(S0, stats=[{"type": "count", "value": {"min": 2}, "filters": stat(LIFE_, FIRE_, COLD_)["filters"]}])), (25, dict(S0, filters=part("equipment_filters", ev={"min": 1}))),
+                (15, dict(S0, type="Sapphire Ring")), (30, dict(S0, type="Sapphire Ring", filters=part("type_filters", rarity=NORMAL_))), (40, dict(S0, type="Sapphire Ring", filters={**part("type_filters", rarity=NORMAL_), **part("misc_filters", ilvl={"min": 71})})),
+                (50, dict(S0, type="Sapphire Ring", filters={**part("type_filters", rarity=NORMAL_), **part("misc_filters", ilvl={"min": 71}), **part("trade_filters", collapse={"option": "true"})}))):
+    check(TR.cost({"query": q}) == want, ("the site's own number", want, TR.cost({"query": q}), q))
+wq = TR.one_per_seller(TR.base_query("Sapphire Ring", 71)); less = TR.slims(wq, 50)[0]
+check(TR.cost(wq) == 65 and TR.cost(less) <= 50 and less["query"]["type"] == "Sapphire Ring" and less["query"]["filters"]["type_filters"]["filters"]["rarity"] == NORMAL_ and less["query"]["filters"]["misc_filters"]["filters"]["ilvl"] == {"min": 71}
+      and "corrupted" in less["query"]["filters"]["misc_filters"]["filters"], less)
+line = lambda i, text, domain="explicit": {"description": text, "domain": domain, "hash": f"stat.{domain}.stat_{i}", "mods": [{}]}
+def ringed(price, who, *mods, base="Gold Ring", rarity="Rare", **more):
+    return {"listing": {"price": {"amount": price, "currency": "chaos"}, "account": {"name": who}}, "item": {"baseType": base, "typeLine": base, "rarity": rarity, "ilvl": 80, "properties": [{"name": "Ring", "values": []}], "explicitMods": list(mods), **more}}
+L_, F_, C_, T_, X_ = line(LIFE_, "+95 to maximum Life"), line(FIRE_, "+36% to [Resistances|Fire Resistance]"), line(COLD_, "+33% to [Resistances|Cold Resistance]"), line(LIGHT_, "+40% to [Resistances|Lightning Resistance]"), line(CAST_, "18% increased Cast Speed")
+four = {"query": dict(S0, stats=[stat(LIFE_, FIRE_, COLD_, CAST_, least=17)], filters={**part("type_filters", category=RING_, rarity={"option": "nonunique"}), **part("misc_filters", **TR.CLEAN, fractured_item=NO)}), "sort": {"price": "asc"}}
+yes = ringed(1, "a", L_, F_, C_, X_)["item"]; fits = lambda **k: TR.fits({**yes, **k}, four)
+check(fits() and not fits(explicitMods=[L_, F_, C_]) and not fits(explicitMods=[L_, F_, C_, line(CAST_, "16% increased Cast Speed")]) and fits(explicitMods=[L_, F_, C_, line(CAST_, "9% increased Cast Speed"), line(CAST_, "9% increased Cast Speed", "desecrated")]), "every stat with its number, two lines of one kind together")
+check(not fits(corrupted=True) and not fits(duplicated=True) and not fits(mirrored=True) and not fits(sanctified=True) and not fits(fractured=True) and not fits(rarity="Unique") and not fits(baseType="Linen Belt") and fits(rarity="Magic"), "and clean, of its kind, not a unique")
+check(fits(baseType="Ring of a New Patch") and not fits(baseType="Belt of a New Patch", properties=[{"name": "Belt", "values": []}]), "a base this app doesn't know")
+check(not fits(explicitMods=[L_, F_, C_], implicitMods=[line(CAST_, "20% increased Cast Speed", "implicit")]) and not fits(explicitMods=[L_, F_, C_], runeMods=[line(CAST_, "20% increased Cast Speed", "rune")]), "an implicit or a rune isn't the stat")
+two = {"query": dict(S0, stats=[stat(LIFE_), {"type": "count", "value": {"min": 2}, "filters": stat(FIRE_, COLD_, LIGHT_, least=30)["filters"]}, {"type": "not", "filters": stat(CAST_)["filters"]}])}
+check(TR.fits(ringed(1, "a", L_, F_, T_)["item"], two) and not TR.fits(ringed(1, "a", L_, F_)["item"], two) and not TR.fits(ringed(1, "a", L_, F_, T_, X_)["item"], two), "any two of three, and one it mustn't have")
+arm = lambda **k: {"query": {"filters": part("equipment_filters", **k)}}
+boots = {"baseType": "Drakeskin Boots", "rarity": "Rare", "properties": [{"name": "Boots", "values": []}, {"name": "[Evasion|Evasion Rating]", "values": [["255", 0]]}]}
+check(TR.fits(boots, arm(ev={"min": 1}, es={"max": 0}, ar={"max": 0})) and not TR.fits(boots, arm(es={"min": 1})) and not TR.fits(boots, arm(ev={"max": 0})), "evasion boots")
+class Strict:
+    """The trade site for somebody who isn't logged in: refuses what costs more than `room`, and finds what the search asks for, the cheapest first."""
+    def __init__(self, stock, room=50): self.stock, self.room, self.asked, self.no = sorted(stock, key=lambda e: e["listing"]["price"]["amount"]), room, [], 0
+    def __call__(self, req, timeout=0):
+        if req.data:
+            q = json.loads(req.data); self.asked.append(q)
+            if TR.cost(q) > self.room: self.no += 1; raise urllib.error.HTTPError(req.full_url, 400, "no", {}, io.BytesIO(b'{"error":{"code":2,"message":"Query is too complex. Please reduce the amount of filters used."}}'))
+            ids = [str(i) for i, e in enumerate(self.stock) if TR.fits(e["item"], q)]
+            return Answer(json.dumps({"id": "Q", "total": len(ids), "result": ids[:50], "complexity": TR.cost(q)}).encode())
+        self.asked.append("fetch"); return Answer(json.dumps({"result": [self.stock[int(i)] for i in req.full_url.split("/fetch/")[1].split("?")[0].split(",")]}).encode())
+def strict(stock, room=50):
+    s = Strict(stock, room); return s, TR.TradeClient("1", opener=s, sleep=lambda x: None, clock=iter(range(0, 10**7, 40)).__next__)
+rnd = random.Random(5); pick = lambda: [m for m, p in ((L_, .5), (F_, .5), (C_, .4), (X_, .15), (T_, .3)) if rnd.random() < p]
+stock = [ringed(1 + i // 3, f"s{i}", *pick(), base=rnd.choice(["Gold Ring", "Linen Belt"]), **({"corrupted": True} if rnd.random() < .1 else {})) for i in range(6000)]
+right = [e for e in sorted(stock, key=lambda e: e["listing"]["price"]["amount"]) if TR.fits(e["item"], four)]
+s, one = strict(stock); total, rows = one.listings(four, "x")
+check(len(right) > 8 and s.no == 1 and rows and [p for p, _w in rows] == [e["listing"]["price"] for e in right][:len(rows)] and len(rows) >= 3 and int(total) <= len(right) and f"{total:,}".endswith("+"), ("the cheapest ones that have it all, and no more than it knows", total, len(rows), len(right), s.no))
+before = len(s.asked); one.brake.known.clear(); one.listings(four, "x"); check(s.no == 1 and len(s.asked) > before, "it knows the limit by now: nothing is refused twice")
+s, one = strict(stock, 500); total, rows = one.listings(four, "x"); check(total == len(right) and len(s.asked) == 2 and rows == [(e["listing"]["price"], e["listing"]["account"]["name"]) for e in right][:10], "logged in, or no such limit: as before, two requests")
+few = [ringed(5 * i, f"r{i}", L_, F_, C_, X_) for i in range(1, 4)] + [ringed(1, "b", L_, F_, C_, X_, base="Linen Belt")] + [ringed(1 + i, f"n{i}", L_, F_, C_) for i in range(300)]
+s, one = strict(few); total, rows = one.listings(four, "x"); check(total == 3 and f"{total:,}" == "3" and [p["amount"] for p, _w in rows] == [5, 10, 15], ("all of them seen: it knows how many there are", total, rows))
+none_ = [ringed(1 + i // 9, f"n{i}", F_, C_, X_) for i in range(300)] + [ringed(1 + i // 9, f"m{i}", L_, F_, C_, base="Linen Belt") for i in range(300)]
+s, one = strict(none_); check(one.listings(four, "x") == (0, []), "nobody has one, and it's sure")
+hide = [ringed(1 + i // 9, f"n{i}", F_, C_, X_, L_, base="Linen Belt") for i in range(200)] + [ringed(1 + i // 9, f"m{i}", F_, C_, X_) for i in range(200)] + [ringed(400, "late", L_, F_, C_, X_)]
+s, one = strict(hide)
+try: got = one.listings(four, "x"); check(False, ("one may be further down: that isn't 'nobody sells it'", got))
+except TR.TooComplex as e: check(e.floor and 1 <= e.floor["amount"] <= 40 and len(s.asked) <= 11, ("it costs at least what the last one it looked at costs", e.floor, len(s.asked)))
+s, one = strict([ringed(1 + i, f"w{i}", base="Sapphire Ring", rarity="Normal", **({"corrupted": True} if i == 1 else {"mirrored": True} if i == 2 else {})) for i in range(60)])
+total, got = one.prices(TR.base_query("Sapphire Ring", 71), "x"); check([p["amount"] for p in got][:4] == [1, 4, 5, 6] and s.no == 1 and len([x for x in s.asked if x == "fetch"]) == 1 and total == 58, ("white bases", total, got))
+s, one = strict(stock, 20)
+try: one.listings(four, "x"); check(False, "far too small")
+except TR.TooComplex: check(s.no <= 3, ("it doesn't go on asking", s.no))
+s, one = strict(stock)
+for k in range(3):
+    try: one.search(four, "x"); check(False, "a search by itself isn't changed")
+    except TR.TooComplex: pass
+check(s.no == 1, ("the Upgrades page: refused once, then not asked again", s.no))
+t_ = [0.0]; s = Strict(stock); one = TR.TradeClient("1", opener=s, sleep=lambda x: t_.__setitem__(0, t_[0] + x), clock=lambda: t_[0])
+for at in (50.0, 2000.0, 9000.0): t_[0] = at; one.brake.at, one.brake.last = [], 0.0; one.listings(four, "x")
+check(s.no == 2, ("an hour later it tries the whole question again", s.no))
 # the brake: the site's counters don't show it, but more than 30 requests of any kind in 10 minutes lock the address out for 10 minutes (four times on 25 Dec 2026)
 class Clock:
     def __init__(self): self.t, self.slept = 1000.0, []
@@ -314,7 +385,7 @@ for _i in range(10): one.search({}, "x")
 left.append(b.free(c.t)); t = c.t; [one.search({}, "x") for _i in range(left[-1])]; check(left == [N, N - 10] and c.t - t < 40 and b.free(c.t) == 0, (left, c.t - t, b.free(c.t)))
 t = c.t; one.search({}, "x"); check(c.t - t > 200, "one more and it waits")
 seen = []; rows = site(200, [{"id": "Q1", "total": 99, "result": [f"i{n}" for n in range(30)]}, {"result": [{"listing": {"price": {"amount": 1, "currency": "chaos"}, "account": {"name": "x"}}}, None]}], seen).listings({"query": {}}, "x")
-check(rows == (99, [({"amount": 1, "currency": "chaos"}, "x"), (None, "?")]) and len(seen) == 2 and seen[1][1].count(",") == 9 and seen[0][2]["query"]["filters"]["trade_filters"]["filters"]["collapse"] == {"option": "true"}, ("a price takes two requests: ten sellers, each once", rows, seen))
+check(rows == (99, [({"amount": 1, "currency": "chaos"}, "x")]) and len(seen) == 2 and seen[1][1].count(",") == 9 and seen[0][2]["query"]["filters"]["trade_filters"]["filters"]["collapse"] == {"option": "true"}, ("a price takes two requests: ten sellers, each once", rows, seen))
 check([TR.how_long(x) for x in (3.2, 59.6, 89, 90, 125, 299)] == ["3 s", "60 s", "89 s", "1 min 30 s", "2 min 5 s", "4 min 59 s"], [TR.how_long(x) for x in (3.2, 59.6, 89, 90, 125, 299)])
 c, b, sent = Clock(), TR.Brake(), []                                  # searches nearly used up: only the next search waits
 near = client(c, b, sent, {"X-Rate-Limit-Policy": "trade-search-request-limit", "X-Rate-Limit-Ip": "5:10:60,15:60:300", "X-Rate-Limit-Ip-State": "4:10:0,4:60:0"})

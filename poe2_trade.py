@@ -404,7 +404,8 @@ class RateLimited(Exception):
 
 
 class TooComplex(Exception):
-    """The site won't take a search with so many parts from somebody who isn't logged in."""
+    """The site won't take a search with so many parts from somebody who isn't logged in. floor: what the thing costs at least (the site's price), when smaller searches showed that much."""
+    floor = None
 
 
 def tier_line(mod_text):
@@ -608,6 +609,150 @@ def looks_price_fixed(prices, full=8):
     return common * 3 < len(prices)
 
 
+# ---- small searches. Without a login the site takes no search that costs more than ROOM; on 25 Dec 2026 far larger ones still went through, on the 29th not even a white base with all of
+# CLEAN. It says what each one costs ("complexity" in its answer): 10, 5 for a base name, and 5 each for having filters or stats at all, every group of them, every filter in it, and a group's own number
+ROOM, PAGES, AGAIN = 50, 2, 3600          # what it took that evening; how many times ten items it looks through for the right ones; seconds until it tries the whole question again
+SMALL = "the trade site only takes small searches from an app that isn't logged in"
+_COMMON = ("3299347043", "3372524247", "4220027924", "1671376347", "4080418644", "3261801346", "328541901", "1050105434", "803737631")       # life, resistances, attributes, mana, accuracy: much is listed with these
+
+
+class AtLeast(int):
+    """How many are listed, when it only knows of so many: "7+"."""
+    def __format__(self, spec):
+        return int.__format__(self, spec) + "+"
+
+
+def _groups(query):
+    q = query.get("query") or {} if isinstance(query, dict) else {}
+    q = q if isinstance(q, dict) else {}
+    return q, {k: g for k, g in (q.get("filters") or {}).items() if g.get("filters")}, [g for g in q.get("stats") or [] if g.get("filters")]
+
+
+def cost(query):
+    """What the site says a search costs (measured 29 Dec 2026, 22 searches). A weighted sum costs far more: nobody knows how much."""
+    q, filters, stats = _groups(query)
+    return (10 + 5 * bool(q.get("type")) + 5 * bool(filters) + sum(5 + 5 * len(g["filters"]) for g in filters.values())
+            + 5 * bool(stats) + sum(5 + 5 * len(g["filters"]) + 5 * bool(g.get("value")) + 1000 * (g.get("type") not in ("and", "count", "not")) for g in stats))
+
+
+def _number(text):
+    nums = [float(x.replace(",", "")) for x in re.findall(r"-?\d[\d,]*(?:\.\d+)?", text)]
+    return sum(nums) / len(nums) if nums else 1.0
+
+
+def _has(item, name):
+    """An item's own number for Armour, Evasion Rating, Energy Shield or Quality."""
+    for p in item.get("properties") or []:
+        if mod_line({"description": p.get("name") or ""})[0].startswith(name):
+            return _number(" ".join(str(v[0]) for v in p.get("values") or [] if v) or "0")
+    return 0.0
+
+
+_FLAGS = {"corrupted": ("corrupted",), "mirrored": ("mirrored", "duplicated"), "sanctified": ("sanctified",), "fractured_item": ("fractured", "fracturedMods")}
+_ARMOUR = {"ar": "Armour", "ev": "Evasion", "es": "Energy Shield"}
+
+
+def _fits_one(item, group, key, want):
+    """Whether an item is what one filter asks for. None: only the site can say."""
+    between = lambda v: want.get("min", v) <= v <= want.get("max", v)
+    if group == "misc_filters" and key in _FLAGS and want.get("option") in ("true", "false"):
+        return any(bool(item.get(k)) for k in _FLAGS[key]) == (want["option"] == "true")
+    if group == "misc_filters" and key == "ilvl":
+        return between(item.get("ilvl") or 0)
+    if group == "type_filters" and key == "rarity":
+        r = str(item.get("rarity") or "").lower()
+        return r != "unique" if want.get("option") == "nonunique" else r == want.get("option") if want.get("option") in ("normal", "magic", "rare", "unique") else None
+    if group == "type_filters" and key == "category":
+        base = item.get("baseType") or ""
+        kinds = {CATEGORY[c] for c, names in bases().items() if c in CATEGORY and base in names}
+        if not kinds:                                          # a base that a patch brought: its first line says "Ring"
+            word = mod_line({"description": (item.get("properties") or [{}])[0].get("name") or ""})[0]
+            kinds = {at for c, at in CATEGORY.items() if word and word in (c, c[:-1])}
+        return want.get("option") in kinds if kinds and want.get("option") in CATEGORY.values() else None
+    if group == "type_filters" and key == "quality":
+        return between(_has(item, "Quality"))
+    if group == "equipment_filters" and key in _ARMOUR and set(want) <= {"min", "max"} and want.get("min", 1) <= 1 and want.get("max", 0) == 0:       # only whether it has any: the site counts it at 20% quality
+        return between(_has(item, _ARMOUR[key])) if "max" in want else _has(item, _ARMOUR[key]) > 0
+    if group == "trade_filters" and key == "collapse":
+        return True                                            # one of each seller: done with what comes back
+    return None
+
+
+def _own_stat(sid):
+    return str(sid).split(".")[0] in ("explicit", "fractured")
+
+
+def _amounts(item):
+    """{stat id: number} of an item's own lines, each as the site's list calls it: two lines with the same words count together."""
+    out = {}
+    for l in [l for k in ("explicitMods", "fracturedMods", "craftedMods", "desecratedMods") for l in item.get(k) or [] if isinstance(l, dict)]:
+        _stat, domain, sid = (str(l.get("hash") or "").split(".") + ["", "", ""])[:3]
+        for name in {"explicit." + sid} | ({"fractured." + sid} if domain == "fractured" else set()):
+            out[name] = out.get(name, 0.0) + _number(mod_line(l)[0])
+    return out
+
+
+def fits(item, query):
+    """Whether an item from the site's answer is what the whole question asks for, as far as an item shows it."""
+    q, filters, stats = _groups(query)
+    if q.get("type") and q["type"] not in (item.get("baseType"), item.get("typeLine")):
+        return False
+    if any(_fits_one(item, g, k, w) is False for g, one in filters.items() for k, w in one["filters"].items()):
+        return False
+    has = _amounts(item)
+    for g in stats:
+        ok = [f["id"] in has and (f.get("value") or {}).get("min", -1e9) <= has[f["id"]] <= (f.get("value") or {}).get("max", 1e9) for f in g["filters"] if _own_stat(f["id"])]
+        if len(ok) < len(g["filters"]):
+            continue                                           # a stat of another kind: such a group is never left out
+        n, value = sum(ok), g.get("value") or {}
+        if g["type"] == "and" and n < len(ok) or g["type"] == "not" and n or g["type"] == "count" and not value.get("min", 0) <= n <= value.get("max", len(ok)):
+            return False
+    return True
+
+
+def slims(query, room):
+    """[smaller questions that cost no more than room], the best first: they find everything that the whole one finds and more, and fits() tells which is which. Only what an item shows is left out."""
+    can = lambda q, g, k: _fits_one({"baseType": "Gold Ring", "rarity": "Rare"}, g, k, _groups(q)[1][g]["filters"][k]) is not None
+    white = (_groups(query)[1].get("type_filters", {}).get("filters", {}).get("rarity") or {}).get("option") not in (None, "nonunique")
+    order = [("trade_filters", "collapse"), ("misc_filters", "sanctified"), ("misc_filters", "mirrored"), ("misc_filters", "fractured_item"), ("equipment_filters", "ar"), ("equipment_filters", "ev"),
+             ("equipment_filters", "es"), ("misc_filters", "corrupted"), ("type_filters", "quality")] + ([("misc_filters", "ilvl")] if white else [("type_filters", "rarity"), ("misc_filters", "ilvl")])
+
+    def drop(q, *one):
+        for g, k in one:
+            if k in (_groups(q)[1].get(g) or {"filters": {}})["filters"] and can(q, g, k):
+                q["query"]["filters"][g]["filters"].pop(k)
+                if not q["query"]["filters"][g]["filters"]:
+                    q["query"]["filters"].pop(g)
+                if cost(q) <= room:
+                    return True
+        return cost(q) <= room
+
+    def fewer(q):
+        """Then the stats that much is listed with. One of them stays."""
+        stats = q["query"].get("stats") or []
+        for g in [g for g in stats if g.get("type") != "and" and all(_own_stat(f["id"]) for f in g.get("filters") or [])]:
+            if cost(q) > room and sum(len(x.get("filters") or []) for x in stats if x is not g and x.get("type") == "and"):
+                stats.remove(g)
+        flat = [(g, f) for g in stats if g.get("type") == "and" for f in g["filters"] if _own_stat(f["id"])]
+        common = lambda gf: _COMMON.index(gf[1]["id"].split("_")[-1]) if gf[1]["id"].split("_")[-1] in _COMMON else len(_COMMON)
+        for g, f in sorted(flat, key=common)[:-1]:
+            if cost(q) > room:
+                g["filters"].remove(f)
+        q["query"]["stats"] = [g for g in stats if g.get("filters")]
+        return cost(q) <= room
+    out, copy_ = [], lambda: json.loads(json.dumps(query))
+    if not _groups(query)[0]:
+        return out
+    q = copy_()
+    if sum(len(g["filters"]) for g in _groups(q)[2] if g.get("type") == "and") >= 4 and not q["query"].get("type"):          # so many stats together are rare on anything: all of them, on any kind of item
+        if drop(q, *order, ("type_filters", "category")):
+            out.append(q)
+    q = copy_()
+    if drop(q, *order) or fewer(q):
+        out.append(q)
+    return out
+
+
 CLEAN = {"corrupted": {"option": "false"}, "mirrored": {"option": "false"}, "sanctified": {"option": "false"}}        # nothing can be crafted on a corrupted item, and it sells for less than one like it
 
 
@@ -692,6 +837,7 @@ class Brake:
     """What the app has asked the trade site for. The site counts per internet address, so all pages share one."""
     def __init__(self):
         self.last, self.until, self.at, self.pause, self.lock, self.known = 0.0, {}, [], 0.0, threading.RLock(), {}
+        self.room, self.since = None, 0.0        # what a search may cost for somebody who isn't logged in (None: it hasn't refused one), and since when it knows
 
     def full(self, now):
         """What the site would count with one more request at this time. Its windows can start any time, and of the one before it counts the share that
@@ -817,6 +963,74 @@ class TradeClient:
             if over:
                 raise RateLimited("stopped")
 
+    def room(self):
+        """What a search may cost right now, or None. After an hour it finds out again: the site changes it."""
+        b = self.brake
+        if b.room is not None and self.clock() - b.since > AGAIN:
+            b.room = None
+        return b.room
+
+    def _refused(self, query):
+        self.brake.room, self.brake.since = min(ROOM, cost(query) - 5), self.clock()
+
+    def _ask(self, query, league):
+        """The site's answer to one search. One that is too large for it isn't sent again."""
+        if self.room() is not None and cost(query) > self.room():
+            raise TooComplex("Query is too complex.")
+        try:
+            return self._req(f"{TRADE_API}/search/poe2/{urllib.parse.quote(league)}", query)
+        except TooComplex:
+            self._refused(query)
+            raise
+
+    def _get(self, res, ids):
+        got = self._req(f"{TRADE_API}/fetch/{','.join(ids)}?query={res.get('id', '')}&realm=poe2") if ids else {}
+        return [it for it in got.get("result") or [] if it]
+
+    def _find(self, query, league, n, enough=5):
+        """(total listings, the site's own answer for the first n). When the site finds the question too large it gets a smaller one, and only what fits the whole one counts: the total is then
+        an AtLeast unless every one of them was looked at. enough: it stops looking at so many. TooComplex: no smaller one says anything."""
+        try:
+            res = self._ask(query, league)
+            ids = (res.get("result") or [])[:n]
+            return res.get("total", len(ids)), [it for i in range(0, len(ids), 10) for it in self._get(res, ids[i:i + 10])]
+        except TooComplex:
+            pass
+        best, floor, tries = [], None, 0
+        while tries < 2:
+            small = slims(query, self.room())
+            if tries >= len(small):
+                break
+            q, tries = small[tries], tries + 1
+            try:
+                res = self._ask(q, league)
+            except TooComplex:                                 # it takes even less by now
+                continue
+            ids, out, seen, last = res.get("result") or [], [], 0, None
+            for i in range(0, min(len(ids), 10 * PAGES), 10):
+                got = self._get(res, ids[i:i + 10])
+                seen += len(ids[i:i + 10])
+                out += [it for it in got if fits(it.get("item") or {}, query)]
+                last = next((l["price"] for l in ((it.get("listing") or {}) for it in reversed(got)) if l.get("price")), last)
+                if len(out) >= min(n, enough):
+                    break
+            total = res.get("total", len(ids))
+            plain = lambda x: (_groups(x)[0].get("type"), [g for g in _groups(x)[2]], {k: {a: b for a, b in g["filters"].items() if a not in ("collapse", "mirrored", "sanctified")} for k, g in _groups(x)[1].items() if k != "trade_filters"})
+            if seen >= total:
+                return len(out), out[:n]
+            if plain(q) == plain(query):                       # what it left out hardly ever makes a difference
+                return total, out[:n]
+            if len(out) > len(best):
+                best = out
+            if len(out) >= 3:
+                break
+            floor = floor or last
+        if best:
+            return AtLeast(len(best)), best[:n]
+        e = TooComplex("Query is too complex.")
+        e.floor = floor
+        raise e
+
     def _send(self, url, body, kind):
         b = self.brake
         data = json.dumps(body).encode("utf-8") if body is not None else None
@@ -847,16 +1061,8 @@ class TradeClient:
         return self._known(["listings", n], query, league, lambda: self._listings(query, league, n))
 
     def _listings(self, query, league, n):
-        lg = urllib.parse.quote(league)
-        res = self._req(f"{TRADE_API}/search/poe2/{lg}", one_per_seller(query))
-        ids = (res.get("result") or [])[:n]
-        out = []
-        for i in range(0, len(ids), 10):                 # the fetch call takes 10 items at a time
-            got = self._req(f"{TRADE_API}/fetch/{','.join(ids[i:i + 10])}?query={res.get('id', '')}&realm=poe2")
-            for it in got.get("result") or []:
-                lst = (it or {}).get("listing") or {}
-                out.append((lst.get("price"), ((lst.get("account") or {}).get("name") or "?")))
-        return res.get("total", len(ids)), out
+        total, got = self._find(one_per_seller(query), league, n)
+        return total, [(l.get("price"), (l.get("account") or {}).get("name") or "?") for l in (it.get("listing") or {} for it in got)]
 
     def items(self, query, league, n=20):
         """(total listings, [(price dict or None, seller, [(stat line, affix name or None)])] of the first n):
@@ -865,22 +1071,18 @@ class TradeClient:
         return self._known(["items", n], query, league, lambda: self._items(query, league, n))
 
     def _items(self, query, league, n):
-        lg = urllib.parse.quote(league)
-        res = self._req(f"{TRADE_API}/search/poe2/{lg}", query)
-        ids = (res.get("result") or [])[:n]
+        total, got = self._find(query, league, n, enough=n)
         out = []
-        for i in range(0, len(ids), 10):
-            got = self._req(f"{TRADE_API}/fetch/{','.join(ids[i:i + 10])}?query={res.get('id', '')}&realm=poe2")
-            for it in got.get("result") or []:
-                lst, item = (it or {}).get("listing") or {}, (it or {}).get("item") or {}
-                lines = [mod_line(l) for k in ("explicitMods", "fracturedMods", "craftedMods")
-                         for l in item.get(k) or []]
-                out.append((lst.get("price"), (lst.get("account") or {}).get("name") or "?", lines))
-        return res.get("total", len(ids)), out
+        for it in got:
+            lst, item = it.get("listing") or {}, it.get("item") or {}
+            lines = [mod_line(l) for k in ("explicitMods", "fracturedMods", "craftedMods")
+                     for l in item.get(k) or []]
+            out.append((lst.get("price"), (lst.get("account") or {}).get("name") or "?", lines))
+        return total, out
 
     def search(self, query, league):
         """(total listings, the ids of the first 50: the site gives no more, the search's own id for fetch)"""
-        res = self._req(f"{TRADE_API}/search/poe2/{urllib.parse.quote(league)}", query)
+        res = self._ask(query, league)
         ids = res.get("result") or []
         return res.get("total", len(ids)), ids, res.get("id", "")
 
@@ -891,9 +1093,7 @@ class TradeClient:
 
     def entries(self, query, league, n=20):
         """(total listings, the site's own answer for the first n): the Upgrades page puts whole items on the player's build."""
-        total, ids, which = self.search(query, league)
-        ids = ids[:n]
-        return total, [it for i in range(0, len(ids), 10) for it in self.fetch(ids[i:i + 10], which)]
+        return self._find(query, league, n, enough=n)
 
     def prices(self, query, league, n=10):
         """(total listings, [price dicts]): the cheapest copy of each of the first n sellers, so a summary of them
@@ -903,15 +1103,10 @@ class TradeClient:
         return self._known(["prices", n], query, league, lambda: self._prices(query, league, n))
 
     def _prices(self, query, league, n):
-        lg = urllib.parse.quote(league)
-        res = self._req(f"{TRADE_API}/search/poe2/{lg}", one_per_seller(query))
-        ids = (res.get("result") or [])[:n]
-        if not ids:
-            return res.get("total", 0), []
-        got = self._req(f"{TRADE_API}/fetch/{','.join(ids)}?query={res.get('id', '')}&realm=poe2")
+        total, got = self._find(one_per_seller(query), league, n)
         out, seen = [], set()
-        for it in got.get("result") or []:
-            lst = (it or {}).get("listing") or {}
+        for it in got:
+            lst = it.get("listing") or {}
             who = (lst.get("account") or {}).get("name")
             if who:
                 if who in seen:
@@ -920,4 +1115,4 @@ class TradeClient:
             p = lst.get("price")
             if p:
                 out.append(p)
-        return res.get("total", len(ids)), out
+        return total, out

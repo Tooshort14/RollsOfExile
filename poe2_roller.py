@@ -5755,7 +5755,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             except TR.RateLimited as e:
                 out.update(error=f"The trade site is busy ({e}).", url="")                    # and so it is in his browser
             except TR.TooComplex:
-                out["error"] = "The trade site finds this search too complex. Let go of a line you keep, or look for it on the site yourself."
+                out["error"] = "The trade site finds this search too complex for an app that isn't logged in. Open the whole list shows it in your browser."
             except ValueError as e:
                 out["error"] = f"{str(e)[:1].upper()}{str(e)[1:200]}."
             except Exception as e:
@@ -6045,7 +6045,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             except TR.RateLimited as e:
                 error = f"The trade site is busy ({e})."
             except TR.TooComplex:
-                error = "The trade site finds these searches too complex. Let go of a line you keep."
+                error = "The trade site finds these searches too complex for an app that isn't logged in. Open the whole list shows one place's in your browser."
             except ValueError as e:
                 error = f"{str(e)[:1].upper()}{str(e)[1:200]}."
             except OSError as e:
@@ -6128,7 +6128,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             f"None of the {p['tried']} for sale that were tried makes your build better." if p["tried"] else "Nothing for sale for that money.")
         note += f" {p['odd']} more can't be counted: no price in an orb the app knows, or a base Path of Building doesn't know yet." if p["odd"] else ""
         note += f" The trade site got busy, so {names(p['late'])} {'are' if p['late'][1:] else 'is'} not in it." if p["late"] else ""
-        note += f" The trade site finds the question for {names(p['hard'])} too complex: let go of a line you keep there." if p["hard"] else ""
+        note += f" The trade site finds the question for {names(p['hard'])} too complex for an app that isn't logged in: Open the whole list shows it in your browser." if p["hard"] else ""
         note += f" Counted with {old}: press Load prices on the Craft planner for today's." if old else ""
         note = ("The list above first, then a new plan with it... " if self.up_buy_next else
                 "Something changed since (your gear, your goals or what matters most): make a new plan. " if changed else "") + note
@@ -9395,6 +9395,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 out["finishes"].append(fin)
         except TR.RateLimited as e:
             out["error"] = f"The trade site is busy ({e})."
+        except TR.TooComplex:
+            out["error"] = f"Unknown: {TR.SMALL}."
         except LookupError as e:
             out["error"] = f"Unknown: {e}."
         except Exception as e:
@@ -9461,7 +9463,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 refused.append(q)
             return total, rows, TR.search_url(q, lg)
 
-        refused, no_search = [], "the trade site refused this search"
+        refused, no_search = [], TR.SMALL
         out = {"job": job, "error": "", "counts": [], "n": 0, "as_is": None, "as_is_why": "not asked", "finishes": [], "ways": 0, "scope": {}, "missing": [], "deep": True, "clean": None, "dead": dead, "breach": bool(breach)}
         try:
             low_priority_thread()
@@ -12108,16 +12110,18 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                             if skipped:
                                 res["why_buy"] = "can't search for " + skipped[0]
                             else:
+                                res["url"] = TR.search_url(q, lg)
                                 total, rows = client.listings(q, lg)
                                 sm = TR.seller_summary([(to_div(p), who) for p, who in rows])
-                                res["listed"] = total
-                                res["url"] = TR.search_url(q, lg)
+                                res["listed"], res["more"] = total, isinstance(total, TR.AtLeast)
                                 if sm:
                                     res["buy"], res["sellers"] = sm["low"], sm["sellers"]
                                 else:
                                     res["why_buy"] = "nobody sells it" if not total else "no prices we can read"
                     except TR.RateLimited as e:
                         busy = res["why_buy"] = f"trade site busy ({e})"
+                    except TR.TooComplex as e:
+                        res["why_buy"], res["least"] = self._too_large(e, to_div)
                     except Exception as e:
                         res["why_buy"] = f"trade site error ({type(e).__name__})"
                 if self._pb_stop:
@@ -13752,7 +13756,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         if fail and want_base and not known:       # 500 ex at this item level says nothing when the level below wasn't asked
             bx, note = None, f"{fail}: what a white {base} costs is unknown."
         elif fail:
-            note = (note + " " if note else "") + f"{fail}: " + (f"only white {base}s were checked." if want_base else "magic bases weren't checked.")
+            note = (note + " " if note else "") + f"{fail}: " + ("only the white bases were checked." if want_base else "magic bases weren't checked.")
         return bx, px, note
 
     def _g_essences(self):
@@ -14031,8 +14035,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         known = PC.buy_known(p)
         big = self._g_money(p["buy"]) if known else "unknown"
         asked = p.get("listed") is not None or p.get("buy") is not None
-        facts = [("Sellers", str(p.get("sellers", 0)) if asked else "?"), ("Listed", str(p.get("listed") if p.get("listed")
-                                                                                        is not None else "?"))]
+        facts = [("Sellers", str(p.get("sellers", 0)) if asked else "?"), ("Listed", f"{int(p['listed']):,}{'+' if p.get('more') else ''}" if p.get("listed") is not None else "?")]
         try:
             facts.append(("Checked", time.strftime("%d %b %H:%M", time.localtime(int(p.get("t_buy") or p.get("t", 0))))))
         except Exception:
@@ -14044,10 +14047,18 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             summ = (f"Only {p['sellers']} seller{'s' if p['sellers'] != 1 else ''} at {self._g_money(p['buy'])}: "
                     f"one seller isn't a market price, so it's unknown.")
         else:
-            summ = f"Unknown: {p.get('why_buy') or 'not checked'}."
+            summ = f"Unknown: {p.get('why_buy') or 'not checked'}." + (f" So it costs more than about {self._g_money(p['least'])[2:]}." if p.get("least") else "")
+            if p.get("url") and (p.get("least") or TR.SMALL in (p.get("why_buy") or "")):
+                summ += " Open the trade search shows them in your browser."
         if p.get("left"):
             summ += f" Not in the search: {p['left']}."
         return big, facts, summ, bool(known and craft is not None and p["buy"] < craft)
+
+    @staticmethod
+    def _too_large(e, to_div):
+        """(why a finished item has no price when the trade site only takes small searches (TR.TooComplex), what it costs at least or None)"""
+        least = to_div(e.floor) if getattr(e, "floor", None) else None
+        return (f"none of the {10 * TR.PAGES} cheapest that come close has all your stats" if least else f"{TR.SMALL}, and this one is too large"), least
 
     def _g_buy_plan(self):
         """What is planned now as (its signature, the plan for _pb_goal)."""
@@ -14102,8 +14113,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 if q is not None:
                     client = self.__dict__.get("_g_trade") or TR.TradeClient(APP_VERSION)
                     self._g_trade = client
-                    res["listed"], rows = client.listings(q, lg)
                     res["url"], res["left"] = TR.search_url(q, lg), "; ".join(left)
+                    res["listed"], rows = client.listings(q, lg)
+                    res["more"] = isinstance(res["listed"], TR.AtLeast)
                     sm = TR.seller_summary([(to_div(p), who) for p, who in rows])
                     if sm:
                         res["buy"], res["sellers"] = sm["low"], sm["sellers"]
@@ -14111,8 +14123,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                         res["why_buy"] = "nobody sells one right now" if not res["listed"] else "no prices we can read"
             except TR.RateLimited as e:
                 res["why_buy"] = f"trade site busy ({e})"
-            except TR.TooComplex:
-                res["why_buy"] = "too many stats for one search: pick fewer"
+            except TR.TooComplex as e:
+                res["why_buy"], res["least"] = self._too_large(e, to_div)
             except Exception as e:
                 res["why_buy"] = f"trade site error ({type(e).__name__})"
 

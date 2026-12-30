@@ -89,6 +89,11 @@ check("ask" in text.lower() and "check" in text.lower(), text)
 site.rows = site.rows[:1]; a._g_buy_check(); big, facts, text, cheaper = a._g_buy_info(None); check(big == "unknown" and not cheaper and "1 seller" in text, ("one seller isn't a market price", big, text))
 site.rows = []; a._g_buy_check(); big, _f, text, cheaper = a._g_buy_info(None); check(big == "unknown" and not cheaper and "nobody" in text, (big, text))
 site.err = TR.RateLimited("in 5 min"); a._g_buy_check(); big, _f, text, cheaper = a._g_buy_info(None); check(big == "unknown" and "busy" in text and not cheaper, (big, text))
+site.err = TR.TooComplex("x"); a._g_buy_check(); big, facts, text, cheaper = a._g_buy_info(None)                    # not logged in, and no smaller search says anything
+check(big == "unknown" and not cheaper and TR.SMALL in text and "Open the trade search shows them" in text and "costs more than" not in text, (big, text))
+site.err.floor = {"amount": 3, "currency": "divine"}; a._g_buy_check(); big, facts, text, cheaper = a._g_buy_info(None); check(big == "unknown" and "costs more than about 3.0 div" in text and "none of the 20 cheapest" in text and not cheaper, (big, text))
+site.err = None; keep__, site.listings = site.listings, lambda *x, **k: (TR.AtLeast(4), [({"amount": x_, "currency": "divine"}, f"s{x_}") for x_ in (30, 40, 50, 60)]); a._g_buy_check(); big, facts, _t, _c = a._g_buy_info(None)
+check("45.0 div" in big and ("Listed", "4+") in facts, (big, facts)); site.listings = keep__
 site.err = ValueError("x"); a._g_buy_check(); check(a._g_buy_info(None)[0] == "unknown", "any other trouble: unknown"); site.err = None
 site.rows = [({"amount": x, "currency": "divine"}, f"s{i}") for i, x in enumerate((30, 40, 50))]; a._g_buy_check(); big, _f, _t, cheaper = a._g_buy_info(None); check("40.0 div" in big and not cheaper, (big, cheaper))
 V["league"].set("Other"); check(a._g_buy_info(None)[0] == "not checked", "another league: its price isn't this one's"); V["league"].set("L")
