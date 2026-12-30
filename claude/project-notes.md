@@ -1064,6 +1064,11 @@ PoE2_base_stats.json). One gap is left on purpose: Pick stats on Chaos spam know
 - **The finished app in the game** (0.22.0, 24 Dec 2026, owner's PC, 47 Chaos Orbs): speed 3 stopped on a hit after 4; no limit, 28 orbs: .099 to .15 s apart, the
   item read after 25, no kick, stopped at the limit of 28; speed 6, 12 orbs: .183 to .184 s apart (the look at the item takes two pictures); no limit with My
   regex: the second orb, a fast one, lit the item up and the run stopped. The stack had exactly 47 less.
+- **How long a run takes** (owner, 30 Dec 2026: "279 orbs in about 50 seconds but it took 94 seconds"; 0.30.0). His runs of 27 to 30 Dec (65 to 279 orbs, slider at 4, 6 and no limit) all fit 4 s + .32 s an
+  orb: about 3 a second, whatever the slider said. .13 s was right for five orbs in a row, but a server answers later at times, the item is read every 25 orbs (1 s, not .5), an unclear roll costs .6 s and
+  the start 3 s. Now `FM.seconds` adds those up; `FM.learn` keeps what the last run of 40 orbs or more showed (`fast_seen`: a tenth of the waiting times each, and what came on top), also right for another
+  number or speed (tests/smoke_fast.py: within 12%). A run with a pause, or one that fell back to the normal way, teaches nothing. The slider says "up to 6 a second"; "6 times faster" became 3 everywhere. Which part
+  is the server and which the missed frame without a box (it waits .25 s more then) isn't known: the log line at the end of a run tells the middle and the slowest tenth.
 - Not tried in the game: runs of hundreds of orbs, other resolutions, HDR, full screen without borders off, a slow server.
 - **Ctrl+Alt+C can be taken** (found in that test): Claude's desktop app had it as a system-wide shortcut, so the game never got it and no item could be read. Ctrl+C
   gives the same text, also with Shift down. `KY.copy_taken` asks Windows (RegisterHotKey, nothing is pressed); `_plain` then copies with Ctrl+C and says so once;

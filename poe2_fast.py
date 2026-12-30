@@ -10,6 +10,7 @@ What a run needs, and how it is found on any screen:
 Other things change on the screen, too: a name in Discord's overlay, the app's own window. A few points alone are no new roll (Watch.next_roll).
 Pictures are bytes, 4 a point: blue, green, red, nothing. Everything that isn't sure is "", and the run then reads the item the slow way."""
 import itertools
+import json
 import math
 import re
 
@@ -25,7 +26,11 @@ _HIGH, _LOW = bytes(1 if i >= 150 else 0 for i in range(256)), bytes(1 if i <= 1
 
 # ---------------------------------------------------------------- the speed the player picked
 NO_LIMIT = 7                  # the slider's last place. Before it: that many orbs a second at most
-ORB, READ = .13, .5           # seconds: an orb as fast as the game answers (measured), reading the item (about)
+START = 3                     # seconds before the first orb: the three searches and the item's box
+# What a game needs, until the player's own runs tell (learn). busy: seconds from a click to the new roll on the screen, a tenth of the orbs each. more: seconds an orb on top of
+# that: the item is read every 25 orbs (about 1 s), and once more when a roll wasn't clear. From his runs of 27 to 30 Dec 2026: 65 to 279 orbs, .33 s an orb, whatever the slider said.
+USUAL = {"busy": [.11, .12, .13, .14, .15, .17, .2, .24, .3, .4], "more": .07}
+ENOUGH = 40                   # orbs a run needs to tell something
 
 
 def gap(speed):
@@ -34,12 +39,37 @@ def gap(speed):
 
 
 def speed_words(speed):
-    return "No limit" if speed >= NO_LIMIT else "1 orb a second" if speed <= 1 else f"{speed} orbs a second"
+    return "No limit" if speed >= NO_LIMIT else f"up to {max(1, speed)} a second"
 
 
-def how_long(orbs, speed):
-    """What all the player's orbs take: an estimate, for a game that answers quickly."""
-    t = orbs * max(gap(speed), ORB) + orbs // EVERY * READ
+def seconds(orbs, speed, seen=None):
+    """What so many orbs take, from the start to the end: an estimate. seen: what the player's last run told (learn)."""
+    busy, more = (seen or USUAL)["busy"], (seen or USUAL)["more"]
+    return START + orbs * (sum(max(gap(speed), b) for b in busy) / len(busy) + more)
+
+
+def learn(orbs, took, times, wait):
+    """What a run tells about the next ones, or None. took: its seconds, times: from each click to the new roll, wait: the gap it ran with."""
+    if orbs < ENOUGH or len(times) < .8 * orbs:
+        return None
+    s = sorted(times)
+    busy = [round(sum(x) / len(x), 3) for x in (s[i * len(s) // 10:(i + 1) * len(s) // 10] for i in range(10))]
+    return {"busy": busy, "more": round(max(0, (took - START) / orbs - sum(max(wait, b) for b in times) / len(times)), 3)}
+
+
+def known(text):
+    """What learn() said, from the settings, or None."""
+    try:
+        d = json.loads(text)
+        good = d["busy"] and all(0 <= float(b) < 60 for b in d["busy"]) and 0 <= float(d["more"]) < 60
+        return {"busy": d["busy"], "more": d["more"]} if good else None
+    except (ValueError, TypeError, KeyError):
+        return None
+
+
+def how_long(orbs, speed, seen=None):
+    """The same in words."""
+    t = seconds(orbs, speed, seen)
     half = round(t / 1800) / 2
     return f"{orbs:,} orb{'' if orbs == 1 else 's'} in " + (
         "a few seconds" if t < 8 else f"about {round(t / 10) * 10} seconds" if t < 90 else f"about {t / 60:.0f} minutes" if t < 3600 else

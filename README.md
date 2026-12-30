@@ -49,7 +49,7 @@ themselves; they are identical (same SHA-256). New downloads: take the RollsOfEx
 - **Chaos spam**: rolls Chaos Orbs until your chosen T1/T2 stats land, with cost estimates from live
   poe.ninja prices. It reads the item after every orb and never uses another before the last roll shows.
   It can keep the orb in hand with Shift, which is faster (off until you turn it on).
-  **Fast mode** is up to 6 times faster, at the speed you pick with a slider: 1 to 6 orbs a second, or no limit (about 7, measured on one PC).
+  **Fast mode** is about 3 times faster (measured on one PC). A slider sets the most it uses in a second: 1 to 6 orbs, or no limit.
   It starts at 3. The game's own stash search shows
   the hit, and the app reads the item only then. It never uses another orb before the new roll is on the screen. The item has to be in your stash. Off until you
   turn it on: clicking that fast is easier for GGG to notice, so the ban risk is higher.

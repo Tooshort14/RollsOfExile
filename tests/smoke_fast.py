@@ -3,7 +3,7 @@
 # comes, a glow after every orb. tests/fast_line.z is the real line, filmed after four orbs (two grey, two lit). tests/fast_text.z is a part of the real box's text
 # (only its bright points) before the first orb, after one, two and five.
 # Run: python tests/smoke_fast.py
-import itertools, os, queue, random, re, struct, zlib
+import itertools, json, os, queue, random, re, struct, zlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 __file__ = os.path.join(HERE, "smoke_chaos.py")
 exec(open(__file__).read().split("a=m.App()")[0])
@@ -330,6 +330,7 @@ def run(game, fast=True, targets=None, need=1, **more):
     out = []
     while not a.q.empty(): out.append(a.q.get_nowait())
     done = next(x for x in out if x[0] == "done")
+    run.seen = next((x[1] for x in out if x[0] == "fast_seen"), None)
     run.log, run.text, run.counts = [x[1] for x in out if x[0] == "log"], done[4], [x[1] for x in out if x[0] == "used"]
     check(not GAME.keys and not GAME.lifted and not GAME.held, ("no key down, nothing on the mouse, the item is in place", done, GAME.keys, GAME.lifted))
     check(not GAME.rolled_over, ("never an orb on an item that hit", done, GAME.used))
@@ -586,11 +587,32 @@ got = run(during(6, moved), gap=1, max_chaos=12); check(got[1:] == (12, 12) and 
 real_wait, a._wait_if_paused = a._wait_if_paused, resume
 got = run(during(6, pause), gap=1, max_chaos=12); a._wait_if_paused = real_wait
 check(got[1:] == (12, 12) and GAME.paused_at == 6 and min(gaps()) >= 1 - 1e-6, ("paused while it waits", got, GAME.paused_at, min(gaps())))
-# how long the player's orbs take, in words
-for n, speed, want in ((500, 3, "500 orbs in about 3 minutes"), (500, 7, "500 orbs in about 80 seconds"), (1, 1, "1 orb in a few seconds"), (20, 2, "20 orbs in about 10 seconds"),
-                       (300, 1, "300 orbs in about 5 minutes"), (100000, 1, "100,000 orbs in about 28 hours"), (10000, 2, "10,000 orbs in about 1.5 hours")):
+# how long the player's orbs take. 30 Dec 2026: "279 orbs in about 50 seconds" at 6 a second, and it took 94: the start, reading the item and a game that needs .2 s for a roll weren't in it
+for n, speed, want in ((500, 3, "500 orbs in about 3 minutes"), (279, 6, "279 orbs in about 80 seconds"), (279, 7, "279 orbs in about 80 seconds"), (1, 1, "1 orb in a few seconds"), (20, 2, "20 orbs in about 10 seconds"),
+                       (300, 1, "300 orbs in about 5 minutes"), (100000, 1, "100,000 orbs in about 30 hours"), (10000, 2, "10,000 orbs in about 1.5 hours")):
     check(FM.how_long(n, speed) == want, (n, speed, FM.how_long(n, speed)))
-check([FM.speed_words(i) for i in (1, 3, 7)] == ["1 orb a second", "3 orbs a second", "No limit"], "the slider's words")
+check([FM.speed_words(i) for i in (1, 3, 7)] == ["up to 1 a second", "up to 3 a second", "No limit"], "the slider's words: the most, not what it comes to")
+class Every(dict):                                                                 # a game that needs that long for every roll
+    def __init__(s, lag): s.lag = lag
+    def get(s, k, d=None): return s.lag
+def timed(n, speed, lag, **more):
+    """(seconds a run of n orbs really took, what the app learned from it)"""
+    t0, game = Clock.now, Screen(hits=(), stack=n + 50, **more); game.lag = Every(lag); a.learned = None
+    check(run(game, max_chaos=n, gap=FM.gap(speed), copy_ms=150, aim_ms=30, action_ms=120, hold_ms=50)[1:] == (n, n), run.text); return Clock.now - t0, run.seen
+for lag, speed in itertools.product((.06, .12, .22, .3), (3, 6, 7)):
+    took, seen = timed(279, speed, lag); check(seen and abs(FM.seconds(279, speed, seen) / took - 1) < .03, ("the same run again", lag, speed, took, seen))
+    for n, other in ((100, speed), (600, speed), (279, 2), (279, 6), (279, 7)):      # what it learned holds for other numbers and speeds, too
+        t = timed(n, other, lag)[0]; check(abs(FM.seconds(n, other, seen) / t - 1) < .12, ("another run", lag, speed, n, other, t, FM.seconds(n, other, seen)))
+took, seen = timed(279, 6, .22); said = " ".join(run.log); rate = 279 / took
+check(f"279 orbs in {took:.0f} s: {rate:.1f} a second" in said and "The game took " in said and "s to show a new roll" in said, ("and the log says where the time went", said[-400:]))
+check(FM.how_long(279, 6, seen) == f"279 orbs in about {round(took / 10) * 10} seconds", (FM.how_long(279, 6, seen), took))
+check(timed(39, 6, .1)[1] is None, "too few to learn from")
+real_wait, a._wait_if_paused = a._wait_if_paused, resume
+got = run(during(6, pause), gap=1, max_chaos=60); a._wait_if_paused = real_wait; check(got[1:] == (60, 60) or got[0] == "OUT OF ORBS", got); check(run.seen is None, "a run with a pause in it teaches nothing")
+run(Screen(hits=(), stack=70, blind=True), max_chaos=60); check(run.seen is None, "nor one without Fast mode")
+for bad in ("", "{}", "[]", "null", '{"busy": []}', '{"busy": ["x"], "more": 1}', '{"busy": [0.1], "more": "x"}', '{"busy": [-1], "more": 0}', "nonsense"):
+    check(FM.known(bad) is None, ("a damaged setting", bad))
+check(FM.known(json.dumps(seen)) == seen, seen)
 # the craft log: orbs that weren't read count as used, but not as rolls (only hits would be read: the real odds would come out too good)
 a.clog.enabled = True; rolls = []
 a.clog.run = {"uses": 0}; real_roll = a.clog.roll

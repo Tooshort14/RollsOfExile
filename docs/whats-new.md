@@ -14,6 +14,9 @@
 - **Fixed:** every modifier you mark takes its own Forgemark material, and basic ones only work up to item level 64.
 - Every number is still an estimate: the game hides the real odds.
 
+**Chaos spam**
+- **Fast mode's time is honest now:** the game needs a moment to show each roll, so long runs come to about 3 orbs a second even when the slider allows 6. The time goes by your own last run, and the log says where the seconds went.
+
 ### New in 0.29.1
 
 **My shop**

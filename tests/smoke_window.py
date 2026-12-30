@@ -174,7 +174,7 @@ for SCALE[0] in SCALES:
     app.vars["fast"].set(True)
     settle(app, app.speed_row)
     ck(on_it(app, app.speed_row) and on_it(app, box) and on_it(app, app.speed_note) and on_it(app, app.speed_word), ("the whole slider is on the page", SCALE[0]))
-    ck((app.speed_word["text"], app.speed_note["text"]) == ("3 orbs a second", "500 orbs in about 3 minutes (estimate)"), app.speed_note["text"])
+    ck((app.speed_word["text"], app.speed_note["text"]) == ("up to 3 a second", "500 orbs in about 3 minutes (estimate)"), app.speed_note["text"])
     wide, mid = box.winfo_width(), box.winfo_height() // 2
     ck([box.at(x) for x in (0, wide // 2, wide)] == [1, 4, 7], ("the places", [box.at(x) for x in (0, wide // 2, wide)]))
     seen = []
@@ -184,7 +184,7 @@ for SCALE[0] in SCALES:
         app.update()
         seen.append(speed.get())
     ck(sorted(set(seen)) == list(range(1, 8)) and seen == sorted(seen), ("dragged through all places", seen))
-    ck(app.speed_word["text"] == "No limit" and "80 seconds" in app.speed_note["text"] and on_it(app, app.speed_note), app.speed_note["text"])
+    ck(app.speed_word["text"] == "No limit" and "about 2 minutes" in app.speed_note["text"] and on_it(app, app.speed_note), app.speed_note["text"])
     box.focus_force()
     app.update()
     for key, want in (("<Left>", 6), ("<Home>", 1), ("<Left>", 1), ("<Right>", 2), ("<End>", 7), ("<Right>", 7)):
@@ -198,7 +198,7 @@ for SCALE[0] in SCALES:
     app.vars["max_chaos"].set(100000)                             # the longest line still fits
     speed.set(1)
     settle(app, app.speed_row)
-    ck("28 hours" in app.speed_note["text"] and on_it(app, app.speed_note), app.speed_note["text"])
+    ck("30 hours" in app.speed_note["text"] and on_it(app, app.speed_note), app.speed_note["text"])
     speed.set(3)
     app.vars["fast"].set(False)
     fam = app.affixes.family("Bows", "Prefix", "LocalPhysicalDamagePercent")

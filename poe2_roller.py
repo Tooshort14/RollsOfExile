@@ -510,6 +510,7 @@ DEFAULTS = {
     "shift_empty": False,            # the player says that his skill slot on Shift is empty: the game's file only tells the key
     "fast": False,                   # Chaos spam: the stash search's light says when an orb hit, see poe2_fast
     "fast_speed": 3,                 # Fast mode: orbs a second at most, 1 to 6; 7 = no limit (poe2_fast.gap)
+    "fast_seen": "",                 # and how long the game took for the orbs of his last run (poe2_fast.learn, JSON)
     "keep_orb": False,               # Chaos spam: one right-click, then hold Shift so that the orb stays on the cursor
     "aim_ms": 30,                    # wait before each click: the mouse has to rest on the orb or item
     "action_ms": 120,                # wait after each click ...
@@ -2466,11 +2467,11 @@ class App(tk.Tk):
                text="Keep the orb in hand (hold Shift)",
                variable=self.vars["keep_orb"]).grid(row=5, column=0, columnspan=7, sticky="w", pady=(6, 0))
         tipped(f2, ttk.Checkbutton, "The game's own stash search finds the hit. The app types a search for your stats, holds the orb with Shift, "
-                                    "and uses orb after orb: up to about 7 a second instead of 1. It reads the item when it lights up, and once "
+                                    "and uses orb after orb: about 3 a second instead of 1. It reads the item when it lights up, and once "
                                     f"every {FM.EVERY} orbs. The item has to be in your stash: a normal tab, or the big slot in the middle of the "
                                     "Currency tab. In your inventory nothing lights up. When the app can't see the light, the run goes on the "
                                     "normal way and tells you why. Clicking this fast is easier for GGG to notice than the normal way.",
-               text="Fast mode (up to 6 times faster)",
+               text="Fast mode (about 3 times faster)",
                variable=self.vars["fast"]).grid(row=6, column=0, columnspan=7, sticky="w", pady=(6, 0))
         tk.Label(f2, text="Higher ban risk. The item has to be in your stash.", bg=CARD, fg=ACCENT,
                  font=("Segoe UI", 9)).grid(row=7, column=0, columnspan=7, sticky="w", padx=(24, 0))
@@ -2480,7 +2481,8 @@ class App(tk.Tk):
         ttk.Label(top, text="Speed", style="TLabel").pack(side="left")
         InfoIcon(top, "The most Fast mode uses in a second. A slow game or connection makes it slower, never faster. The game can throw you out for "
                       "\"performing too many actions too fast\", and nobody outside GGG knows where that starts: slower is safer. All the way to the right "
-                      "there is no limit: the next orb goes as soon as the new roll shows, about 7 a second on the PC where it was measured. A change "
+                      "there is no limit: the next orb goes as soon as the new roll shows. Long runs came to about 3 a second on the PC where it was "
+                      "measured, because the game takes a moment to show each roll. After a run the time below goes by what your game took. A change "
                       "counts from the next start.").pack(side="left", padx=(6, 0))
         self.speed_word = tk.Label(top, text="", bg=CARD, fg=TEXT, font=("Segoe UI Semibold", 10))
         self.speed_word.pack(side="right")
@@ -2488,7 +2490,7 @@ class App(tk.Tk):
         self.speed_slider.pack(fill="x", pady=(2, 0))
         self.speed_note = tk.Label(sp, text="", bg=CARD, fg=MUTED, font=("Segoe UI", 9), anchor="w")
         self.speed_note.pack(fill="x")
-        for k in ("fast", "fast_speed", "max_chaos"):
+        for k in ("fast", "fast_speed", "max_chaos", "fast_seen"):
             self.vars[k].trace_add("write", lambda *a: self._speed_show())
         self._speed_show()
         self.shift_row = tipped(f2, ttk.Checkbutton, "In the game, a skill slot is on your Shift key. With a skill in it, holding Shift would use the skill "
@@ -17349,7 +17351,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             return
         speed = self._num("fast_speed", 1, FM.NO_LIMIT)
         self.speed_word.config(text=FM.speed_words(speed))
-        self.speed_note.config(text=FM.how_long(self._num("max_chaos", 1, 100000), speed) + " (estimate)")
+        seen = FM.known(self.vars["fast_seen"].get())
+        self.speed_note.config(text=FM.how_long(self._num("max_chaos", 1, 100000), speed, seen) + (" (estimate, from your last run)" if seen else " (estimate)"))
         self.speed_row.grid(row=8, column=0, columnspan=7, sticky="ew", padx=(24, 0), pady=(8, 0))
 
     def stop(self):
@@ -18233,6 +18236,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         used = 0
         result = ("IDLE", MUTED, "Stopped.")
         self._orb_left, self._told_out, self._fleeting = {}, set(), False
+        begun, fast = time.perf_counter(), None
         try:
             text = self._copy_item(cfg)
             if not text:
@@ -18279,6 +18283,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 return now and now[:2] + (re.sub("Nothing was used( yet)?", "Nothing more was used", now[2]),)
             while used < limit:
                 if self._wait_if_paused():
+                    begun = None                          # how long it took says nothing about the next run
                     text = self._copy_item(cfg)           # paused: look again before clicking
                     if text and text != prev:
                         info, hits = self._check(targets, text)
@@ -18389,6 +18394,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         finally:
             result = self._search_back(cfg, self._hand_free(result))
             self._waits_note(cfg)
+            if fast and begun is not None:
+                self._fast_told(cfg, used, time.perf_counter() - begun)
             q.put(("done", 0 if cfg.get("dry_run") else used) + result)
 
     # ---------- Fast mode: the stash search says when an orb hit (poe2_fast) ----------
@@ -18552,12 +18559,24 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 if not got:
                     return n, "late"
                 text, light = got
+                cfg.setdefault("fast_times", []).append(time.perf_counter() - self._orb_time)
                 self._in_hand, n = False, n + 1
                 self.q.put(("used", used + n))
             return n, "look"
         except LookupError as e:
             fast.why = str(e)
             return n, "late" if self._in_hand == "maybe" else ""
+
+    def _fast_told(self, cfg, used, took):
+        """The end of a run with Fast mode: how fast it was and what it waited for, and the page's estimate goes by that from now on."""
+        times = sorted(cfg.get("fast_times", ()))
+        seen = FM.learn(used, took, times, cfg.get("gap", 0))
+        if not seen:
+            return
+        self.q.put(("fast_seen", seen))
+        self.q.put(("log", f"Fast mode: {used} orbs in {took:.0f} s: {used / took:.1f} a second, the start counted in. The game took {times[len(times) // 2]:.2f} s to show a new roll "
+                           f"(1 in 10 took {times[int(.9 * len(times))]:.2f} s or more), and the app never uses the next orb before that. Reading the item and unclear rolls: "
+                           f"{seen['more'] * used:.0f} s.", MUTED))
 
     def _fast_late(self, cfg):
         """Fast mode clicked, and no new roll showed on the screen for sure. From here on as without Fast mode: (the item's text, was the orb used?, "same" when the stack says so and the
@@ -19469,6 +19488,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                     self._set_item(text, hits)
                     if hits:
                         self._log("On the item: " + "; ".join(h.describe() for h in hits), GREEN)
+                elif kind == "fast_seen":
+                    self.vars["fast_seen"].set(json.dumps(msg[1]))
+                    self._save_config(quiet=True)
                 elif kind == "chaos_tier":
                     self._chaos_tier(msg[1])
                 elif kind == "rx_item":

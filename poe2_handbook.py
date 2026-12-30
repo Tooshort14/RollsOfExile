@@ -196,7 +196,7 @@ def _craft(full, copy):
                step("\"Stop at\" says how many of your stats have to be on the item at once. It starts at 1: then the run stops as soon as any one of them lands.", "Chaos spam", "Stop at"),
                step("Check that it reads your item. This uses nothing.", "Chaos spam", "Test read"),
                step("Start it and click into the game. It uses an orb, reads the item, and stops when enough of your stats are on it.", "Chaos spam", "▶ Start"),
-               text("Fast mode is up to six times faster. It lets the stash search light up the hit, so the item has to be in your stash."),
+               text("Fast mode is about three times faster. It lets the stash search light up the hit, so the item has to be in your stash."),
                careful("Fast mode is easier for GGG to notice, so the ban risk is higher. Leave it off if your account matters to you."),
                text("After a hit, \"What now?\" says if you should sell the item or finish it first.")),
         head("When to stop"),
