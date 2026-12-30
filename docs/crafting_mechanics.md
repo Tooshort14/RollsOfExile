@@ -97,7 +97,10 @@ A mod type whose best tier for this item level is below the floor still rolls at
 - Which uniques a base has: Path of Building's list (`data/PoE2_set_data.json`, "b" the base, "s" the boss it drops from).
 
 ### Tablets (poe2wiki.net "Precursor Tablet", exiledbench.com and exitlag.com tablet guides, read 30 Dec 2026; the steps from the owner and a friend of his)
-- A blue one has 1 prefix and 1 suffix, a rare one 2 and 2. Each kind has the same 13 prefixes and 11 to 24 suffixes. No roll weights are known.
+- A blue one has 1 prefix and 1 suffix, a rare one 2 and 2. Every kind can have the same 13 prefixes and 11 suffixes; of its own it has more suffixes: Expedition 13, Abyss, Delirium and Ritual 9, Overseer 8,
+  Breach and Temple 7, Irradiated none. 86 different ones. All of them need item level 1 only. Compared one by one with poe2db's eight pages on 30 Dec 2026: the same modifiers, the same numbers. No roll weights are known.
+- The Overseer Tablet can have two Strongbox modifiers: "an additional Strongbox" like every tablet, and its own "(1-2) additional Strongboxes". The same with Shrines, and its own Essences and Azmeri Spirits.
+  The trade site knows its own ones as "Areas with Powerful Map Bosses contain ...".
 - How players roll them: Transmutation, Augmentation, look. Good: sell it blue, or Regal (+1), then Exalted (+1). Bad: Alchemy (4 new modifiers) or 3 to 1. Nobody uses Chaos Orbs on them.
 - Rare tablets and the 3rd and 4th modifier need the Atlas passives Reverse Transcription and Partial Translation. With one of them a Regal works and an Exalted Orb then doesn't.
   Not tried in the game: what an Alchemy gives with only one of the two.

@@ -374,10 +374,26 @@ def _number(x):
     return x if isinstance(x, (int, float)) and not isinstance(x, bool) else None
 
 
+def _known(r):
+    """The price in a line of the price list, or None when it says nothing: too few sellers, or fixed prices."""
+    return _number(r.get("low")) if not r.get("fixed") and (_number(r.get("n")) or 0) >= TR.MIN_SELLERS else None
+
+
+def _any_of_kind(book, rolls):
+    """{kind of tablet: what any of them asks}. A tablet with an affix only this kind has is one of them, too, so the kind asks no more than that: the site doesn't sort the 100,000 a search for the
+    kind finds (30 Dec 2026: any Ritual Tablet 2 Chaos, those with four of its own affixes 1)."""
+    out = {}
+    for b, r in book["plain"].items():
+        own = [_known(book["affixes"].get(k, {})) for k in rolls.get(b, ()) if sum(k in x for x in rolls.values()) == 1]
+        if _known(r) is not None:
+            out[b] = min([_known(r)] + [p for p in own if p is not None])
+    return out
+
+
 def suggestions(book, W, pool, limit):
     """{affix: mark} for those whose prices say something."""
     rolls, out = {b: set(can_roll(W, pool, b)) for b in TYPES}, {}
-    price = {b: _number(r.get("low")) for b, r in book["plain"].items() if not r.get("fixed") and (_number(r.get("n")) or 0) >= TR.MIN_SELLERS}
+    price = _any_of_kind(book, rolls)
     for key, r in book["affixes"].items():
         base = min((price[b] for b in TYPES if key in rolls[b] and price.get(b) is not None), default=None)
         mark = suggest(_number(r.get("low")), _number(r.get("n")), base, limit, bool(r.get("fixed")))

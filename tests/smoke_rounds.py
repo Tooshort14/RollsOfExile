@@ -242,6 +242,11 @@ check(S(sellers=2) is None and S(low=None) is None and S(fixed=True) is None and
 now = 1_000_000.0
 book = {"league": "X", "affixes": {omens: {"at": now, "low": 40, "n": 9}, gold: {"at": now, "low": 1, "n": 9}, rares: {"at": now, "low": 50, "n": 1}, reroll: {"at": now, "low": 9, "n": 6}}, "plain": {b: {"at": now, "low": 1.5, "n": 10} for b in TB.TYPES}}
 got = TB.suggestions(book, W, POOL, 20); check(got[omens] == "keep" and got[gold] == "dead" and got[reroll] == "want" and rares not in got and sooner not in got, got)
+# a search for any Ritual Tablet finds over 100,000 and the site doesn't sort them all: 2 Chaos on 30 Dec 2026, while those with an affix only they have asked 1. A tablet with an affix is one of its kind, so its kind asks no more
+low_ = dict(book, affixes=dict(book["affixes"], **{sooner: {"at": now, "low": 0.5, "n": 9}, reroll: {"at": now, "low": 1.2, "n": 6}}), plain={"Ritual Tablet": {"at": now, "low": 2.0, "n": 10}})
+check(TB.suggestions(low_, W, POOL, 20).get(reroll) == "want" and TB.suggestions(low_, W, POOL, 20)[sooner] == "dead", TB.suggestions(low_, W, POOL, 20)); low_["affixes"][sooner]["n"] = 1
+check(TB.suggestions(low_, W, POOL, 20).get(reroll) == "dead", "one seller says nothing about the kind, either"); low_["plain"] = {}
+check(reroll not in TB.suggestions(low_, W, POOL, 20), "without a price for the kind there is no mark")
 mine = {gold: ["want", "me"], omens: ["dead", "me"], reroll: ["keep", "app"], rares: ["want", "app"]}
 new = TB.use_suggestions(mine, got); check(new == {gold: ["want", "me"], omens: ["dead", "me"], reroll: ["want", "app"], rares: ["want", "app"]}, ("his own marks stay as they are", new))
 todo = TB.to_ask(book, W, POOL, "X", now + 3600, "Ritual Tablet"); check(omens not in [k for _w, k in todo] and ("affix", sooner) in todo and ("plain", "Ritual Tablet") not in todo and len(todo) == 82, len(todo))
