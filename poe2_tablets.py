@@ -384,12 +384,15 @@ def use_suggestions(marks, suggested):
 
 
 def to_ask(book, W, pool, league, now, base):
-    """[("plain", kind of tablet) or ("affix", key)] without an answer from the last 24 hours, those for the kind on the page first."""
+    """[("plain", kind of tablet) or ("affix", key)] without an answer from the last 24 hours: what only the kind on the page has, then what only the others have, and last what every kind can have.
+    About ten fit into the first half minute, and the shared ones are worth the least (30 Dec 2026: all 13 shared prefixes asked less than any tablet)."""
     old = book if book.get("league") == league else {}
     fresh = lambda part, key: now - (_number((old.get(part, {}).get(key) or {}).get("at")) or -DAY) < DAY
-    kinds, out = [base] * (base in TYPES) + [b for b in TYPES if b != base], []
-    for b in kinds:
-        out += [("plain", b)] + [("affix", k) for k in can_roll(W, pool, b)]
+    rolls, out = {b: can_roll(W, pool, b) for b in [base] * (base in TYPES) + [b for b in TYPES if b != base]}, []
+    shared = set.intersection(*map(set, rolls.values()))
+    for b, keys in rolls.items():
+        out += [("plain", b)] + [("affix", k) for k in keys if k not in shared]
+    out += [("affix", k) for k in next(iter(rolls.values())) if k in shared]
     return [(w, k) for w, k in dict.fromkeys(out) if not fresh("plain" if w == "plain" else "affixes", k)]
 
 

@@ -246,7 +246,11 @@ mine = {gold: ["want", "me"], omens: ["dead", "me"], reroll: ["keep", "app"], ra
 new = TB.use_suggestions(mine, got); check(new == {gold: ["want", "me"], omens: ["dead", "me"], reroll: ["want", "app"], rares: ["want", "app"]}, ("his own marks stay as they are", new))
 todo = TB.to_ask(book, W, POOL, "X", now + 3600, "Ritual Tablet"); check(omens not in [k for _w, k in todo] and ("affix", sooner) in todo and ("plain", "Ritual Tablet") not in todo and len(todo) == 82, len(todo))
 check(len(TB.to_ask(book, W, POOL, "X", now + 90000, "Ritual Tablet")) == 94 == len(TB.to_ask(book, W, POOL, "Y", now + 3600, "Ritual Tablet")) == len(TB.to_ask({}, W, POOL, "X", now, "Ritual Tablet")), "asked again after a day, and in another league")
-first = TB.to_ask({}, W, POOL, "X", now, "Ritual Tablet"); mine_ = TB.can_roll(W, POOL, "Ritual Tablet"); check(first[0] == ("plain", "Ritual Tablet") and {k for _w, k in first[1:34]} == set(mine_), "the kind on the page first")
+# the affixes only the kind on the page has come first: on 30 Dec 2026 all 13 shared prefixes asked less than any tablet, and one of the Temple Tablet's own asked 10 Chaos
+first = TB.to_ask({}, W, POOL, "X", now, "Ritual Tablet"); mine_ = set(TB.can_roll(W, POOL, "Ritual Tablet")); all_ = {b: set(TB.can_roll(W, POOL, b)) for b in TB.TYPES}; shared = set.intersection(*all_.values())
+own_ = mine_ - shared; n_ = len(own_)
+check(first[0] == ("plain", "Ritual Tablet") and {k for _w, k in first[1:1 + n_]} == own_ and omens in own_ and 5 <= n_ <= 12 and len(shared) >= 20, ("its own first", n_, len(shared)))
+check({k for _w, k in first[-len(shared):]} == shared and first[1 + n_][0] == "plain", "then those of the other kinds, and what every kind can have at the end")
 check(TB.load_book("no such file") == {"league": "", "affixes": {}, "plain": {}}, "no file yet")
 import tempfile
 p = os.path.join(tempfile.mkdtemp(), "t.json"); TB.save_book(p, book); check(TB.load_book(p) == json.loads(json.dumps(book)), "kept"); open(p, "w").write("[1"); check(TB.load_book(p)["affixes"] == {}, "a broken file is no file")
