@@ -1592,7 +1592,7 @@ and 16 Strength and 56 Dexterity, which the build file doesn't say anywhere.
 - *Tablets are off the Waystone roller* (nobody spends Chaos Orbs on them). `_wr_run` could still do them.
 - *In the game* (30 Dec 2026, his character, 3440x1440): Orb of Chance on 30 belts in a stash tab, orbs in the inventory: "Find my orbs" 30 s for 60 cells, reading the tab 55 s for 144, then all 30 orbs with the reading
   afterwards 30 s, no click missed at `ORB_GAP` 0.2. Tablets in the inventory, orbs in the Currency tab ("Fill from screen size" was right): 9 and 10 white ones, 38 Transmutations and Augmentations, none missed, about
-  0.3 s each. Reading empty cells is what takes time (half a second each). Regal and Alchemy were refused for want of the Atlas passive: noticed, said, no orb lost. **Not tried:** a Regal, Alchemy or Exalted Orb that the
+  0.3 s each. Reading empty cells is what takes time (half a second each). Regal and Alchemy were refused for want of the Atlas passive: noticed, said, no orb lost. Seen again there with the new words, and without "The game missed a click". **Not tried:** a Regal, Alchemy or Exalted Orb that the
   game takes, tablets in a stash tab with the orbs in the inventory, a quad tab, Pause and Stop in the middle.
 - *The price list with the real trade site* found four mistakes: (1) "an additional Strongbox" is there twice, and the app asked for the Overseer Tablet's own one: 17.8 Chaos instead of 0.1 (`site_ids`, "Areas with Powerful
   Map Bosses"). (2) Any Ritual Tablet: 2 Chaos, while those with one of its own affixes asked 1. The site doesn't sort 100,000 results, so a kind asks no more than the cheapest of its own affixes (`_any_of_kind`). (3) The
