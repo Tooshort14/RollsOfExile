@@ -246,11 +246,10 @@ mine = {gold: ["want", "me"], omens: ["dead", "me"], reroll: ["keep", "app"], ra
 new = TB.use_suggestions(mine, got); check(new == {gold: ["want", "me"], omens: ["dead", "me"], reroll: ["want", "app"], rares: ["want", "app"]}, ("his own marks stay as they are", new))
 todo = TB.to_ask(book, W, POOL, "X", now + 3600, "Ritual Tablet"); check(omens not in [k for _w, k in todo] and ("affix", sooner) in todo and ("plain", "Ritual Tablet") not in todo and len(todo) == 82, len(todo))
 check(len(TB.to_ask(book, W, POOL, "X", now + 90000, "Ritual Tablet")) == 94 == len(TB.to_ask(book, W, POOL, "Y", now + 3600, "Ritual Tablet")) == len(TB.to_ask({}, W, POOL, "X", now, "Ritual Tablet")), "asked again after a day, and in another league")
-# the affixes only the kind on the page has come first: on 30 Dec 2026 all 13 shared prefixes asked less than any tablet, and one of the Temple Tablet's own asked 10 Chaos
-first = TB.to_ask({}, W, POOL, "X", now, "Ritual Tablet"); mine_ = set(TB.can_roll(W, POOL, "Ritual Tablet")); all_ = {b: set(TB.can_roll(W, POOL, b)) for b in TB.TYPES}; shared = set.intersection(*all_.values())
-own_ = mine_ - shared; n_ = len(own_)
-check(first[0] == ("plain", "Ritual Tablet") and {k for _w, k in first[1:1 + n_]} == own_ and omens in own_ and 5 <= n_ <= 12 and len(shared) >= 20, ("its own first", n_, len(shared)))
-check({k for _w, k in first[-len(shared):]} == shared and first[1 + n_][0] == "plain", "then those of the other kinds, and what every kind can have at the end")
+# first what only the kind on the page has, then what every tablet can have (suffixes before prefixes), so that after 34 answers its list is whole; then the other kinds
+first = TB.to_ask({}, W, POOL, "X", now, "Ritual Tablet"); mine_ = set(TB.can_roll(W, POOL, "Ritual Tablet")); shared = set.intersection(*(set(TB.can_roll(W, POOL, b)) for b in TB.TYPES)); own_ = mine_ - shared; n_ = len(own_)
+check(first[0] == ("plain", "Ritual Tablet") and {k for _w, k in first[1:1 + n_]} == own_ and omens in own_ and (n_, len(shared)) == (9, 24), ("its own first", n_, len(shared)))
+check({k for _w, k in first[1 + n_:34]} == shared and [k.split("|")[0] for _w, k in first[1 + n_:34]] == ["suffix"] * 11 + ["prefix"] * 13 and first[34][0] == "plain", ("then what every kind has", first[34]))
 check(TB.load_book("no such file") == {"league": "", "affixes": {}, "plain": {}}, "no file yet")
 import tempfile
 p = os.path.join(tempfile.mkdtemp(), "t.json"); TB.save_book(p, book); check(TB.load_book(p) == json.loads(json.dumps(book)), "kept"); open(p, "w").write("[1"); check(TB.load_book(p)["affixes"] == {}, "a broken file is no file")
@@ -266,6 +265,18 @@ key = lambda words: next(f["key"] for f in W.fams if words in f["text"])
 for words, ids in (("Gold found", ["explicit.gold"]), ("to be Omens", ["explicit.omen"]), ("allow rerolling", ["explicit.again"]), ("Rerolling Favours at Ritual Altars in Map costs", ["explicit.cost"]), ("(1-2) additional Shrines", ["explicit.shrine1", "explicit.shrine2"]),
                    ("dissipates (20-30)% slower", ["explicit.fast"]), ("Verisium Sentries", ["explicit.sentry"]), ("buried Strongboxes", ["explicit.buried"]), ("reappear", [])):
     check(sorted(TB.site_ids(W.by_key[key(words)], IDX)) == sorted(ids), (words, TB.site_ids(W.by_key[key(words)], IDX)))
+# the site has "an additional Strongbox" twice: the one every tablet can have, and the Overseer Tablet's own (its other words there: "Areas with Powerful Map Bosses contain ..."). On 30 Dec 2026 the
+# first was looked up with the second's search: 17.8 Chaos
+REAL = [("explicit.stat_3240183538", "Area contains an additional Strongbox"), ("explicit.stat_3240183538", "Map contains # additional Strongboxes"), ("explicit.stat_3040603554", "Areas with Powerful Map Bosses contain an additional Strongbox"),
+        ("explicit.stat_3040603554", "Map contains an additional Strongbox"), ("explicit.stat_1468737867", "Area contains an additional Shrine"), ("explicit.stat_1468737867", "Map contains an additional Shrine"),
+        ("explicit.stat_3042527515", "Areas with Map Powerful Map Bosses contain an additional Shrine"), ("explicit.stat_3042527515", "Map contains an additional Shrine"), ("explicit.stat_358129101", "Area contains # additional Azmeri Spirit"),
+        ("explicit.stat_358129101", "Map contains # additional Azmeri Spirit"), ("explicit.stat_775597083", "Areas with Powerful Map Bosses contain an additional Azmeri Spirit"), ("explicit.stat_775597083", "Map contains an additional Azmeri Spirit"),
+        ("explicit.stat_395808938", "Area contains an additional Essence"), ("explicit.stat_395808938", "Map contains an additional Essence"), ("explicit.stat_2162684861", "Areas with Powerful Map Bosses contain an additional Essence"),
+        ("explicit.stat_2162684861", "Map contains an additional Essence"), ("explicit.stat_1070816711", "Map contains an additional Abyss"), ("explicit.stat_3490187949", "Map contains # additional Abysses")]
+R_ = TR.StatIndex({"entries": [{"id": i, "text": t, "type": "explicit"} for i, t in REAL]}); fam_ = lambda name: next(f for f in W.fams if f["key"].split("|")[1] == name)
+for name, ids in dict(MapAdditionalStrongbox="3240183538", MapBossAdditionalStrongbox="3040603554", MapAdditionalShrine="1468737867", MapBossAdditionalShrine="3042527515", MapAdditionalAzmeriWisp="358129101", MapBossAdditionalSpirit="775597083",
+                      MapAdditionalEssence="395808938", MapBossAdditionalEssence="2162684861", AbyssAdditionalChance="1070816711 3490187949").items():
+    check(sorted(TB.site_ids(fam_(name), R_)) == sorted("explicit.stat_" + i for i in ids.split()), (name, TB.site_ids(fam_(name), R_)))
 q = TB.price_query(IDX, W.by_key[omens]); check('"explicit.omen"' in json.dumps(q) and TB.USES in json.dumps(q) and q["sort"] == {"price": "asc"} and "type" not in q["query"] and TR.cost(q) <= TR.ROOM, (q, TR.cost(q)))
 check([f for g_ in q["query"]["stats"] for f in g_["filters"] if f["id"] == TB.USES][0]["value"] == {"min": 10}, "10 uses left: a tablet with one use says nothing about the price")
 q = TB.price_query(IDX, W.by_key[key("(1-2) additional Shrines")]); check([g_["type"] for g_ in q["query"]["stats"]] == ["and", "count"] and TR.cost(q) <= TR.ROOM, (q, TR.cost(q)))

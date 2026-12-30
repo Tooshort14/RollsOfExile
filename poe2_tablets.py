@@ -306,14 +306,26 @@ def _loose(text):
     return tuple(re.sub(r"(?<=[a-z]{3})s$", "", w) for w in words)
 
 
+def _site_words(index):
+    """{the words of a line: its ids on the trade site} and {id: everything the site calls it}, worked out once."""
+    if not hasattr(index, "tablet_words"):
+        same, names = {}, {}
+        for (kind, _t), entries in index.by.items():
+            for e in entries if kind == "explicit" else ():
+                same.setdefault(_loose(e["text"]), []).append(e["id"])
+                names.setdefault(e["id"], []).append(e["text"])
+        index.tablet_words = same, names
+    return index.tablet_words
+
+
 def site_ids(fam, index):
-    """The trade site's ids for an affix, or []. More than one: it lists the same words twice, and the search takes either."""
+    """The trade site's ids for an affix, or []. More than one: it lists the same words twice, and the search takes either. Except for the Overseer Tablet's own Shrines, Strongboxes, Essences and
+    Spirits: the site knows theirs as "Areas with Powerful Map Bosses contain ...", so they don't get mixed up with those every tablet can have."""
     line = fam["tiers"][0]["text"].split(" / ")[0]
-    ids = index.find_all(line) or index.other_words(line)[0]
-    if not ids:
-        want = _loose(line)
-        ids = [e["id"] for (kind, _t), entries in index.by.items() if kind == "explicit" for e in entries if _loose(e["text"]) == want]
-    return list(dict.fromkeys(ids))
+    same, names = _site_words(index)
+    ids = list(dict.fromkeys((index.find_all(line) or index.other_words(line)[0]) + same.get(_loose(line), [])))
+    boss = [i for i in ids if any("Powerful Map Boss" in t for t in names.get(i, ()))]
+    return (boss if fam["key"].split("|")[1].startswith("MapBossAdditional") else [i for i in ids if i not in boss]) or ids
 
 
 def price_query(index, fam=None, base=""):
@@ -384,15 +396,15 @@ def use_suggestions(marks, suggested):
 
 
 def to_ask(book, W, pool, league, now, base):
-    """[("plain", kind of tablet) or ("affix", key)] without an answer from the last 24 hours: what only the kind on the page has, then what only the others have, and last what every kind can have.
-    About ten fit into the first half minute, and the shared ones are worth the least (30 Dec 2026: all 13 shared prefixes asked less than any tablet)."""
+    """[("plain", kind of tablet) or ("affix", key)] without an answer from the last 24 hours: what only the kind on the page has (about ten answers fit into the first half minute), what every kind can
+    have, the prefixes last (on 30 Dec 2026 all 13 asked less than any tablet), and then the other kinds."""
     old = book if book.get("league") == league else {}
     fresh = lambda part, key: now - (_number((old.get(part, {}).get(key) or {}).get("at")) or -DAY) < DAY
     rolls, out = {b: can_roll(W, pool, b) for b in [base] * (base in TYPES) + [b for b in TYPES if b != base]}, []
     shared = set.intersection(*map(set, rolls.values()))
+    every = sorted((k for k in next(iter(rolls.values())) if k in shared), key=lambda k: W.by_key[k]["kind"], reverse=True)
     for b, keys in rolls.items():
-        out += [("plain", b)] + [("affix", k) for k in keys if k not in shared]
-    out += [("affix", k) for k in next(iter(rolls.values())) if k in shared]
+        out += [("plain", b)] + [("affix", k) for k in keys if k not in shared] + [("affix", k) for k in every]
     return [(w, k) for w, k in dict.fromkeys(out) if not fresh("plain" if w == "plain" else "affixes", k)]
 
 
