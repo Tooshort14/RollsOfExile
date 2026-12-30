@@ -552,4 +552,11 @@ q = MK_.relaxed(TWICE, 2)["query"]["stats"]
 check([[f["id"] for f in g["filters"]] for g in q] == [[TR.FRACTURES], ["fractured.c", "fractured.d"], ["explicit.a", "explicit.b"]] and q[2]["value"] == {"min": 1}, ("a fractured stat the site lists twice (Spirit) still has to be there", q))
 q = like("Amulets", "Bloodstone Amulet", RES_); check(part(q, "misc_filters")["corrupted"] == {"option": "false"}, q)
 q = like("Amulets", "Bloodstone Amulet", RES_ + "--------\nCorrupted\n"); check(part(q, "misc_filters")["corrupted"] == {"option": "true"}, ("a corrupted one is held against corrupted ones", q))
+# a tablet with "an additional Strongbox": the site's entry in just these words is the Overseer Tablet's own one, 17.8 Chaos on 30 Dec 2026. The one every tablet has (0.1) stands under "# additional Strongboxes"
+BOX = TR.StatIndex({"entries": [{"id": i, "text": t, "type": "explicit"} for i, t in (("explicit.any", "Area contains an additional Strongbox"), ("explicit.any", "Map contains # additional Strongboxes"),
+    ("explicit.boss", "Areas with Powerful Map Bosses contain an additional Strongbox"), ("explicit.boss", "Map contains an additional Strongbox"), ("explicit.abyss1", "Map contains an additional Abyss"), ("explicit.abyss2", "Map contains # additional Abysses"),
+    ("explicit.exile", "Map contains an additional Bloodbound Rogue Exile"), ("explicit.wisp", "Map contains # additional Azmeri Spirit"), ("explicit.wisp2", "Map contains an additional Azmeri Spirit"))]})
+for line, ids in (("Map contains an additional Strongbox", ["any", "boss"]), ("Map contains 2 additional Strongboxes", ["any", "boss"]), ("Map contains an additional Abyss", ["abyss1", "abyss2"]), ("Map contains an additional Bloodbound Rogue Exile", ["exile"]),
+        ("Map contains 1 additional Azmeri Spirit", ["wisp", "wisp2"])):
+    check(sorted(BOX.find_all(line)) == ["explicit." + i for i in ids], (line, BOX.find_all(line)))
 print("like for like: ok")

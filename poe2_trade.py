@@ -91,6 +91,18 @@ class StatIndex:
         self.by = {}                              # (type, template) -> [entries]
         for e in data.get("entries", []):
             self.by.setdefault((e["type"], _norm(e["text"])), []).append(e)
+        self._more_than_one()
+
+    def _more_than_one(self):
+        """A tablet's "Map contains an additional Strongbox" and "... # additional Strongboxes" are two stats on the site, and which one a tablet has doesn't show in its words: the one in the singular is
+        the Overseer Tablet's own (17.8 Chaos on 30 Dec 2026, the other 0.1). So both of them stand for both, and a search takes either."""
+        one, more = _norm("Map contains an additional "), _norm("Map contains # additional ")
+        for (kind, t), entries in list(self.by.items()):
+            if t.startswith(one):
+                other = next((o for o in (more + t[len(one):] + end for end in ("es", "s", "")) if (kind, o) in self.by), None)
+                if other:
+                    both = entries + [e for e in self.by[(kind, other)] if e["id"] not in {x["id"] for x in entries}]
+                    self.by[(kind, t)] = self.by[(kind, other)] = both
 
     def find_all(self, line, kind="explicit", local=False):
         """Every filter id that can stand for one mod line ([] if none). local: what own_lines() says, or True: prefer

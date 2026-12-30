@@ -1596,8 +1596,8 @@ and 16 Strength and 56 Dexterity, which the build file doesn't say anywhere.
   game takes, tablets in a stash tab with the orbs in the inventory, a quad tab, Pause and Stop in the middle.
 - *The price list with the real trade site* found four mistakes: (1) "an additional Strongbox" is there twice, and the app asked for the Overseer Tablet's own one: 17.8 Chaos instead of 0.1 (`site_ids`, "Areas with Powerful
   Map Bosses"). (2) Any Ritual Tablet: 2 Chaos, while those with one of its own affixes asked 1. The site doesn't sort 100,000 results, so a kind asks no more than the cheapest of its own affixes (`_any_of_kind`). (3) The
-  affixes only the kind on the page has come first now: ten answers in the first half minute. (4) "Always keep from" starts at 2 Chaos, not 10: most tablets ask 0.1 to 0.2. The other lookups of a tablet's lines
-  (`StatIndex.find_all`, for example a price check of one tablet) still take the wrong Strongbox.
+  affixes only the kind on the page has come first now: ten answers in the first half minute. (4) "Always keep from" starts at 2 Chaos, not 10: most tablets ask 0.1 to 0.2. A price check of one tablet had (1), too (in the
+  released versions): `StatIndex._more_than_one` lets it take either.
 - *What sold on 30 Dec 2026* (asked, the five cheapest of ten sellers): Ritual "allow rerolling Favours additional times" 131 Chaos, Temple "additional Crystal from Vaal Beacons" 10, Abyss "chance to lead to an Abyssal Depths" 8,
   Ritual "to be Omens" 5, "1 additional random Modifier" 2.2. All 13 prefixes under 0.2.
 - Tests: smoke_rounds (the rules, with a game that misses clicks), smoke_tablets (the pages and whole runs), window_tablets.
