@@ -249,13 +249,28 @@ a.g_routes = {"cheapest": route(3.0, ["Omen of Light"])}
 check(a._g_cost(a.g_routes["cheapest"]) == "At least 3.0 div", a._g_cost(a.g_routes["cheapest"]))
 a._g_seq = 1
 a._g_found(1, {"cheapest": route(3.0, ["Omen of Light"])})
-check("No price for: Omen of Light" in last(a.g_status) and "free" not in last(a.g_status), last(a.g_status))
+check("Unknown: the price of Omen of Light." in last(a.g_status) and "free" not in last(a.g_status), last(a.g_status))
 a.g_routes = R = {"cheapest": route(3.0), "part": route(5.0), "part_label": "T1 speed", "base_unknown": True}
 a._g_found(1, R)
 check([k for k, _r in m.CH.two(R)] == ["part"] and "the least it takes" in last(a.g_status), ("a white base without a price: the way from the magic base is the one that's known", last(a.g_status)))
 R["base_unknown"] = False
 a._g_found(1, R)
 check(m.CH.two(R)[0][0] == "cheapest" and "least" not in last(a.g_status) and last(a.g_status).startswith("Done."), last(a.g_status))
+
+# bases that hardly anybody sells: the card and the answer say so, for white ones, magic ones and those of a lower level alike
+R.update(base_listed=600, base_few=0, part_n=(2, 1), lowil_n=(30, 0))
+check(a._g_bases_of(R, "cheapest") == (600, 0) and a._g_bases_of(R, "part") == (2, 1) and a._g_bases_of(R, "lowil") == (30, 0) and a._g_bases_of({}, "part") == (None, 0), "each kind of base has its own numbers")
+check(a._g_rough(R, "part", R["part"]) == "The price of the magic bases is from only 1 seller." and a._g_rough(R, "cheapest", R["cheapest"]) == "", a._g_rough(R, "part", R["part"]))
+many = route(4.0); many.uses[m.GD.BASE], many.based = 300, [30] * 10
+check("about 30 bases, and only 17 are for sale" in a._g_rough({"base_listed": 17}, "cheapest", many) and a._g_rough({"base_listed": 40}, "cheapest", many) == "", a._g_rough({"base_listed": 17}, "cheapest", many))
+# amounts below one Exalted Orb: 0.996 ex looked like 10 ex
+old_ = V["chaos_per_div"].get(), V["ex_per_chaos"].get(); V["chaos_per_div"].set("40"); V["ex_per_chaos"].set("10")
+check([a._g_round(x / 400) for x in (.996, .05, .37, 12.4, 190.6)] + [a._g_round(14.2)] == ["≈ 1 ex", "≈ 0.05 ex", "≈ 0.37 ex", "≈ 12 ex", "≈ 190 ex", "≈ 14 div"], [a._g_round(x / 400) for x in (.996, .05, .37, 12.4, 190.6)])
+check([a._g_money(x / 400) for x in (.37, .93, 4, 2.5, 190.6)] == ["≈ 0.37 ex", "≈ 0.93 ex", "≈ 4 ex", "≈ 2.5 ex", "≈ 191 ex"], [a._g_money(x / 400) for x in (.37, .93, 4, 2.5, 190.6)])
+V["chaos_per_div"].set(old_[0]); V["ex_per_chaos"].set(old_[1])
+# a Bloodvial: nobody knows its odds, so the cost is the least it takes, and there is no plain yes
+vial = route(3.0, [m.GD.BLOOD_UNKNOWN])
+check(a._g_cost(vial) == "At least 3.0 div" and m.CH.verdict(3.0, 20.0, a._g_money, a._g_unpriced({}, vial))[0] == "unknown" and m.CH.verdict(3.0, 2.0, a._g_money, a._g_unpriced({}, vial))[0] == "buy", a._g_cost(vial))
 
 # no route because the only essence that gives a stat has no price (1.0.1's two, on the day they came out): it says that, and not
 # that the stats don't fit together

@@ -103,7 +103,7 @@ check(a.vars["g_base_price"].get() == a.vars["g_base_auto"].get() == "" and a._g
 if not m.SAFE: check(a.vars["pl_base_price"].get() == a.vars["pl_sell_price"].get() == "" and "press Check market again" in a.pl_market_lbl.cget("text"), ("Check market", a.vars["pl_base_price"].get(), a.vars["pl_sell_price"].get(), a.pl_market_lbl.cget("text")))
 m.MK.price_any = real_[0]
 # My build's price from Find routes knows its league
-routes_ = type("R", (), {"mean_cost": lambda s: 7.0, "pct_cost": lambda s, p: 7.0, "cost_unknown": set(), "uses": {}, "per_item": lambda s, n: 0})(); a.vars["pb_prices"].set("{}"); a._pb_current_item = lambda: "it"; a._pb_targets = lambda it: {"base": "x"}; a._g_best_key = lambda R: "cheapest"
+routes_ = m.GD.Result(None); routes_.costs, routes_.based, routes_.done, routes_.runs, routes_.spent = [7.0] * 5, [1] * 5, 5, 5, 35.0; a.vars["pb_prices"].set("{}"); a._pb_current_item = lambda: "it"; a._pb_targets = lambda it: {"base": "x"}
 a._pb_store_planner({"cheapest": routes_}); check((a._pb_price_of("it") or {}).get("craft") == 7.0 and json.loads(a.vars["pb_prices"].get())["k"]["league"] == HC, a.vars["pb_prices"].get())
 pick(NOW); check(until(lambda: a.vars["league"].get() == NOW) and a._pb_price_of("it") is None, "not priced in this one")
 # no list: what he has stays, also when he clicks the only entry there is

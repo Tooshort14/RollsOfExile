@@ -139,9 +139,15 @@ g0 = a._pb_upgrades()[id(gem)][1]; a._pb_store_price(a._pb_key(g0), dict(P(craft
 a._pb_store_price(a._pb_key(gem), dict(a._pb_price_of(gem), craft=8.0)); check(a._pb_worth(gem) == 3.0, ("the first one again, then nothing more", a._pb_worth(gem)))
 # a search that began with the player's own item isn't the price from scratch
 a.vars["g_base"].set(late.base); a.pb_sel = a.pb.stage("Early maps").items.index(late); was = a._pb_price_of(late)["craft"]
-fake = {"cheapest": res(30.0, 10, 10, [3.0] * 10, {"Exalted Orb": 10})}; a._g_best = lambda R: R["cheapest"]
+fake = {"cheapest": res(30.0, 10, 10, [3.0] * 10, {"Exalted Orb": 10})}; 
 a._pb_store_planner(dict(fake, own=True)); check(a._pb_price_of(late)["craft"] == was, "from your own item: not stored")
 a._pb_store_planner(dict(fake)); check(a._pb_price_of(late)["craft"] == 3.0, "from a white base: stored")
+# the cheapest way began with magic bases: that is what it takes, not white ones, and a white one without a price doesn't matter
+part_ = res(20.0, 10, 10, [2.0] * 10, {GD.BASE: 280, "Exalted Orb": 10})
+a._pb_store_planner(dict(fake, part=part_, part_label="T1 speed", part_n=(2, 1), base_unknown=True, base_listed=900)); p = a._pb_price_of(late)
+check(p["craft"] == 2.0 and p["unknown"] == [] and p["base_listed"] == 2 and p["base_few"] == 1 and p["uses"].get(f"{late.base} (magic, with T1 speed)") == 28.0, p)
+check(any("only 1 seller" in t for t, _c in a._pb_price_lines(late)) and any("Only 2 are for sale" in t for t, _c in a._pb_price_lines(late)), a._pb_price_lines(late))
+a._pb_store_planner(dict(fake)); check(a._pb_price_of(late)["craft"] == 3.0, "white again")
 # the planner's price belongs to a build item only while the planner holds exactly that item's stats: not after other stats, a share code, another level
 a.vars["pb_stage"].set("Early maps"); a._pb_pick(a.pb.stage("Early maps").items.index(late)); sig = a._pb_sig(a._pb_targets(late))
 check(a._pb_planned() is not None and a._pb_planned()[0] is late, "just loaded")

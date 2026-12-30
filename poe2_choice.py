@@ -18,6 +18,15 @@ SHOWN = 0.05                # a currency that one craft in twenty uses isn't som
 odds = GD.odds              # "1 in 24 (4%)"
 
 
+def two_digits(x):
+    """An amount as exactly as an estimate deserves: 14, 5.7, 0.37, 1,900."""
+    if x <= 0:
+        return "0"
+    d = 1 - math.floor(math.log10(x))
+    text = f"{round(x, d):,.{max(0, min(d, 3))}f}"
+    return text.rstrip("0").rstrip(".") if "." in text else text
+
+
 def kinds(res):
     """The currencies a craft takes, without those that hardly ever come up."""
     return [n for n in res.uses if n != GD.BASE and res.per_item(n) >= SHOWN]
@@ -49,6 +58,8 @@ def base_warning(mean, hi, listed=None):
     """What to know about the bases before you start, or "". mean, hi: how many it takes on average, and in 1 of 10 crafts more than that (None: no top).
     listed: how many are for sale now (None: unknown)."""
     out = ""
+    if mean < 1:                                       # it starts from an item of your own: other bases are only for when that one is lost
+        return ""
     if mean > SV.MANY:
         out = f"It takes about {mean:,.0f} bases on average, and 1 in 10 crafts needs more than {hi:,.0f}." if hi else f"It takes about {mean:,.0f} bases on average, and sometimes far more."
     elif hi is None:
@@ -96,12 +107,22 @@ def easier_tier(goal, pool):
     return best
 
 
-def verdict(craft, buy, money, unpriced=(), least=None, too_many=None, checked=True):
+def lost(res):
+    """How often the player's own item goes wrong on the way, 0 to 1: given up, or it goes on with a white base."""
+    return (res.runs - res.done + sum(b > 0 for b in res.based)) / res.runs if res.runs else 0.0
+
+
+def verdict(craft, buy, money, unpriced=(), least=None, too_many=None, checked=True, rough=""):
     """(kind, headline, why): what to do. craft, buy: averages in Divine Orbs, None when unknown. unpriced: what the craft uses that has no price (then craft is the least it takes).
+    rough: why the craft's cost is shaky (the bases come from one seller, or hardly any are for sale): then it's never a plain yes.
     too_many: bases the way with the fewest needs, when that's far too many. least: a finished one costs more than this. money: writes an amount."""
     about = lambda x: money(x).replace("≈ ", "about ")
     if too_many:
         why = f"Even the way with the fewest bases takes about {too_many:,.0f} for one item."
+        if craft is not None and buy is not None and craft * WORTH < buy and not unpriced:
+            return "unknown", "Crafting is cheaper, but it takes hundreds of bases", f"{about(craft).capitalize()} on average against {about(buy)}, and about {too_many:,.0f} bases for one item."
+        if craft is not None and buy is not None:
+            why += f" Crafting costs {'at least ' if unpriced else ''}{about(craft)} on average, a finished one {about(buy)}."
         return ("not", "Not worth crafting: buy it", why) if buy is not None else ("not", "Not worth crafting", why)
     if craft is None:
         return "unknown", "No way to craft it found", ""
@@ -116,13 +137,15 @@ def verdict(craft, buy, money, unpriced=(), least=None, too_many=None, checked=T
     if unpriced:
         if x >= 1:
             return ("not", "Not worth crafting: buy it", f"Crafting costs at least {times} as much.") if x >= WORTH else ("buy", "Buying is cheaper", f"Crafting costs at least {about(craft)} on average.")
-        return "unknown", "Craft or buy: unknown", f"No price for {', '.join(unpriced)}."
+        return "unknown", "Craft or buy: unknown", f"Unknown: {', '.join(unpriced)}. Crafting costs at least {about(craft)}."
     if x >= WORTH:
         return "not", "Not worth crafting: buy it", f"Crafting costs about {times} as much on average: {about(craft)}, and a finished one {about(buy)}."
     if x > CLOSE:
         return "buy", "Buying is cheaper", f"A finished one costs {about(buy)}, crafting {about(craft)} on average."
     if x >= 1 / CLOSE:
         return "same", "Crafting and buying cost about the same", f"Crafting {about(craft)} on average, a finished one {about(buy)}."
+    if rough:
+        return "unknown", "Crafting looks cheaper, but look at the bases first", f"{about(craft).capitalize()} on average, and a finished one costs {about(buy)}. {rough}"
     return "craft", "Crafting is cheaper", f"{about(craft).capitalize()} on average, and a finished one costs {about(buy)}."
 
 

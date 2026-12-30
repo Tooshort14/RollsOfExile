@@ -17,3 +17,8 @@ One line each, with the date.
 - 29 Dec 2026, the owner: "Add everything besides phone app section" from the comparison with ePOE. In this order, each with a design first: a practice bench (craft on a pretend item, undo, running
   cost); a loot filter that goes by today's prices; the best next passive point or support gem; price history and alerts for currency; a list of what was sold; Ritual rewards and Well of Souls choices
   read off the screen. Not: buying items, accounts, a phone app. Only the ideas, nothing of theirs.
+- 30 Dec 2026, from seven videos the owner sent (somebody goes from nothing to a Mirror by crafting to sell; three reports outside the repo). He never makes ordinary rares: he takes what one popular build wears,
+  buys or rolls one very rare modifier, fractures it, builds around it and sells the misses. To pick from: "take this modifier off", every way with its cost and chance, the cheapest first; "sell now or one
+  more try?" (value now, chance, worst case); "your outs": tick the modifiers you'd accept for the last slot, see the chance that any of them lands; a fracture helper (1 in 4 or 1 in 5, average and unlucky
+  tries); "is this omen worth it?"; a craft diary (spent, sold, "listed for a day, look again"); a "base with the rare modifier" finder; what the misses still sell for, taken off a route's cost.
+  To check in the game first: marks put on before a Fracturing Orb and reforged after (three locked modifiers?); how many options at the Well are its own after Echoes; what a Flux does to the number.

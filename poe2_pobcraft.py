@@ -900,7 +900,7 @@ def save_up(rows):
     An upgrade of an earlier stage's item (up) counts only the extra work: that item is paid in its own stage.
     Returns {mix, mix_bad, low and high (8 in 10 times the whole mix costs between them), buy_in_mix, currencies, craft_all: (div, unknown labels), buy_all, unknown, done, upgrades: [(label, stage)]}."""
     out = {"mix": 0.0, "mix_bad": 0.0, "buy_in_mix": 0.0, "currencies": {}, "unknown": [], "done": [], "swingy": [], "upgrades": [], "plays": []}
-    ca, cu, ba, bu = 0.0, [], 0.0, []
+    ca, cu, ba, bu, ends = 0.0, [], 0.0, [], []
     for label, p, done in rows:
         if done:
             out["done"].append(label)
@@ -930,10 +930,13 @@ def save_up(rows):
             else:
                 out["mix_bad"] += way["bad"]
             out["plays"].append(way.get("q") or CH.rough_steps(cost))
+            ends.append((way.get("low"), way.get("bad")))
             for n, c in (way.get("uses") or {}).items():
                 out["currencies"][n] = out["currencies"].get(n, 0) + c
     out["craft_all"], out["buy_all"] = (ca, cu), (ba, bu)
     out["low"], out["high"] = CH.together(out.pop("plays"), out["buy_in_mix"])               # 8 in 10 times the whole mix costs between these two
+    if len(ends) == 1 and None not in ends[0]:                                                # one craft: its own range
+        out["low"], out["high"] = (x + out["buy_in_mix"] for x in ends[0])
     return out
 
 

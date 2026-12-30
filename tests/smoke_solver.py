@@ -103,6 +103,10 @@ for name, spec in (("gloves", GLOVE), ("belt", BELT)):
     check(GD.summary(new) and AP.plain_steps(steps), "in short")
     odd = [t for s in steps for _k, t in s["lines"] + [("", s["title"])] if any(x in f" {t} ".lower() for x in (" line ", " lines ", " line:", "the bin", " bin ", "still missing", "room for", "with room", " dear "))]
     check(not odd, (name, "words that nobody but the app uses", odd[:4]))
+    sums = {}
+    for s_ in steps:
+        for x_, v_ in s_["uses"].items(): sums[x_] = sums.get(x_, 0) + v_
+    check(all(abs(sums.get(x_, 0) - new.per_item(x_)) < 1e-6 for x_ in new.uses), (name, "the steps add up to the shopping list, every Forgemark stone counted", {x_: (sums.get(x_), new.per_item(x_)) for x_ in new.uses}))
     missing = [n for n in new.uses if n != GD.BASE and new.per_item(n) >= .05 and n not in words]
     check(not missing, (name, "used but not in the steps", missing))
     print(f"  {name}: {new.mean_cost():,.0f} Exalted calculated, {old['cheapest'].mean_cost():,.0f} with the best recipe ({time.time() - t0:.0f}s)")

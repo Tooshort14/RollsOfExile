@@ -322,6 +322,8 @@ def more_like_it(fin, money=str):
 
 def odds(p):
     """A chance in words: "1 in 14 (7%)", and above a quarter "40%", because 1 in 2.5 isn't 1 in 2."""
+    if p <= .001:
+        return "less than 1 in 100"                       # none of a few hundred plays worked: how much less is unknown
     return f"{p:.0%}" if p > .25 else f"1 in {max(1, round(1 / max(p, .001)))} ({100 * p:.{0 if p >= .0195 else 1}f}%)"
 
 

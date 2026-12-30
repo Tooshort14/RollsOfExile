@@ -1700,6 +1700,8 @@ class Best(GD.Policy):
         elif act:
             key = ("use", st, names, act["use"])
             p.log[key] = p.log.get(key, 0) + 1
+            for n in p.cost_names(act):                    # a reforge takes a material for every modifier it marks
+                p.log["cost", st, n] = p.log.get(("cost", st, n), 0) + 1
         if st[0] == "r" and (step == "restart" or act and act["use"] != "Reveal"):
             key = ("sit", st, p.situation(item), names)
             p.log[key] = p.log.get(key, 0) + 1
@@ -1839,10 +1841,10 @@ class Best(GD.Policy):
         elif res.uses.get(GD.BASE):
             steps.append({"id": "buy", "title": f"Buy white {base_name} bases, item level {level}", "ilvl": need, "ilvl_max": top, "uses": {GD.BASE: res.per_item(GD.BASE)},
                           "short": [("note", need_)], "lines": [("note", f"{need_} Most get thrown away after one or two cheap orbs."),
-                                    ("basics", "White is normal rarity. A failed base can't be wiped in PoE2: put it aside.")] +
-                                   ([("note", f"Not above item level {top}: {' and '.join(low)} can't be used there.")] if top else [])})
+                                    ("basics", "White is normal rarity. A failed base can't be wiped in PoE2: put it aside. The cost counts every base at what the cheapest sellers ask: many of them can cost more.")] +
+                                   ([("note", f"Not above item level {top}: {' and '.join(low)} can't be used there. The cost counts the cheapest bases of any level, so look what these cost.")] if top else [])})
         used = [k for k in log if k[0] == "use"]
-        spent = lambda st: {x: sum(log[k] for k in used if k[1] == st and x in k[2]) / done for x in dict.fromkeys(x for k in used if k[1] == st for x in k[2])}
+        spent = lambda st: {x: log["cost", st, x] / done for x in dict.fromkeys(x for k in used if k[1] == st for x in k[2])}
         if any(k[1] == "trans" for k in used):
             steps.append({"id": "trans", "title": GD.orb("Transmutation", p.t.mtiers[p.sol.trans]) + " on each base", "uses": spent("trans"),
                           "lines": [("want", "These are your stats:")] + [(w.side, GD.asks(p.pool, w)) for w in goal.wants]})
@@ -2019,7 +2021,7 @@ def fits(goal, pool):
     return False
 
 
-def route(goal, pool, cls, price, base_price=0.0, essences=None, crafts=1, allowed=None, progress=None, runs=250, work=900000, seed=3, start=None, own=None, easy=EASY, most=MANY, ease=0.0, **kw):
+def route(goal, pool, cls, price, base_price=0.0, essences=None, crafts=1, allowed=None, progress=None, runs=None, work=900000, seed=3, start=None, own=None, easy=EASY, most=MANY, ease=0.0, **kw):
     """The calculated way played out: a poe2_guide.Result (its policy is a Best), or None: the library is missing, the goal is too big, or nothing can make it.
     base_price None: nobody knows what a white base costs. It then counts as nothing in the cost (the caller says so), but the way is chosen as if one cost a few
     Exalted Orbs: with free bases it would throw thousands away. progress(done, of) may raise to stop. start: a base that isn't white (an item, or several
@@ -2042,7 +2044,8 @@ def route(goal, pool, cls, price, base_price=0.0, essences=None, crafts=1, allow
         if own and pol.look(own) < 0 and not goal.met(own["mods"]):
             return None
         pol.log, pol.noting = {}, True
-        res = GD.simulate(pol, runs=runs, seed=seed, price=price, base_price=base_price or 0.0, max_actions=100000, max_bases=10 ** 7, work=work, record=False,
+        # a craft with little to do is played more often: 250 plays leave the average 6% to and fro, 1,000 half of that
+        res = GD.simulate(pol, runs=runs or int(min(1000, max(250, 300000 / max(1.0, s.todo)))), seed=seed, price=price, base_price=base_price or 0.0, max_actions=100000, max_bases=10 ** 7, work=work, record=False,
                           start=own or start, start_repeat=bool(start), then_white=bool(own))
         pol.noting = False                            # the live helper asks it, too: that isn't part of the craft
         for k, c in pol.log.items():                  # for the card: how many different things there are to do

@@ -1309,7 +1309,7 @@ class Policy:
                 return f"annul_{s}", act, f"remove a {s}"
             return "annul", act, "remove a mod"
         # 3. nothing fits: the goal needs a slot a good mod holds, or groups block it
-        return "stuck", None, "no room left for what's missing"
+        return "stuck", None, "nothing is open for what's missing"
 
     # -- what one action uses
     def cost_names(self, act):
@@ -1458,6 +1458,8 @@ def simulate(policy, runs=400, seed=1, price=None, base_price=0.0, start=None, m
     def cost(name):
         if name not in pc:
             v = base_price if name == BASE else price(name)
+            if name.startswith("Bloodvial"):
+                res.cost_unknown.add(BLOOD_UNKNOWN)
             if v is None:
                 res.cost_unknown.add(name)
                 v = 0.0
@@ -2131,6 +2133,7 @@ def signature(res):
     return tuple(sorted(n for n in res.uses if res.uses[n] / max(1, res.done) > 0.02))
 
 
+BLOOD_UNKNOWN = "the real odds of a Bloodvial"          # in Result.cost_unknown: the cost is then the least it takes
 BLOOD_ODDS = "Nobody knows the odds of a Bloodvial. The app counts every stat in it as equally likely, but a player got the one he wanted only 7 times in 288 tries. It can cost far more."
 BASICS = ("how", "basics")          # the lines of a step that explain how to click and what the words mean
 
@@ -2265,13 +2268,13 @@ def guide(res, base_name, ilvl, start_label=None):
         if b == "done":
             return "all stats on"
         if b == step:
-            return ("not yet" if step.startswith(("chaos", "whittle")) else (f"a {side} missing and room for it" if side else "one missing and room for it") if step.startswith(("exalt", "room")) else
+            return ("not yet" if step.startswith(("chaos", "whittle")) else (f"a {side} missing, and one is open" if side else "one missing, and it's open") if step.startswith(("exalt", "room")) else
                     "an unwanted modifier still in the way" if step.startswith(("annul", "pess")) else "still missing")
         if b in ("stuck", "restart"):
             return "it can't get there any more"
         if b.startswith("des"):
-            return f"{' or '.join(plain(w.label) for w in pol.dw) or 'the last stat'} missing and room for it"
-        for start, words in (("exalt", f"a {side} missing and room for it" if side else "one missing and room for it"), ("room", "room for one more"), ("lock", "only one missing"),
+            return f"{' or '.join(plain(w.label) for w in pol.dw) or 'the last stat'} missing, and it's open"
+        for start, words in (("exalt", f"a {side} missing, and one is open" if side else "one missing, and it's open"), ("room", "one more is open"), ("lock", "only one missing"),
                              ("whittle", "full, and the lowest-level modifier is unwanted"),
                              (("annul", "chaos", "pess"), f"{side}es full, with an unwanted one" if side else "only the side you need is full" if "forge" in num else "full, with unwanted modifiers"),
                              ("reveal", "the bone is on"), ("light", "an unwanted modifier from the Well in the way"), ("eo_", "the essence's stat missing"), ("abyss", "the last stat's side full"),
@@ -2356,7 +2359,7 @@ def guide(res, base_name, ilvl, start_label=None):
         elif s.startswith("exalt"):
             lines += listed(rolls, f"Want any one of these, {one_in(hit)}:")
             fx = [b for b in nx if b in fixes or b == "forge"]
-            lines.append(("miss", f"Miss: again while {slot} is open." + (f" No room left: {go(fx[0])}." if len(fx) == 1 else "")))
+            lines.append(("miss", f"Miss: again while {slot} is open." + (f" Nothing open any more: {go(fx[0])}." if len(fx) == 1 else "")))
             skip = (s, *fx) if len(fx) == 1 else (s,)                           # more than one way on: the last line says which one when
             if sd:
                 lines += [("option", txt) for txt in perfect_options(pol, sd)]
@@ -2440,7 +2443,7 @@ def guide(res, base_name, ilvl, start_label=None):
             eo = ", ".join(plain(w.label) for w in pol.eo_pess if not sd or w.side == sd)
             lines.append(("when", f"When: the essence for {eo} has nothing to replace. Any {sd or 'modifier'} will do."))
         elif s == "whittle" or s.startswith(("pess", "annul", "chaos")):
-            lines.append(("when", f"When: {'no room left' if not sd else f'no room for a {sd}'}, a stat you want is missing" +
+            lines.append(("when", f"When: {'nothing is open' if not sd else f'no {sd} is open'}, a stat you want is missing" +
                           (", and the lowest-level modifier is unwanted (Alt shows the levels)." if s == "whittle" else " and an unwanted modifier is in the way.") +
                           (f" All {full} modifier slots full: {go('forge')} instead." if "forge" in num and "fracture" not in num and not (pol.dw or pol.eo or pol.bw) else "")))
             keep = [w for w in pol.goal.wants if not sd or w.side == sd]

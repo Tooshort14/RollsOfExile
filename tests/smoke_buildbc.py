@@ -326,7 +326,7 @@ FakeClient.listings = lambda self, q, lg, n=20: (0, [])
 a._pb_price_stage(only=rares[0])
 p0 = a._pb_price_of(rares[0])
 check(any(u.startswith("white ") for u in p0["unknown"]) and not m.PC.craft_known(p0), p0)
-check(any("+ unknown" in t_ for t_, _c in a._pb_price_lines(rares[0])), a._pb_price_lines(rares[0]))
+check(any("Craft: at least" in t_ and "unknown: " in t_ for t_, _c in a._pb_price_lines(rares[0])), a._pb_price_lines(rares[0]))
 FakeClient.listings = FakeClient.listings_orig
 # Find routes on a build item hands its best route to the tile
 a._pb_store_planner({"cheapest": FakeRes(3.0, 7.0), "notes": []})

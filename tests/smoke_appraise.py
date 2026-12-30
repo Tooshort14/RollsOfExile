@@ -504,6 +504,7 @@ check("nobody sells" not in said and m.TR.SMALL in said and "These prices are of
 Market = OneClean; OneClean.dear = 8; out, said, log = amu(lambda q: 20); Market = market_
 gains_ = re_.findall(r"\| (\+[\d.]+ (?:div|ex))\b", said); good_ = [f for f in out["finishes"] if f["verdict"][0] in ("worth", "gamble")]
 check(len(gains_) == len(good_) < len(out["finishes"]) and all(f["sell"] > 8 for f in good_), (gains_, [(f["sell"], f["verdict"]) for f in out["finishes"]]))
+check(AP.odds(0) == AP.odds(.001) == "less than 1 in 100", "none of 300 plays worked: that isn't 1 in 1000 (0.0%)")
 check([AP.odds(p) for p in (.07, .2, .3, .4, .67, 1)] == ["1 in 14 (7%)", "1 in 5 (20%)", "30%", "40%", "67%", "100%"], [AP.odds(p) for p in (.07, .2, .3, .4, .67, 1)])
 # Essence of the Breach and catalysts: +3 at 34% quality or more is +4 (every +4 amulet on the site had the fractured "+20% to Maximum Quality", 27 Dec 2026). Held against +4 ones, and
 # that fracture isn't one "nobody looks for"

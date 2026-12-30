@@ -75,6 +75,15 @@ check(say(60, 38, unpriced=["Omen of Light"])[0] == "buy" and say(600, 38, unpri
 check(say(3, None, too_many=2600)[:2] == ("not", "Not worth crafting") and say(3, 5, too_many=2600)[1] == "Not worth crafting: buy it" and "2,600" in say(3, 5, too_many=2600)[2], say(3, 5, too_many=2600))
 check(say(None, 5)[0] == "unknown", "no way to craft it")
 
+check(say(3, 300, too_many=295)[:2] == ("unknown", "Crafting is cheaper, but it takes hundreds of bases") and "about 300 div" in say(3, 300, too_many=295)[2], say(3, 300, too_many=295))
+check("about 90 div" in say(90, 60, too_many=295)[2] and "about 60 div" in say(90, 60, too_many=295)[2], "both prices, so he can see for himself")
+got = say(10, 38, rough="The price of the bases is from only 1 seller.")
+check(got[0] == "unknown" and "look at the bases" in got[1] and "1 seller" in got[2] and say(191, 38, rough="x")[0] == "not", ("one seller is no plain yes", got))
+check(CH.base_warning(0, None) == "" == CH.base_warning(0.3, None, 2), "his own item: no word about hundreds of bases")
+own = res([1.0] * 90, [0] * 60 + [2] * 30, runs=100)
+check(abs(CH.lost(own) - .4) < 1e-9 and CH.lost(res([1] * 10, [0] * 10)) == 0, ("his own item: how often it gets lost", CH.lost(own)))
+check([CH.two_digits(x) for x in (14.2, 5.71, 10.4, .996, .05, .02, .37, 1912, 0)] == ["14", "5.7", "10", "1", "0.05", "0.02", "0.37", "1,900", "0"], [CH.two_digits(x) for x in (14.2, 5.71, 10.4, .996, .05, .02, .37, 1912, 0)])
+
 # ---- several crafts together: they don't all go badly at once
 rng = random.Random(4)
 many = [res([rng.expovariate(1 / 10) for _ in range(4000)], [1] * 4000) for _ in range(6)]
