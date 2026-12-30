@@ -4,7 +4,7 @@
 **Never clicks, presses keys or moves your mouse**
 - **Upgrades:** paste your guide's PoB code and load your own character! It says what to replace next, tries real items from the trade site on YOUR build, and plans what to buy with your budget.
 - **Build:** copy any item and see the damage and survivability you'd gain or lose, worked out by Path of Building's own engine.
-- **Craft planner:** pick your stats and get the whole craft, step by step, with the odds and even the unlucky cost. One click shows if just buying it is cheaper.
+- **Craft planner:** pick your stats and it says first: craft it, or just buy it? Then the whole craft in short steps, with the odds and what it usually costs.
 - **Live helper:** crafts along with you and tells you the next orb. *Only in Safe:* it says the result OUT LOUD and warns you before you use the wrong orb.
 - **Appraise:** found something good? It checks what finished ones sell for and tells you: sell it now, or add this stat first.
 - **Stash sweep:** *Only in Safe:* copy your items, paste one search, and the keepers light up in your stash.
@@ -16,7 +16,7 @@
 
 # :red_circle: FULL
 **The rest of those tools, plus it can click for you (ban risk)**
-- **Chaos spam:** rolls until YOUR stats land, then stops. Fast mode is up to 6x faster.
+- **Chaos spam:** rolls until YOUR stats land, then stops. Fast mode is about 3x faster.
 - **Transmute & Augment:** a whole tab of bases in one go.
 - **Waystone roller:** rolls until you have the mods you want.
 - **Forgemaster's Bench:** does your 3-to-1 swaps by itself.

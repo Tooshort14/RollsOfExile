@@ -61,9 +61,9 @@ def known(text):
     """What learn() said, from the settings, or None."""
     try:
         d = json.loads(text)
-        good = d["busy"] and all(0 <= float(b) < 60 for b in d["busy"]) and 0 <= float(d["more"]) < 60
-        return {"busy": d["busy"], "more": d["more"]} if good else None
-    except (ValueError, TypeError, KeyError):
+        busy, more = [float(b) for b in d["busy"]], float(d["more"])
+        return {"busy": busy, "more": more} if busy and all(0 <= t < 60 for t in busy + [more]) else None
+    except (ValueError, TypeError, KeyError, RecursionError):
         return None
 
 

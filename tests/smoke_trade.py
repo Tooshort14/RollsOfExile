@@ -360,6 +360,9 @@ check(s.no == 1, ("the Upgrades page: refused once, then not asked again", s.no)
 t_ = [0.0]; s = Strict(stock); one = TR.TradeClient("1", opener=s, sleep=lambda x: t_.__setitem__(0, t_[0] + x), clock=lambda: t_[0])
 for at in (50.0, 2000.0, 9000.0): t_[0] = at; one.brake.at, one.brake.last = [], 0.0; one.listings(four, "x")
 check(s.no == 2, ("an hour later it tries the whole question again", s.no))
+s, one = strict(stock); real_, left_ = one.room, [50, 50]               # the hour is over between two questions: no error, the last known room counts
+one.room = lambda: left_.pop() if left_ else None
+total, rows = one.listings(four, "x"); check(rows and total and not left_, ("the hour ended in the middle", total, rows))
 # the brake: the site's counters don't show it, but more than 30 requests of any kind in 10 minutes lock the address out for 10 minutes (four times on 25 Dec 2026)
 class Clock:
     def __init__(self): self.t, self.slept = 1000.0, []

@@ -322,7 +322,7 @@ p0 = a._pb_price_of(rares[0])
 check(p0["buy"] is None and p0["why_buy"].startswith("can't search for"), p0)
 # no white base listed: the base is unknown, so the craft is too
 FakeClient.listings_orig = FakeClient.listings
-FakeClient.listings = lambda self, q, lg, n=20: (0, [])
+FakeClient.listings = lambda self, q, lg, n=20, **_k: (0, [])
 a._pb_price_stage(only=rares[0])
 p0 = a._pb_price_of(rares[0])
 check(any(u.startswith("white ") for u in p0["unknown"]) and not m.PC.craft_known(p0), p0)
@@ -366,10 +366,10 @@ if n > 1: check(got["On average"].startswith("≈ 2.0 div") and "unknown" in got
 m.tk.Label = plain; a.vars["pb_prices"].set(json.dumps(all_))
 # a white base from one seller isn't a market price: the estimate says so
 FakeClient.listings_orig = FakeClient.listings
-FakeClient.listings = lambda self, q, lg, n=20: (1, [({"amount": 500, "currency": "exalted"}, "rich")]) if q["query"]["filters"]["type_filters"]["filters"]["rarity"]["option"] == "normal" else self.listings_orig(q, lg, n)
+FakeClient.listings = lambda self, q, lg, n=20, **_k: (1, [({"amount": 500, "currency": "exalted"}, "rich")]) if q["query"]["filters"]["type_filters"]["filters"]["rarity"]["option"] == "normal" else self.listings_orig(q, lg, n)
 SELLERS["n"] = 4; m.TR.load_stats = lambda path, fetch=True: {"entries": [{"id": f"explicit.s{i}", "text": t, "type": "explicit"} for i, t in enumerate(TEXTS)]}
-a._pb_price_stage(only=rares[0]); got = a._pb_price_lines(rares[0]); check(any("only 1 seller" in t_ and c_ == m.ORANGE and "white" in t_ for t_, c_ in got), got); FakeClient.listings = FakeClient.listings_orig
-a._pb_price_stage(only=rares[0]); check(not any("white" in t_ for t_, c_ in a._pb_price_lines(rares[0])), a._pb_price_lines(rares[0]))
+a._pb_price_stage(only=rares[0]); got = a._pb_price_lines(rares[0]); check(any("only 1 seller" in t_ and c_ == m.ORANGE and "The price of the base" in t_ for t_, c_ in got), got); FakeClient.listings = FakeClient.listings_orig
+a._pb_price_stage(only=rares[0]); check(not any("The price of the base" in t_ for t_, c_ in a._pb_price_lines(rares[0])), a._pb_price_lines(rares[0]))
 # warnings on the tile and in the pick message
 corr = m.PC.PobItem("Helmet", ns["HELM"].replace("Implicits: 0", "Implicits: 1\n+1% to all maximum Resistances")
                     + "\nCorrupted")

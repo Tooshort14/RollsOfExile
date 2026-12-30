@@ -1012,7 +1012,7 @@ class TradeClient:
             pass
         best, floor, only, done = [], None, "", 0
         while done < 3:
-            small = slims(query, self.room(), base)
+            small = slims(query, self.room() or ROOM, base)          # None: the hour is over just now
             if done >= len(small):
                 break
             (kind, q), done = small[done], done + 1

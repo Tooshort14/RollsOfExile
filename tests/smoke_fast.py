@@ -613,6 +613,7 @@ run(Screen(hits=(), stack=70, blind=True), max_chaos=60); check(run.seen is None
 for bad in ("", "{}", "[]", "null", '{"busy": []}', '{"busy": ["x"], "more": 1}', '{"busy": [0.1], "more": "x"}', '{"busy": [-1], "more": 0}', "nonsense"):
     check(FM.known(bad) is None, ("a damaged setting", bad))
 check(FM.known(json.dumps(seen)) == seen, seen)
+check(FM.known('{"busy": ["0.1"], "more": "0.1"}') == {"busy": [.1], "more": .1} and FM.known("[" * 100000) is None, "numbers written as words are numbers, or the app wouldn't start")
 # the craft log: orbs that weren't read count as used, but not as rolls (only hits would be read: the real odds would come out too good)
 a.clog.enabled = True; rolls = []
 a.clog.run = {"uses": 0}; real_roll = a.clog.roll
