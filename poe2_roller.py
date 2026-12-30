@@ -11385,7 +11385,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
     def _orb_cfg(self, kind):
         """The settings of a run for _OrbHands. held: the orb stays on the mouse with Shift."""
         busy = self._shift_busy()
-        cfg = dict(self._waits(), dry_run=bool(self.vars["dry_run"].get()), held=not busy, gap=ORB_GAP, must_hold=kind == "ch", cells=self._spots(self.vars[f"{kind}_mode"].get(), self._item_grid(kind).selected()),
+        cfg = dict(self._waits(), page=kind, dry_run=bool(self.vars["dry_run"].get()), held=not busy, gap=ORB_GAP, must_hold=kind == "ch", cells=self._spots(self.vars[f"{kind}_mode"].get(), self._item_grid(kind).selected()),
                    orbs=self._spots("inventory", self._orb_grid(kind).selected("inventory")), kinds=self._orb_kinds(kind))
         if busy and not cfg["dry_run"]:
             self._log(f"In the game, {busy}. Holding Shift for the orb would set that off and close your stash, so this run right-clicks every orb instead, and reads every tablet right after it. "
@@ -11403,7 +11403,18 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             count[found[cell][0]] += found[cell][1]
         if count:
             self.q.put(("log", "Your orbs: " + ", ".join(f"{count[k]} {RO.ORBS[k] if count[k] == 1 else RO.MANY[k]}" for k in cfg["kinds"] if count[k]) + ".", MUTED))
+        self.q.put(("orbs_there", cfg["page"], dict(count)))
         return stacks
+
+    def _orbs_there(self, kind, count):
+        """How many orbs of each kind the page says you have. The ticks stay: the next orbs go into the same cells."""
+        self.orb_count[kind] = {k: n for k, n in count.items() if n > 0}
+        self._orbs_say(kind)
+
+    def _orbs_used(self, kind, used, label):
+        """After a run. Ended early, how many are left isn't known until the next look."""
+        now = self.orb_count.get(kind) or {}
+        self._orbs_there(kind, {k: n - used.get(k, 0) for k, n in now.items()} if label in ("DONE", "DRY RUN DONE") else {})
 
     def _orb_run_begins(self, kind, stats):
         self.stop_event.clear()
@@ -11720,6 +11731,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         self._view("tb")["progress"].config(value=100 if label == "DONE" else 0)
         self._set_status(label, color, detail, kind="tb")
         self._log(f"{label}: {detail}", GREEN if st.get("sell") and label == "DONE" else color, kind="tb")
+        self._orbs_used("tb", st, label)
         cost = self._orbs_cost({k: st.get(k, 0) for k in RO.TABLET})
         if cost:
             self._log("Used: " + cost + ".", MUTED, kind="tb")
@@ -11995,6 +12007,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         self._ch_update_stats()
         self._set_status(label, color, detail, kind="ch")
         self._log(f"{label}: {detail}", GREEN if st.get("hits") else color, kind="ch")
+        self._orbs_used("ch", {"chance": st.get("used", 0)}, label)
         cost = self._orbs_cost({"chance": st.get("used", 0)})
         if cost:
             self._log("Used: " + cost + ", without the white items.", MUTED, kind="ch")
@@ -20743,6 +20756,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                     self._orbs_found(*msg[1:])
                 elif kind == "orbs_over":
                     self._orbs_over(*msg[1:])
+                elif kind == "orbs_there":
+                    self._orbs_there(*msg[1:])
                 elif kind in ("tb_step", "ch_step"):
                     self._orb_step(kind[:2], msg[1])
                 elif kind == "tb_stats":

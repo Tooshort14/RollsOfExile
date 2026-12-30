@@ -88,7 +88,9 @@ A mod type whose best tier for this item level is below the floor still rolls at
 - F8, the app's Stop key, is also the game's own screenshot key ("Screenshot saved"). For at least 0.5 s after it the game misses a
   key that goes down and up; mouse clicks still count.
 
-### Orb of Chance (game text and poe2wiki.net "Orb of Chance", read 30 Dec 2026; nothing of it tried in the game yet)
+### Orb of Chance (game text and poe2wiki.net "Orb of Chance", read 30 Dec 2026)
+- In the game (30 Dec 2026, the owner's character): 30 orbs on 30 white Utility Belts, item level 59 to 80, gave 3 Cat O' Nine Tails and destroyed 27. A destroyed item leaves an empty cell, a unique stays where it was.
+  The orb stays on the mouse with Shift, also from a stack in the inventory to items in a stash tab. 30 uses are far too few to say anything about the odds.
 - "Unpredictably either upgrades a Normal item to Unique rarity or destroys it." Stacks to 10. The odds aren't published.
 - Only on a white item whose base has a unique, and only a unique whose drop level the item level reaches. Rarer uniques come less often. A guide site says that uniques from a boss can't come.
 - Omen of Chance: the next one doesn't destroy the item. Omen of the Ancients: a random unique of the same item class, whatever the item level.
