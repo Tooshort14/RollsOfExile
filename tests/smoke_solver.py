@@ -260,4 +260,13 @@ try:
     SV.route(g, P, c, price, 5.0, ESS, progress=stop); check(False, "stops")
 except Stop:
     check(True, "stops")
+# a blue item with everything on it is finished: the steps must not say "throw it away" (found while translating, 30 Dec 2026)
+for wants in ((("prefix", "IncreasedLife", 3), ("suffix", "FireResistance", 3)), (("prefix", "IncreasedLife", 3),)):
+    gd, Pd, cd = setup("Belts", "Heavy Belt", 71, *wants); rd = SV.route(gd, Pd, cd, price, 5.0, ESS, runs=60)
+    for st in GD.guide(rd, "Heavy Belt", 71):
+        if st["id"] == "magic":
+            for kind_ in ("lines", "short"):
+                said = [t for _k, t in st[kind_]]; what = "Two of your stats: " if len(wants) == 2 else "ne of your stats: " if kind_ == "short" else "IncreasedLife"
+                line_ = next((t for t in said if what in t), "")
+                check("finished" in line_ and "throw it away" not in line_, (len(wants), kind_, said))
 print(f"smoke_solver: {checks} checks OK ({time.time() - t0:.0f}s)")

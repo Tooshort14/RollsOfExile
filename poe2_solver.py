@@ -23,6 +23,7 @@ WORK = 0.001                        # and a thousand things to do count as much 
 MANY = 100                          # about 100 bases for one item is the most that's a sensible craft (the owner, 29 Dec 2026): route() then looks for a way with fewer
 FAR = 200                           # and a way that takes more than this isn't one at all. In between: 130 bases for a third of the money of 80 is the better way
 EASE = 1.0                          # the easiest way may cost up to this much more than the cheapest: twice as much
+FINISHED = ("done",)                # instead of the names of currencies: nothing is left to do
 TRIP = 5                            # getting a white base (the trip to a seller shared by a few of them) is as much work as using this many orbs
 R_START = 1e7                       # "a new base" costs this at the start of the calculation: more than any craft
 KINDS = ("", "restart", "trans", "aug", "mannul", "regal", "ess", "ex", "ex2", "chaos", "annul", "light", "pess", "des", "frac", "flux", "forge")
@@ -1743,7 +1744,9 @@ class Best(GD.Policy):
         return out + (", and a modifier on it blocks one of your stats" if blocked else "")
 
     def _use(p, names):
-        """What to do with these currencies, as a sentence without its first capital. (): the item isn't worth another orb."""
+        """What to do with these currencies, as a sentence without its first capital. (): the item isn't worth another orb. FINISHED: it has everything."""
+        if names == FINISHED:
+            return "it's finished"
         if not names:
             return "throw it away"
         omens, orbs = [n for n in names if n.startswith("Omen")], [n for n in dict.fromkeys(names) if not n.startswith("Omen")]
@@ -1939,7 +1942,7 @@ class Best(GD.Policy):
 
         def ask(mods):
             step, act, _w = p._next(base(mods))
-            return tuple(p.cost_names(act)) if act else ()
+            return FINISHED if step == "done" else tuple(p.cost_names(act)) if act else ()
         one, two = {}, {}
         for w, m in best.items():
             if m is not None:
