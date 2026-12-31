@@ -5,9 +5,9 @@
 - **One item can't stop the others any more:** if the site refuses every search for an item, its row says so, and the rest is still compared. The app suggests no lower price for that item.
 
 **All pages that ask for prices**
-- **Fewer unknown prices:** the trade site takes larger searches again than yesterday. The app now tries the larger one first and only then a small one.
+- **Fewer unknown prices:** the trade site takes larger searches again than on December 29. The app now tries the larger one first and only then a small one.
 
-### New in 0.31.0 (also today)
+### New in 0.31.0 (December 30)
 
 **Tablets have their own page (Full only)**
 - **It rolls a whole tab for you:** every tablet gets its Transmutation first, then every tablet its Augmentation. It never swaps back and forth between orbs, and it's quick: 20 orbs took 10 seconds in our test.
