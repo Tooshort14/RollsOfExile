@@ -1823,7 +1823,7 @@ class Best(GD.Policy):
         return out + " The live helper names each step."
 
     def written(p, res, base_name, ilvl, start_label=None):
-        """The steps in words, by how far the item is. Same form as poe2_guide.guide. start_label: the stat that the magic bases already have which it starts with."""
+        """The steps in words, by how far the item is. Same form as poe2_guide.guide. start_label: what the magic or rare bases that it starts with already have."""
         log, goal, done = p.log or {}, p.goal, max(1, res.done)
         n = sum(k for k, _w in goal.groups)
         steps = [{"id": "intro", "title": "Read this first", "lines": GD.intro_lines(p, base_name) + ([("basics", f"The cost counts orbs and bases. To choose the way, the app counts your time, too: "
@@ -1835,9 +1835,10 @@ class Best(GD.Policy):
         top = GD.PLAIN_MAX_ILVL if low else None                  # they don't work on items above that level
         level = f"{need} to {top}" if top else f"{need} or higher"
         if start_label:
-            steps.append({"id": "buy", "title": f"Buy magic {base_name} bases that already have {start_label} (item level {ilvl} or higher)", "ilvl": ilvl, "uses": {GD.BASE: res.per_item(GD.BASE)},
+            kind = ((res.start[0] if isinstance(res.start, list) else res.start) or {}).get("rarity", "magic")
+            steps.append({"id": "buy", "title": f"Buy {kind} {base_name} bases that already have {start_label} (item level {ilvl} or higher)", "ilvl": ilvl, "uses": {GD.BASE: res.per_item(GD.BASE)},
                           "short": [("note", need_)], "lines": [("note", f"{need_} Those that go wrong get thrown away."),
-                                    ("basics", "Magic is blue. A failed base can't be wiped in PoE2: put it aside.")]})
+                                    ("basics", f"{'Rare is yellow' if kind == 'rare' else 'Magic is blue'}. A failed base can't be wiped in PoE2: put it aside.")]})
         elif res.uses.get(GD.BASE):
             steps.append({"id": "buy", "title": f"Buy white {base_name} bases, item level {level}", "ilvl": need, "ilvl_max": top, "uses": {GD.BASE: res.per_item(GD.BASE)},
                           "short": [("note", need_)], "lines": [("note", f"{need_} Most get thrown away after one or two cheap orbs."),

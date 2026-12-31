@@ -97,4 +97,14 @@ q = CH.rough_steps(10.0)
 check(len(q) == 20 and q == sorted(q) and abs(sum(q) / 20 - 10) < 1e-9 and CH.together([q], 0)[1] > 20, (q, "the usual shape"))
 k = CH.kept(a)
 check(k["craft"] == 50.5 and k["low"] == 11 and k["bad"] == 91 and k["most"] == 3 and len(k["q"]) == 20 and abs(sum(k["q"]) / 20 - 50.5) < .1, k)
+# ---- items for sale to begin with (poe2_starts): held against the ways from white bases that stand on the page
+white, low = res([2.0] * 10, [5] * 10), res([1.0] * 10, [5] * 10)
+kind = lambda cost, based=3: {"label": str(cost), "res": res([cost] * 10, [based] * 10), "mean": cost}
+def sale(kinds=(), *means): return {"kinds": list(kinds), "starts": [{"name": str(x), "mean": x} for x in means]}
+k1, k2, k3 = kind(.8), kind(1.5), kind(.5, 900)
+got = CH.better({"cheapest": white}, sale([k1, k2], .6, 2.5)); check(got[0] == [k1, k2] and [s["name"] for s in got[1]] == ["0.6"] and got[2] == 2.0, got)
+got = CH.better({"cheapest": white, "lowil": low}, sale([k1, k2], .6, 1.4)); check(got[0] == [k1] and [s["name"] for s in got[1]] == ["0.6"] and got[2] == 1.0, ("white ones of a lower item level are cheaper than some of them", got))
+got = CH.better({"cheapest": white, "part": k1["res"]}, sale([k1, k2])); check(got[0] == [k1, k2] and got[2] == 2.0, ("the kind that is shown already isn't held against itself", got))
+check(CH.better({"cheapest": white}, sale([k3]))[0] == [], "900 of them for one item is no better start")
+check([s["mean"] for s in CH.better({"cheapest": white}, sale([], None))[1]] == [None], "what it comes to is unknown: it isn't thrown away, and isn't called cheaper either")
 print(f"smoke_choice: {n} checks OK")

@@ -147,6 +147,7 @@ part_ = res(20.0, 10, 10, [2.0] * 10, {GD.BASE: 280, "Exalted Orb": 10})
 a._pb_store_planner(dict(fake, part=part_, part_label="T1 speed", part_n=(2, 1), base_unknown=True, base_listed=900)); p = a._pb_price_of(late)
 check(p["craft"] == 2.0 and p["unknown"] == [] and p["base_listed"] == 2 and p["base_few"] == 1 and p["uses"].get(f"{late.base} (magic, with T1 speed)") == 28.0, p)
 check(any("only 1 seller" in t for t, _c in a._pb_price_lines(late)) and any("Only 2 are for sale" in t for t, _c in a._pb_price_lines(late)), a._pb_price_lines(late))
+a._pb_store_planner(dict(fake, part=part_, part_label="T1 speed", part_rarity="rare", part_n=(2, 1))); check(f"{late.base} (rare, with T1 speed)" in a._pb_price_of(late)["uses"] and any("only 1 seller" in t for t, _c in a._pb_price_lines(late)), "or with rare ones")
 a._pb_store_planner(dict(fake)); check(a._pb_price_of(late)["craft"] == 3.0, "white again")
 # the planner's price belongs to a build item only while the planner holds exactly that item's stats: not after other stats, a share code, another level
 a.vars["pb_stage"].set("Early maps"); a._pb_pick(a.pb.stage("Early maps").items.index(late)); sig = a._pb_sig(a._pb_targets(late))
@@ -161,7 +162,7 @@ old = a._pb_json("pb_prices", {}); k = a._pb_key(late); old[k] = dict(old[k], si
 a.vars["pb_prices"].set(json.dumps(old)); check(a._pb_price_of(late) is None and json.loads(sig)[0] == PC.COUNTING, "an old price"); a.vars["pb_prices"].set(keep)
 # a base below the level the later item needs is never offered, however cheap: it could not become that item
 a.vars["pb_stage"].set("Campaign"); a._pb_pick(a.pb.stage("Campaign").items.index(early)); got = {}
-real_tb, a._g_trade_bases = a._g_trade_bases, lambda *x, **k: got.update(k) or (None, None, "")
+real_tb, a._g_trade_bases = a._g_trade_bases, lambda *x, **k: got.update(k) or (None, "")
 real_pb = a._pb_targets; high = {"on": True}
 def lifted(item, least=None):
     p = real_pb(item, least)
