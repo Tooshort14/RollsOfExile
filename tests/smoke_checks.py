@@ -19,7 +19,7 @@ check(C.sets_note(two, "Spark").startswith("Spark may be used with both weapon s
 check(C.sets_note([two[0], dict(two[0], set=2)], "Spark") == "" == C.sets_note([], "Spark") == C.sets_note([{"set": 1, "now": {}}, {"set": 2, "now": {}}], "Spark"), "no difference, one set only, or no number: no warning")
 p = {"free": 2, "sets": [6, 2], "used": [18, 22], "ascendancy": 0, "campaign": 24}
 check(C.points_note(p, 92) == "You have 2 passive points and 4 more points that only count with weapon set 1 to spend (counted with all 24 points of the campaign).", C.points_note(p, 92))
-check(C.points_note(dict(p, free=0, sets=[0, 0]), 92) == "" == C.points_note(dict(p, free=113), 90) and "1 passive point " in C.points_note(dict(p, free=1, sets=[1, 1]), 92), "none left, a build without a tree, one")
+check(C.points_note(dict(p, free=0, sets=[0, 0]), 92) == "" == C.points_note(dict(p, free=113), 90) and "1 passive point " in C.points_note(dict(p, free=1, sets=[1, 1]), 92), "none left, a build without a tree, one"); check(C.points_note(p, 64) == "", "still in the campaign: he can't have them all")
 have = {"total": 151, "free": 1, "on": [{"name": "A", "spirit": 90}, {"name": "B", "spirit": 60}], "off": [{"name": "D", "spirit": 31}]}
 x = C.spirit(have, {"on": [{"name": "A", "spirit": 90}, {"name": "C", "spirit": 19}]})
 check(x["used"] == 150 and x["next"] == [("C", 19, 18), ("D", 31, 30)] and x["short"] == 0, x)

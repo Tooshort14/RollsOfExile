@@ -43,10 +43,37 @@ Logic without a screen: `poe2_checks.py` (questions to the engine, order, words)
 - 4 The game's own build files: "From the game" lists them, every version of a guide becomes a stage, and each stage goes on the player's character as a whole.
 - 23 Before and after: numbers of the day's first look, now, and the guide's stages side by side, with what was spent on "I got it" items.
 
+## Where each idea is
+
+| Idea | Where |
+| --- | --- |
+| 1, 6 one more level, quality | Upgrades, More ways to get better: One more level |
+| 2 runes, 5 anoints, 12 and 15 jewels, 3 does nothing, 20 uniques, 10 and 19 Spirit, 4 the guide's sets, 23 before and after | the same card, a label for each |
+| 8, 9, 21 | Upgrades, Progress to the guide: lines under the bars. 8 on the Build page, too |
+| 7, 16 | every open arrow, items for sale, Build: What each line gives you |
+| 11, "5 too low" | Upgrades, Your character |
+| 4 "From the game" | Upgrades, The guide you follow |
+| 13, 17 | Upgrades, What to get. 13 on the Craft planner, too |
+| 14 | Upgrades, Or craft it, and the Craft planner beside Find routes |
+| 18 | under an item for sale |
+| 22 | every check that costs something, and Find routes |
+
 ## Decided on the way
 
-(added while building)
+- One card with nine labels, one open at a time. Nothing in it runs by itself. Three short questions (Spirit, points, weapon sets) are asked after the places are done.
+- Search buttons open the browser. No new automatic trade search, no new website.
+- Half-made jewel: what it costs is said to be unknown. Its total would be a guess.
+- "Does nothing" never says it about a modifier that needs something which is off in Path of Building: "not counted: needs ...". The owner's session found that in the game.
+- A weaker set of the guide is called "you are past it" only when damage is lower and survivability isn't higher.
+- Unspent points are only named from level 65 on and when there are fewer than the character has levels: a code without a tree isn't somebody who forgot his points.
+- A drift of the engine wasn't seen again, so there is a precaution and a test, no proven cause.
+- Left out: the gold a player has ("you can buy 3 more"): the app doesn't know it.
 
 ## Suggested lines for players
 
-(added while building)
+- Upgrades, new: More ways to get better. Where one more level can come from, better runes for what you wear, every anoint and every jewel modifier tried on your build, and what does nothing for you.
+- Skills that deal damage in more than one way count as a whole now.
+- Not counted is no longer shown as "no change": you see what a stat does instead, or what it needs.
+- Load the builds you saved in the game's own build planner, and see every set of your guide on your character.
+- Before and after: your numbers of an earlier day beside those of now.
+- Craft planner: see what a finished one costs before you craft.

@@ -27,6 +27,7 @@ from poe2_affixes import template
 LEVEL = "to level of all"
 MOST_LEVELS = 20                    # what a gem can be raised to with uncut gems
 JEWELS = ("Ruby", "Emerald", "Sapphire", "Diamond")
+CAMPAIGN = 65                       # Path of Building counts all of the campaign's passive points from this level on
 JEWEL_SIDES = 2                     # a rare jewel: two prefixes and two suffixes
 
 
@@ -70,7 +71,7 @@ def points_note(p, level):
     some = [f"{plural(free, 'passive point')}"] if free > 0 else []
     more = [n - max(0, free) for n in sets]
     some += [f"{plural(n, 'more point')} that only count{'s' if n == 1 else ''} with weapon set {i}" for i, n in enumerate(more, 1) if n > 0 and any(p.get("used") or [])]
-    if not some or free > level:                                       # a build without a tree: that isn't forgetting some
+    if not some or free > level or level < CAMPAIGN:                   # a build without a tree isn't somebody who forgot some, and before that level he hasn't got them all yet
         return ""
     return f"You have {and_list(some)} to spend" + (f", and {plural(asc, 'ascendancy point')}" if 0 < asc < 8 else "") + f" (counted with all {p.get('campaign') or 24} points of the campaign)."
 

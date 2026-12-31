@@ -275,3 +275,6 @@ Sections 1 and 2 describe recipes. A good crafter doesn't follow one, and the pl
 for every kind of item a craft can pass through, bases thrown away on the way included. How it's built and tested: `claude/project-notes.md`, "Calculated way".
 Not in it yet: Liquid Emotions on rare jewels (they work like Perfect Essences), a bone now and the reveal later, Omen of Whittling with an Erasure omen, Alchemy, Forgemarks on items that
 aren't full, buying a half-good rare, a bone on a full item (the owner's rule: only with the Abyss Mark).
+
+Liquid Emotions on a jewel (seen in the game, 31 Dec 2026, five jewels): on a rare jewel with two prefixes and two suffixes the emotion takes one out of its own side and adds its modifier, so the other side stays.
+Vaal Infusers (PoE2 wiki, Infuser, and a player's test with 1,734 of them, both read 31 Dec 2026): a use adds 1% quality (2% in about 1 of 6 at item level 82), then corrupts with 5% for each point above 20% before that use.
