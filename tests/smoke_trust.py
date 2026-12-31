@@ -142,10 +142,12 @@ sha = hashlib.sha256(open(exe, "rb").read()).hexdigest()
 g = web({"RollsOfExile.exe.sha256": f"{sha}  RollsOfExile.exe\n".encode()})
 st, text = TU.check_exe(exe, "0.19.0", "full", g, platform="win32")
 check(st == "real" and "0.19.0" in text, (st, text))
-check(g.asked == ["https://github.com/Tooshort14/RollsOfExile/releases/download/v0.19.0/RollsOfExile.exe.sha256"], g.asked)
+ASK = f"https://api.github.com/repos/Tooshort14/RollsOfExile/attestations/sha256:{sha}?predicate_type=provenance"
+check(g.asked == ["https://github.com/Tooshort14/RollsOfExile/releases/download/v0.19.0/RollsOfExile.exe.sha256", ASK], g.asked)
 g = web({"RollsOfExile-Safe.exe.sha256": b"0" * 64})
 st, text = TU.check_exe(exe, "0.19.0", "safe", g, platform="win32")
 check(st == "changed" and "github.com/Tooshort14/RollsOfExile" in text, (st, text))
+check(len(g.asked) == 1 and sha not in str(g.asked), "nobody is told about a file that isn't GitHub's own")
 st, text = TU.check_exe(exe, "9.9.9", "full", web({}), platform="win32")
 check(st == "unknown" and "9.9.9" in text, ("a version GitHub doesn't have", st, text))
 st, text = TU.check_exe(exe, "0.19.0", "full", web({"RollsOfExile.exe.sha256": b"<html>"}), platform="win32")
@@ -153,6 +155,56 @@ check(st == "unknown", ("an answer that isn't a checksum proves nothing", st, te
 def down(url, timeout=12): raise OSError("no internet")
 st, text = TU.check_exe(exe, "0.19.0", "full", down, platform="win32")
 check(st == "unknown" and "no internet" in text, (st, text))
+# GitHub's list of signed build records. The answer's form is from its REST documentation ("List attestations"): since API version 2026-03-10, and in fact since July 2026, it names an address on
+# another site instead of the record itself (the app doesn't go there); what a record says is from the code of actions/attest 4.2.2
+import base64
+def row(sha_=sha, repo="Tooshort14/RollsOfExile", path=".github/workflows/build-exe.yml", kind="https://slsa.dev/provenance/v1", initiator="user", inside=True, **change):
+    said = {"_type": "https://in-toto.io/Statement/v1", "subject": [{"name": "RollsOfExile-Safe.exe", "digest": {"sha256": "1" * 64}}, {"name": "RollsOfExile.exe", "digest": {"sha256": sha_}}], "predicateType": kind,
+            "predicate": {"buildDefinition": {"buildType": "https://actions.github.io/buildtypes/workflow/v1", "externalParameters": {"workflow": {"ref": "refs/heads/main", "repository": "https://github.com/" + repo, "path": path}}}}}
+    bundle = {"mediaType": "application/vnd.dev.sigstore.bundle.v0.3+json", "verificationMaterial": {}, "dsseEnvelope": {"payload": base64.b64encode(json.dumps(said).encode()).decode(), "payloadType": "application/vnd.in-toto+json", "signatures": [{"sig": "x"}]}}
+    return dict({"repository_id": 1, "bundle_url": "https://www.example.com/attestations/1.json.sn", "initiator": initiator}, **({"bundle": bundle} if inside else {}), **change)
+def asked(*rows, version="9.9.9", answer=None):
+    g = web({"RollsOfExile.exe.sha256": sha.encode(), ASK.rsplit("/", 1)[1]: answer if answer is not None else json.dumps({"attestations": list(rows)}).encode()})
+    got = TU.check_exe(exe, version, "full", g, platform="win32")
+    check(g.asked[1:] == [ASK], ("one question, and never the other site", g.asked)); return got
+st, text = asked(row())
+check(st == "real" and "signed record" in text and "own build" in text and "doesn't check the signature" in text, (st, text))
+for what in (row(inside=False), row(inside=False, bundle=None), row(bundle={"dsseEnvelope": {"payload": "%%%"}}, inside=False), row(bundle={"dsseEnvelope": {"payload": base64.b64encode(b'{"new": "form"}').decode()}}, inside=False)):
+    st, text = asked(what)
+    check(st == "real" and "signed record" in text and "only sees that" in text and "own build" not in text, ("there is one, and the app can't see what it says: it says less", st, text))
+check(asked(row(inside=False), row())[1] == asked(row())[1], "one that can be read is enough")
+for what in (row(sha_="2" * 64), row(repo="somebody/RollsOfExile"), row(path=".github/workflows/other.yml"), row(kind="https://example.com/made-up")):
+    st, text = asked(what)
+    check(st == "unknown" and "something else" in text and "/issues" in text, ("a record about something else is no proof", st, text))
+for rows in ((), (row(initiator="github"),), (row(initiator="github", inside=False),)):                # GitHub writes one itself for an "immutable" release, whoever uploaded the files
+    st, text = asked(*rows)
+    check(st == "unknown" and "no signed record" in text and "/issues" in text and "0.31.0" in text, ("a version that should have one", st, text))
+    st, text = asked(*rows, version="0.31.0")
+    check(st == "real" and "no signed record" in text and "0.31.0" in text and "nothing to worry about" in text, ("made before there were any: no alarm", st, text))
+g = web({"RollsOfExile.exe.sha256": sha.encode()})
+check(TU.check_exe(exe, "0.30.0", "full", g, platform="win32")[0] == "real" and TU.check_exe(exe, "0.32.0", "full", g, platform="win32")[0] == "unknown", "404: there is none")
+def refused(code, words="rate limit exceeded"):
+    def get(url, timeout=12):
+        if "attestations" in url: raise urllib.error.HTTPError(url, code, words, {}, None) if code else OSError("no internet")
+        return Resp(sha.encode())
+    return get
+for code, word in ((403, "later"), (429, "later"), (500, "500"), (0, "no internet")):
+    for version in ("0.31.0", "9.9.9"):
+        st, text = TU.check_exe(exe, version, "full", refused(code), platform="win32")
+        check(st == "unknown" and word in text and "matches the one on GitHub" in text and "couldn't be checked" in text and "NOT" not in text and "/issues" not in text, ("no answer: neither fine nor an alarm", code, st, text))
+for junk in (b"<html>", b"[]", b"{}", b'{"attestations": 5}', b'{"attestations": ["x"]}'): check(asked(answer=junk)[0] == "unknown", ("an answer that isn't one", junk))
+flow = open(os.path.join(ROOT, ".github", "workflows", "build-exe.yml"), encoding="utf-8").read()
+check(os.path.exists(os.path.join(ROOT, *TU.WORKFLOW.split("/"))) and TU.WORKFLOW.endswith("/build-exe.yml") and "actions/attest@" in flow, "the workflow that makes the records")
+g = web({"RollsOfExile-Safe-Linux.sha256": sha.encode()})
+check(TU.check_exe(exe, "9.9.9", "safe", g, platform="linux")[0] == "real" and len(g.asked) == 1, "the files for Linux have a project of their own, without records: not asked, not said")
+github = next(x for x in TU.SITES if x.name == "GitHub")
+check("SHA-256" in github.sent and "Check my copy" in github.sent and "Nothing about you" in github.sent, ("the page says what GitHub is told now", github.sent))
+# how to check it without the app: a fake one could show anything
+for edition, name in (("full", "RollsOfExile.exe"), ("safe", "RollsOfExile-Safe.exe")):
+    steps = " ".join(t for t in TU.by_hand(edition, "9.9.9", "win32", True))
+    check("Get-FileHash" in steps and f"gh attestation verify {name} -R Tooshort14/RollsOfExile" in steps and "PowerShell" in steps and name in steps, steps)
+    steps = " ".join(TU.by_hand(edition, "9.9.9", "win32", False)); check(name.replace(".exe", "-9.9.9.zip") in steps and ".exe" not in steps, ("the script version: its zip", steps))
+check("sha256sum" in " ".join(TU.by_hand("safe", "9.9.9", "linux", True)) and "gh attestation" not in " ".join(TU.by_hand("safe", "9.9.9", "linux", True)) and "shasum -a 256" in " ".join(TU.by_hand("safe", "9.9.9", "darwin", True)), "the other systems have no Get-FileHash, and no records")
 # the script version: each file against the release's zip
 folder = os.path.join(d, "RollsOfExile"); os.makedirs(os.path.join(folder, "data"))
 files = {"poe2_roller.py": b"a = 1\r\n" * 300, "poe2_tools.py": b"b = 2\n", "data/x.json": b"{}", "README.md": b"hello"}
@@ -211,6 +263,8 @@ check(note.get("text") == "2 files differ" and note.get("fg") == m.RED, note)
 with mock.patch.object(TU, "check_folder", lambda *x: ("real", "This is the real one")):
     a._tu_check(); a._poll()
 check(note.get("fg") == m.GREEN, note)
+page_text = open(os.path.join(ROOT, "poe2_roller.py"), encoding="utf-8").read().split("def _build_trust_tab")[1].split("\n    def ")[0]
+check("TU.by_hand(EDITION, APP_VERSION)" in page_text and "TU.SAFETY_PAGE" in page_text, "the page has the way to check it from outside, and a link to SECURITY.md")
 got = {}
 a._clip_put = lambda t: got.__setitem__("t", t)
 a._tu_copy()

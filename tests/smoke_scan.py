@@ -1,4 +1,4 @@
-# No clean scan, no release: tools/virus_scan.py with made-up answers of Windows Defender (the first three are what it really said on GitHub's machine),
+# No clean scan, no release: tools/virus_scan.py with made-up answers of Windows Defender (two of them are what it really said on GitHub's machine),
 # and tools/release_text.py, which writes the release's text and has the last look before it is published. Run: python tests/smoke_scan.py
 import contextlib, hashlib, io, json, os, re, shutil, sys, tempfile, urllib.error
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

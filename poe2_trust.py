@@ -3,10 +3,13 @@
 
 - SITES: every website the app can contact, why, and what it is told. tests/smoke_trust.py fails when the code has another one.
 - watch(): notes every request the program makes from then on (contacted: {host: how often}), also to a site that isn't listed.
-- check_exe(), check_folder(): this copy against the files of the same version on GitHub. A fake could lie about itself, so the page
-  also says how to check it from outside.
+- check_exe(), check_folder(): this copy against the files of the same version on GitHub, and for an exe: does GitHub have a signed record
+  that our build made it? A fake could lie about itself, so the page also says how to check it from outside: by_hand().
+SECURITY.md says the same for people who don't have the app yet. tests/smoke_trust.py compares the two.
 """
+import base64
 import hashlib
+import json
 import os
 import re
 import sys
@@ -25,7 +28,8 @@ SITES = (
     Site("Path of Exile", ("pathofexile.com", "poecdn.com"), "The official trade site: price checks, upgrades for sale, My shop, stat names, pictures.",
          "What a price check, Upgrades or the Tablets page's price list looks for (item type, base, stats, highest price, league). For My shop, the account name you typed in."),
     Site("poe.ninja", ("poe.ninja",), "Prices of currency, omens, essences and runes.", "The name of your league."),
-    Site("GitHub", ("github.com", "githubusercontent.com"), "New versions of this app, and the check on this page.", "Nothing about you."),
+    Site("GitHub", ("github.com", "githubusercontent.com"), "New versions of this app, and the check on this page.",
+         "Nothing about you. \"Check my copy\" asks for the SHA-256 number of the app's file: its fingerprint, the same for everybody with that version."),
     Site("pobb.in", ("pobb.in",), "Only when you paste a pobb.in link.", "The link you pasted."),
     Site("Discord", ("discord.com", "discordapp.com"), "Only when you typed your own webhook in Settings.",
          "Your alert: a hit, or a buyer with the item and price."),
@@ -136,6 +140,26 @@ def doubt(platform=sys.platform, packed=None):
     return f"A fake copy could lie here. If you doubt yours, download the app again from GitHub: every file there has a SHA-256 number next to it (its fingerprint){scan}."
 
 
+SAFETY_PAGE = f"https://github.com/{UP.GITHUB_REPO}/blob/main/SECURITY.md"
+WORKFLOW = ".github/workflows/build-exe.yml"                      # what builds and publishes our files, and has GitHub sign a record of it
+LAST_WITHOUT_RECORD = "0.31.0"                                    # it does that since the version after this one
+
+
+def by_hand(edition, version, platform=sys.platform, packed=None):
+    """How to check the download without this app, step by step, for somebody who never used a command window."""
+    packed = getattr(sys, "frozen", False) if packed is None else packed
+    home, windows = UP.home(platform, packed), platform.startswith("win")
+    name = UP.exe_name(edition, platform) if packed else f"RollsOfExile-{'Safe-' if edition == 'safe' else ''}{version}.zip"
+    command = "Get-FileHash" if windows else "shasum -a 256" if platform == "darwin" else "sha256sum"
+    steps = [f"Open github.com/{home}/releases yourself and find version {version}. The number of each file is there (sha256).",
+             ("Press the Windows key, type PowerShell and press Enter." if windows else "Open the Terminal.") + " A window opens where you can type.",
+             f"Type {command} and a space. Then drag the file you downloaded{f' ({name})' if name else ''} from its folder into that window and press Enter.",
+             "Compare the long number it shows with the one on GitHub. Capital letters don't matter. One other letter or number, and it isn't our file."]
+    if home == UP.GITHUB_REPO:                                      # the project for Linux and Mac has no records
+        steps.append(f"If you have GitHub's own tool (cli.github.com): gh attestation verify {name} -R {home} also checks the signature, and that our build made the file.")
+    return steps
+
+
 def _url(version, name, repo=UP.GITHUB_REPO):
     return f"https://github.com/{repo}/releases/download/v{version}/{name}"
 
@@ -147,6 +171,53 @@ def _checksum(version, name, get, repo=UP.GITHUB_REPO):
     if not re.fullmatch(r"[0-9a-f]{64}", word):
         raise ValueError("GitHub's answer isn't a checksum")
     return word
+
+
+def _says(row, sha, repo):
+    """What one entry of GitHub's list is: see _record."""
+    if row.get("initiator", "user") != "user":
+        return ""                                                 # GitHub's own note about a release that can't be changed any more: not about who built the file
+    try:
+        said = json.loads(base64.b64decode(row["bundle"]["dsseEnvelope"]["payload"]))
+        flow = said["predicate"]["buildDefinition"]["externalParameters"]["workflow"]
+        files = {s["digest"].get("sha256") for s in said["subject"]}
+        kind, project, path = said["predicateType"], flow["repository"].lower(), flow["path"]
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return "there"
+    fits = sha in files and kind.startswith("https://slsa.dev/provenance/") and project == f"https://github.com/{repo}".lower() and path == WORKFLOW
+    return "ours" if fits else "other"
+
+
+def _record(sha, repo, get):
+    """What GitHub has in its list of signed build records for this file in our project: "ours" (it names this file, this project and its build), "there" (there is one, but the answer only
+    has an address of it on another site, where the app doesn't go), "other" (it is about something else) or "" (none). Nobody checks the signature here. Raises without an answer."""
+    try:
+        with get(f"https://api.github.com/repos/{repo}/attestations/sha256:{sha}?predicate_type=provenance") as r:
+            rows = json.loads(r.read(8_000_000).decode("utf-8"))["attestations"]
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return ""
+        raise
+    found = {_says(row, sha, repo) for row in rows}
+    return next((x for x in ("ours", "there", "other") if x in found), "")
+
+
+def _with_record(name, version, sha, repo, get):
+    """The answer for a file that matches its release: is there a signed record, too?"""
+    try:
+        record = _record(sha, repo, get)
+    except Exception as e:
+        why = "GitHub answers only so many questions an hour. Try again later." if isinstance(e, urllib.error.HTTPError) and e.code in (403, 429) else f"{e}"
+        return "unknown", f"This copy matches the one on GitHub ({name}, version {version}). Whether GitHub also has a signed record of it couldn't be checked: {why}"
+    real = f"This is the real {name}, version {version}: it matches the one on GitHub exactly."
+    if record == "ours":
+        return "real", f"{real} GitHub also has a signed record that our own build made it. The app doesn't check the signature: the last step below does."
+    if record == "there":
+        return "real", f"{real} GitHub also has a signed record of where it was built. The app only sees that there is one, it doesn't check it: the last step below does."
+    if record == "" and not UP.is_newer(version, LAST_WITHOUT_RECORD):
+        return "real", f"{real} There's no signed record of where it was built, and that's nothing to worry about: up to {LAST_WITHOUT_RECORD} no version has one."
+    odd = "its signed record on GitHub is about something else" if record else f"GitHub has no signed record of it, and every version after {LAST_WITHOUT_RECORD} should have one"
+    return "unknown", f"This is the same {name} as on the release page of version {version}. But {odd}. Better wait with it, and tell us: github.com/{repo}/issues"
 
 
 def _why(e, version):
@@ -174,6 +245,9 @@ def check_exe(path, version, edition="full", get=None, platform=sys.platform):
     except Exception as e:
         return "unknown", _why(e, version)
     if mine == want:
+        repo = UP.home(platform, True)
+        if repo == UP.GITHUB_REPO:
+            return _with_record(name, version, mine, repo, get or UP._get)
         return "real", f"This is the real {name}, version {version}: it matches the one on GitHub exactly."
     return "changed", f"This is NOT the {name} from GitHub. {AGAIN}"
 
