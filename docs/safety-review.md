@@ -1,28 +1,49 @@
-# Safety review of Rolls of Exile [fill in: the version, only the number]
+# Safety review of Rolls of Exile 0.32.0
 
-**This is the empty form: no version has a review here yet.** Versions up to 0.31.1 came out without one. From the next version on, this page is written anew for
-each version, and the release isn't built without it.
-
-- **Commits:** [fill in: v(last released)...v(this one), with the link https://github.com/Tooshort14/RollsOfExile/compare/...]
-- **Reviewed commit:** `[fill in: all 40 characters]`
-- **Date:** [fill in]
-- **Who did it:** an AI agent (Claude) that didn't write the changes. It read every change since the last version before it came out. This is not an independent audit by a person,
+- **Commits:** [v0.31.1...v0.32.0](https://github.com/Tooshort14/RollsOfExile/compare/v0.31.1...v0.32.0)
+- **Reviewed commit:** `807ec96718e2ea31552a9e11ffaba0359b2d00cf`
+- **Date:** December 31, 2026
+- **Who did it:** an AI agent (Claude) that didn't write the changes. It read every change to the program since the last version before it came out. This is not an independent audit by a person,
   and the changes were written with the same kind of AI, so both can miss the same thing. It says what was looked at, not that nothing bad can happen.
 
 ## What was looked for
 
-- **What leaves your PC:** [fill in: every address in the code against the list on the "Is it safe?" page and in SECURITY.md; how it was checked]
-- **Is what we say true?** [fill in: "Is it safe?", SECURITY.md and the README after these changes]
-- **Safe never presses, clicks or moves the mouse:** [fill in: the test, and each new call that was followed]
-- **Words from outside** (items, names, build files, links, answers of websites) **can't become a command, a file path or a program:** [fill in]
-- **Updates:** [fill in: only from our releases, only after a click, only with the right checksum]
-- **What the download is built from:** [fill in: new or changed libraries and GitHub tools, all of them fixed to one exact version]
-- **Private things:** [fill in: no keys, names or addresses of anybody in the changes]
+- **What leaves your PC:** a test compares every website in the code with the list on the "Is it safe?" page and in [SECURITY.md](../SECURITY.md), and it passes. No website is new. Two things are asked for the first
+  time: the Craft planner looks on the trade site for half-done items by itself after "Find routes", and "Check my copy" asks GitHub for the signed record of your file. Both are on the list.
+- **Is what we say true?** SECURITY.md is new. It was compared with the code, and so were the changed parts of "Is it safe?" and the README. Three sentences left something out. They are fixed (see below).
+- **Safe never presses, clicks or moves the mouse:** the test for that passes. Safe has a Tablets page now, so each of its buttons was followed through the code, and so was the new box in the Craft planner. None of
+  them leads to a click, a key press, a mouse move or a look at the screen. The Tablets page reads what you copied once for each time you press the copy keys, and only while it is open.
+- **Words from outside** (items, names, build files, links, answers of websites) **can't become a command, a file path or a program:** item texts, links, build codes and GitHub answers made to cause harm were given to
+  the new code. Nothing in them was run, and no link left the trade site. Item texts are only shown and read as text.
+- **Updates:** that part of the app didn't change. A new version only comes from our releases, only after a click, and only with the right checksum. The tests for that pass.
+- **What the download is built from:** the app's libraries didn't change. Each has one exact version and checksum. The GitHub tools that build and publish are fixed to one exact commit each. The job that builds
+  can't publish, and the one that publishes builds nothing. A change that a stranger suggests gets no secret and can't publish anything.
+- **Private things:** all changes and their messages were searched for keys, mail addresses, folders with a user's name and the names of players who don't want to be named. Nothing found. The two new pictures show
+  made-up items.
 
 ## Found and fixed
 
-[fill in: each finding in a sentence: what could have happened, and the commit that fixed it. Nothing found: say that. Found and left as it is: say that, too, and why]
+This review found these. All were fixed in commit 749f195, and checked again after that:
+
+- We said that Full looks at the screen only for Fast mode and your Omens. In this version it also looks at your stash or inventory to skip empty cells. No picture is kept or sent, but you have to know it. Both pages say so now.
+- The list of what the trade site is told left out the Craft planner, the rarity and the item level. SECURITY.md also didn't say that an update starts a small Windows script.
+- Something could have been changed after this review without anybody noticing. Now the release stops when anything but this page and our notes (the folder `claude`) is different from the commit named above.
+- The programs could be downloaded from the build's own page on GitHub before the virus scan was done. Now they are only kept there when a step fails, for three days, so that we can look at them.
+- GitHub's automatic list of changes could have put other people's words on the release page. It's off.
+
+Found before this review and fixed in commit 76618e8: a build code made on purpose could fill your PC's memory. It was tried again here in five ways, and the app refused all of them.
+
+Found and left as it is:
+
+- An item text with tens of thousands of brackets would make the app hang for some seconds. Only the trade site itself could send one, not a seller.
+- The check for changes after this review trusts the commit named above. Somebody who may change our project could write another one there. Nobody else can.
 
 ## What couldn't be checked
 
-[fill in: what wasn't tried in the game or on a real Windows PC, what was only read, which libraries nobody here has read]
+- Nothing was tried in the game or on a real Windows PC. The tests ran on Linux with stand-ins for the game, the mouse and the websites. That includes how Full tells empty cells apart.
+- By our notes, the new way to build and publish runs on GitHub for the first time with this version. Here the virus scan, the signed record and what "Check my copy" says about one were only read and tried with
+  made-up answers.
+- Whether the GitHub tools' fixed commits really are the versions written beside them. They weren't looked up.
+- What is set on GitHub itself, like who may change the project.
+- The code of the libraries and the GitHub tools wasn't read in this review.
+- The costs and chances: that's a check of its own. The tests themselves were only skimmed.
