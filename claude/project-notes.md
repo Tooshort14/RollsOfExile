@@ -1629,7 +1629,16 @@ and 16 Strength and 56 Dexterity, which the build file doesn't say anywhere.
   blue tablet keeps its number after Regal and Exalted Orb (`raised`), a cell that had a tablet is read again before it counts as empty, prices older than three days mark nothing, and after Stop the page says how many clicks
   nobody looked at (`Sweeper.unread`), and "?" for what is only counted at the end. A rare one with four that reaches only the number for blue ones is "blue" in `unsure`: at the next Start nobody can see if a Regal or an Alchemy
   made it. An Alchemy that can't make a good one with these marks isn't used (`_hope`). The price check of an Overseer Tablet tells its own Strongboxes, Shrines, Essences and Spirits by the name in front (`TR.OVERSEER`).
-- Tests: smoke_rounds (the rules, with a game that misses clicks), smoke_tablets (the pages and whole runs), window_tablets.
+- *Empty cells* (30 Dec 2026, after 0.31.0; `poe2_look.py`, `App._each_look`, used by `_OrbHands.each`): the app reads as always until four cells gave nothing and look the same on one picture of the grid, then passes
+  over the ones that look like them. At the end it copies some of those after all (3 to 12, the least alike first), and a second picture has to show all of them unchanged. One item among them, or no item read at all: everything is
+  copied, and the look is off for the rest of the run. A cell that gave nothing but doesn't look empty is copied again, up to twice: in the simulated game that hangs, 0 of 7,500 tablets were missed instead of 28, and 0 of
+  1,789 uniques instead of 7. A full tab takes no picture. Reading in the simulated game: 9 tablets in 60 cells 26 → 8 s, 60 in 144 53 → 22 s, 100 rings in a quad tab 229 → 36 s.
+  Tried on 312 real screenshots of the inventory (about 70 different ones) and 13 of stash tabs (3440x1440, most of them small JPGs), and on five of them darker, brighter and washed out: no item was passed over. Behind every item the game fills the cell
+  in blue (red: can't be used), also when a search greys it out. **Not known:** one item drawn exactly like an empty cell is only found when it is among the copied ones; none was seen. **Not tried in the game:** the look itself,
+  HDR, other resolutions, a quad tab in full size. The log says how many cells weren't read.
+  The other pages that read cells (`_sc_run`, `_wr_run`, `_ta_run`, `_bn_read_run`, `_pl_cells`) still use `_each`. Those that copy with `quick=True` need `_each_look` instead, and a test each. `_pl_cells` reads its first item
+  with three tries: that one has to become quick first.
+- Tests: smoke_rounds (the rules, with a game that misses clicks), smoke_tablets (the pages and whole runs, also with made-up pictures and a slow game), smoke_look (which cells are empty; the pictures: paint_cells), window_tablets.
 
 **The trade site without a login** (measured 29 Dec 2026): it refuses a search that costs more than 50: "Query is too complex ... Logging in will increase this limit". Four days earlier far larger ones went through.
 What a search costs: 10, +5 for the base's name, +5 if there are filters and 5 for each group and each filter, +5 if there are stats and 5 for each group and each stat, +5 for a group with a value (`TR.cost`,

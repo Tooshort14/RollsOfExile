@@ -69,6 +69,7 @@ import poe2_setcheck as FT
 import poe2_rounds as RO
 import poe2_tablets as TB
 import poe2_chance as OC
+import poe2_look as LO
 
 # Game input. Missing libraries leave the window usable and say what to do.
 INPUT_ERROR = None
@@ -342,6 +343,8 @@ class _Looks:
         self.mixed = self.told = False                    # two different answers to one question; the player knows that the game is slow
         self.odd = self.prompt = 0                        # odd changes of the clipboard; quick answers in a row
         self.again = set()                                # spots that may only have looked empty
+        self.said, self.skip = {}, None                   # {spot: did it hold something?} since _each_look gave out its last cell; the spot it passes over now
+        self.blind = self.seen = False                    # the screen doesn't tell which cells are empty here; the player knows that some weren't read
 
 
 class _Elsewhere(Exception):
@@ -19233,6 +19236,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         if SAFE:
             raise RuntimeError("The Safe edition never clicks or presses keys.")
         k, spot, tries = cfg.setdefault("looks", _Looks()), (x, y), 1 if quick else 3
+        if quick and k.skip == spot:
+            return ""
+        k.said[spot] = False
         if quick and not k.read and k.doubt < self.DOUBT and (VO.game_in_front() or not IS_WIN):       # Ctrl+C is something else elsewhere
             tries, k.doubt = 2, k.doubt + 1
         pyautogui.moveTo(x, y)
@@ -19246,7 +19252,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 break
         if not text:
             return ""
-        k.read = True
+        k.read = k.said[spot] = True
         k.again.discard(spot)
         k.open = [(t, at, text if at == spot else known) for t, at, known in k.open]        # what is still to come from here is this text
         english = self._tr(text)
@@ -19387,6 +19393,42 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             if not now:
                 return
             self._sleep(max(0, k.asked + self.LATEST - self._clock()))         # the game may still be hanging
+
+    def _each_look(self, cfg, cells, spot=lambda cell: tuple(cell[-2:])):
+        """_each for a grid with many empty cells: those that clearly look like the empty ones read so far aren't copied (poe2_look). The page gets every cell all the same: for one of those a
+        quick _copy_at says "" at once. When the look turns out wrong they come once more, to be read, the way late answers do in _each."""
+        order, k = list(cells), cfg.setdefault("looks", _Looks())
+        if k.blind:
+            yield from self._each(cfg, order, spot)
+            return
+        look, n = LO.Look({cell: spot(cell) for cell in order}, FM.screen), 0
+
+        def one(cell):
+            k.said = {}
+            yield cell
+            if spot(cell) in k.said:                      # else the page didn't need a look at it
+                look.read(cell, k.said[spot(cell)])
+        try:
+            for cell in self._each(cfg, order, spot):
+                n += 1
+                if not look.passes(cell):
+                    yield from one(cell)
+                if n == len(order):                       # the last one so far: what was passed over, then what is copied to be sure. _each goes on with what is added here
+                    try:
+                        for cell in look.passed if not look.stage else ():
+                            k.skip = tuple(spot(cell))
+                            yield cell
+                    finally:
+                        k.skip = None
+                    order.extend(look.more(k.read))
+            for cell in self._each(cfg, look.rest(), spot):
+                yield from one(cell)
+        finally:
+            look.close()
+        k.blind = look.wrong
+        if look.words() and (look.wrong or not k.seen):
+            k.seen = True
+            self.q.put(("log", look.words(), MUTED))
 
     def _cant_read(self, *what):
         return cant_read(self.__dict__.get("_item_lang", ""), *what)
@@ -21536,7 +21578,7 @@ class _OrbHands:
         return self.app._wait_if_paused()
 
     def each(self, cells, spot):
-        return self.app._each(self.cfg, cells, spot)
+        return self.app._each_look(self.cfg, cells, spot)
 
     def copy(self, spot, sure=False):
         """sure: three tries, and once more when a late answer from another cell is possible."""

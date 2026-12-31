@@ -1,8 +1,10 @@
 # The Tablets page and the Orb of Chance page with a stubbed window and a fake game: what the pages keep and show, and whole runs with the app's own clicks, copies and Shift.
 # The rules themselves are tested in smoke_rounds.py. Run: python tests/smoke_tablets.py
-import json, os, queue, random, re, time
+import json, os, queue, random, re, sys, time
+from collections import Counter
 __file__ = os.path.join(os.path.dirname(os.path.abspath(__file__)), "smoke_chaos.py")
 exec(open(__file__).read().split("a=m.App()")[0])
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import poe2_rounds as RO, poe2_tablets as TB, poe2_chance as CH, poe2_tools as TL, poe2_affixes as AX
 body = open(os.path.join(os.path.dirname(__file__), "smoke_rounds.py"), encoding="utf-8").read()
 ok = 0
@@ -21,6 +23,7 @@ def nap(ms):
     if a.stop_event.is_set(): raise m._Stopped()
     now["t"] += ms
 a._sleep = nap; a._clock = lambda: now["t"]
+m.FM.screen = lambda: None                                    # never the real screen of the PC this runs on
 m.time.sleep, old_sleep = (lambda s: None), m.time.sleep
 
 rng = random.Random(3)
@@ -219,6 +222,90 @@ check(not a._orb_words("ch"), ("stopped in the middle: how many are left isn't k
 a.vars["dry_run"].set(True); a._ch_changed(); end, msgs = press("ch", game); show(msgs); end, msgs = press("ch", game); check(end[0] == "DRY RUN DONE" and game.n <= 7 and not game.rights > 3, end); a.vars["dry_run"].set(False)
 items, own = full(3, lambda: White(rarity="Rare", name="Doom Loop")); a._ch_changed(); end, msgs = press("ch", Screen(items, stacks(mine), own)); show(msgs); check(not a.ch_items and any("NOTHING FOR IT" in x for x in a.said[-3:]), a.said[-3:])
 check(a._orb_grid("ch").selected("inventory") is a.cho_cells["inventory"], "the orbs' own grid")
+
+# ---------------------------------------------------------------- empty cells: the look at the screen first (poe2_look). The rules are in smoke_look.py, here the pages use it
+from paint_cells import Panel
+class Drawn(Panel):
+    """The tab as the fake game has it at this moment. odd: {spot: how it's drawn} of items that don't look like one."""
+    def __init__(s, area, odd=None, **k):
+        g = {c: tuple(p) for c, p in grid(area, {(r, c) for r in range(m.TA_GRIDS[area][1]) for c in range(m.TA_GRIDS[area][0])}).items()}; cols, rows = m.TA_GRIDS[area]
+        super().__init__(*g[(0, 0)], (g[(0, cols - 1)][0] - g[(0, 0)][0]) / (cols - 1), cols, rows, **k); s.spots, s.odd = g, odd or {}
+    def grab(s, box):
+        s.items.clear(); now["t"] += 17
+        s.items.update({c: s.odd.get(p, "item") for c, p in s.spots.items() if GAME.items.get(GAME.own.get(p, p)) or GAME.stacks.get(p, [0, 0])[1] > 0}); return super().grab(box)
+def looks(panel):
+    """Runs from here on see this tab. None: they see nothing, as before poe2_look."""
+    m.FM.screen = lambda: panel and panel.grab
+def timed(kind, area, make, odd=None, blind=False):
+    """(seconds as the app counts them, copies, the panel, what press gave) of a run. make() -> the game."""
+    global copies
+    game, panel, copies, start = make(), Drawn(area, odd), 0, now["t"]; looks(None if blind else panel)
+    end, msgs = press(kind, game); looks(None); return (now["t"] - start) / 1000, copies, panel, end, msgs, game
+copies, send = 0, m.send_copy
+def counted(*x, **k):
+    global copies
+    copies += 1; send(*x, **k)
+m.send_copy = counted; about = lambda msgs, words: [x[1] for x in msgs if x[0] == "log" and words in x[1]]
+# 9 tablets among 60 cells of the inventory, in the game 27 of 40 seconds for the empty ones (30 Dec 2026)
+a.vars["tb_mode"].set("inventory"); a.vars["tb_orbs"].set("currency"); a.tb_cells["inventory"] = {(r, c) for r in range(5) for c in range(12)}; bag = list(grid("inventory", a.tb_cells["inventory"]).values())
+currency = {(50 + 40 * i, 300): [RO.ORBS[k], 500] for i, k in enumerate(RO.TABLET)}
+def nine(at=tuple(range(9))): return lambda: (rng.seed(4), Screen({bag[i]: Tab() for i in at}, currency))[1]
+for at in (range(9), (0, 5, 13, 22, 30, 31, 44, 58, 59), range(51, 60), [12 * (i // 2) + 6 + i % 2 for i in range(9)]):
+    before, n0, _p, _e, _m, _g = timed("tb", "inventory", nine(at), blind=True); after, n1, panel, end, msgs, game = timed("tb", "inventory", nine(at))
+    check(end[0] == "DONE" and len(game.items) == 9 and all(len(t.mods) == 4 for t in game.items.values()) and panel.grabs == 2 and n1 < n0 - 35 and after < before - 14, ("quicker, and every tablet is done", list(at), before, after, n0, n1, end))
+    check(len(about(msgs, "looked empty")) == 1 and [x for x in msgs if x[0] == "wcell_tb"] and {x[1:3] for x in msgs if x[0] == "wcell_tb" and x[3] == "empty"} == {(i // 12, i % 12) for i in range(60) if i not in at}, "the page shows them as empty, the log says it once")
+full_bag = lambda: (rng.seed(4), Screen({s: Tab() for s in bag}, currency))[1]
+before, n0, *_r = timed("tb", "inventory", full_bag, blind=True); after, n1, panel, end, msgs, game = timed("tb", "inventory", full_bag); check(abs(before - after) < .5 and n0 == n1 and not panel.grabs, ("a full one: not even a picture", before, after, panel.grabs))
+# a tablet that looks empty: the first one that is found so, and the look is off for the whole run
+for hidden in (bag[3], bag[20]):
+    odd = {bag[i]: "none" for i in range(9)} if hidden == bag[3] else {hidden: "faint"}; at = range(9) if hidden == bag[3] else (0, 1, 2, 3, 20, 30, 40, 50)
+    _t, n, panel, end, msgs, game = timed("tb", "inventory", nine(at), odd); check(end[0] == "DONE" and all(len(t.mods) == 4 for t in game.items.values()) and n > 60, ("none is missed", end, n, [len(t.mods) for t in game.items.values()]))
+    check(panel.grabs <= 2 and (len(about(msgs, "every cell was read")) == 1 or hidden == bag[3]), ("off for this run", panel.grabs, about(msgs, "cell")))
+# Pause while it reads: tablets he puts into cells that were passed over already are found
+def put(): GAME.items.update({bag[i]: Tab() for i in (25, 38, 59)})
+game = nine()(); panel = Drawn("inventory"); looks(panel); shown = panel.grab; panel.grab = lambda box: (shown(box), put() if panel.grabs == 1 else None)[0]; end, msgs = press("tb", game); looks(None)
+check(end[0] == "DONE" and len(game.items) == 12 and all(len(t.mods) == 4 for t in game.items.values()), ("tablets that came after the first picture", end, len(game.items)))
+# Orb of Chance: belts in a stash tab, then the orbs. Read afterwards: those that are gone aren't copied one by one, and every unique is counted
+mine = orbs(chance=[10] * 12); a.cho_cells["inventory"] = set(mine); a.vars["ch_mode"].set("stash"); a.vars["ch_size"].set("belts"); a.vars["ch_max"].set(100); a.ch_cells["stash"] = {(r, c) for r in range(12) for c in range(12)}
+def belts(hits):
+    at = grid("stash", a.ch_cells["stash"]); here = [(i // 6, 2 * (i % 6)) for i in range(30)]
+    return Screen({at[c]: White() for c in here}, stacks(mine), {at[(r, c + 1)]: at[(r, c)] for r, c in here}, hit=lambda n: n in hits)
+for hits in ((), (1,), (30,), (7, 8, 19), range(1, 31, 2), range(1, 31)):
+    spent = {}
+    for blind in (True, False):
+        a._ch_changed(); game = belts(hits); looks(None if blind else Drawn("stash")); copies, start = 0, now["t"]; end, msgs = press("ch", game); show(msgs); check(len(a.ch_items) == 30, ("all belts", hits, blind, len(a.ch_items)))
+        end, msgs = press("ch", game); show(msgs); looks(None); spent[blind] = (now["t"] - start) / 1000
+        check(end[0] == "DONE" and game.n == 30 and (a.ch_stats["hits"], a.ch_stats["gone"]) == (len(hits), 30 - len(hits)) and len(game.items) == len(hits), ("every unique is counted", hits, blind, end, a.ch_stats))
+    check(spent[False] < spent[True] - (28 if len(hits) < 9 else 20), ("quicker", hits, spent))
+# rings in a quad tab, and the search for the orbs
+a.vars["ch_mode"].set("quad"); a.vars["ch_size"].set("small"); room = list(grid("quad", a.ch_cells["quad"]).values()); ring = lambda n: (lambda: Screen({s: White("Gold Ring", "Rings") for s in rng.sample(room, n)}, stacks(mine)))
+rng.seed(8); a._ch_changed(); after, n1, panel, end, msgs, game = timed("ch", "quad", ring(100)); show(msgs); check(len(a.ch_items) == 100 and n1 < 260 and after < 80, ("100 rings among 576 cells", len(a.ch_items), n1, after))
+game = Screen({}, stacks(orbs(chance=[10] * 9))); looks(Drawn("inventory")); copies = 0; find("ch", game); looks(None); check(len(a.cho_cells["inventory"]) == 9 and copies < 32 and "90 Orbs of Chance" in a._orb_words("ch"), ("Find my orbs", copies, a._orb_words("ch")))
+# a game that hangs now and then answers late, and some answers get lost: without the look a few items are missed then (28 of 7,500 in 700 runs, 7 of 1,789 uniques). With it none is: a cell that
+# gave nothing but doesn't look empty is asked again
+class Hangs(Screen):
+    """Answers come late in some moments: hangs [(from, to)] in ms from the start."""
+    def __init__(s, *x, hangs=(), **k): super().__init__(*x, **k); s.hangs, s.zero, s.due = hangs, now["t"], []
+    def down(s, k):
+        old, clip["t"] = clip["t"], ""; super().down(k); said, clip["t"] = clip["t"], old
+        if said: t = now["t"] - s.zero; s.due.append((now["t"] + max([z - t for a_, z in s.hangs if a_ <= t < z], default=0), said))
+def late_nap(ms):
+    nap(ms)
+    for x in [x for x in getattr(GAME, "due", ()) if x[0] <= now["t"]]: GAME.due.remove(x); clip["t"] = x[1]
+def slow_game(items, own=None):
+    """The hands of a run in a game that hangs."""
+    global GAME
+    looks(Drawn("inventory")); GAME = Hangs(items, {}, own=own, hangs=hang); clip["t"] = ""; heard(); a.stop_event.clear(); cfg = dict(a._waits(), page="tb", held=True, gap=.2, looks=m._Looks()); return m._OrbHands(a, cfg)
+a._sleep, cells, quiet = late_nap, {(i // 12, i % 12): bag[i] for i in range(60)}, lambda *x: None; Gold = lambda *x: White("Gold Ring", "Rings", *x)
+for seed in list(range(20)) + [95, 134, 148, 171, 223, 279, 322]:
+    rng.seed(seed); at, belts_at, uni = (rng.sample(x, rng.choice(n)) for x, n in ((sorted(cells), (3, 9, 20)), ([c for c in cells if c[1] % 2 == 0], (3, 9, 15)), (sorted(cells), (1, 3, 10))))
+    hang = [(t, t + rng.randint(200, 1500)) for t in sorted(rng.randint(0, 20000) for _ in range(rng.choice((1, 2, 4))))]
+    run = TB.Run(slow_game({cells[c]: Tab() for c in at}), WT, cells, {}, {}, dict(need=1, need_rare=1), quiet); run.scan(cells); check(set(run.things) == set(at), ("every tablet", seed, set(at) ^ set(run.things)))
+    got = CH.Run(slow_game({cells[c]: White() for c in belts_at}, {cells[(r, c + 1)]: cells[(r, c)] for r, c in belts_at}), cells, {}, "belts", 100, quiet).read(); check(sorted(x.cells[0] for x in got) == sorted(belts_at), ("every belt once", seed))
+    hands = slow_game({cells[c]: Gold("Unique", "Ventor's Gamble") for c in uni}); hands.cfg["looks"].read = True; run = CH.Run(hands, cells, {}, "small", 100, quiet)
+    run._came_out([CH.Item([c], cells[c], Gold().text(), "Gold Ring") for c in cells]); check((run.stats["hits"], run.stats["gone"]) == (len(uni), 60 - len(uni)), ("every unique", seed, run.stats))
+a._sleep = nap; looks(None); m.send_copy = send
+a.vars["ch_size"].set("belts"); a.cho_cells["inventory"] = set(mine)
 
 # ---------------------------------------------------------------- what can go wrong in the middle
 class NoShift(Screen):
