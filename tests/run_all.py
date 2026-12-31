@@ -8,6 +8,7 @@ import importlib.util
 import os
 import subprocess
 import sys
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -19,11 +20,19 @@ LONG = ("smoke_upgrades.py", "smoke_myregex.py", "smoke_engine.py", "smoke_fast.
 def run(path):
     start = time.time()
     env = dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8", PYTHONDONTWRITEBYTECODE="1")
-    try:
-        p = subprocess.run([sys.executable, path], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=600)
-        ok, out = p.returncode == 0, p.stdout.decode("utf-8", "replace")
-    except subprocess.TimeoutExpired:
-        ok, out = False, "took longer than 10 minutes"
+    with tempfile.TemporaryFile() as said:                          # a file, not a pipe: a program the test left running would keep a pipe open, and this would wait for it
+        p = subprocess.Popen([sys.executable, path], env=env, stdout=said, stderr=subprocess.STDOUT)
+        try:
+            late = p.wait(timeout=600) is None
+        except subprocess.TimeoutExpired:
+            late = True
+            p.kill()
+            p.wait()
+        said.seek(0)
+        out = said.read().decode("utf-8", "replace") + ("\ntook longer than 10 minutes" if late else "")
+    ok = p.returncode == 0 and not late
+    if os.environ.get("GITHUB_ACTIONS"):                           # far away: if the machine is stopped before the end, this is all there is to see
+        print("ok  " if ok else "FAIL", os.path.basename(path), f"{time.time() - start:.0f}s", flush=True)
     return os.path.basename(path), ok, time.time() - start, out
 
 

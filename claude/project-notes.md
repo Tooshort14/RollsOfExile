@@ -1282,6 +1282,9 @@ Found with it on the first day: the letter for the little arrow is tiny on Windo
 First trial of 0.32.0 (31 Dec 2026, 58b3382): five tests failed, each because of the test itself. Traps on Windows: files come with \r\n (compare after `.replace("\r\n", "\n")`), Tk 8.6.15 calls the arrows
 "Spinbox.uparrow", and the limits of 400 and 200 seconds count from before the slow craft calculation (15 s each time). Defender called both zips clean, and the updater test passed in every folder. A failed run does
 end as "cancelled" (seen). Before a push: `git clone -c core.autocrlf=true -c core.eol=crlf . FOLDER` and the text tests there show the first trap without Windows.
+Second trial (f9c03a5): everything green but two. Tk's own letters on Windows don't grow with `tk scaling` (`own_screen.grow` does it now), and "Every test" ran into the 30 minutes of its job: one test got stuck,
+nobody knows which, because `run_all.py` only spoke at the end. Now it names each test as it finishes, doesn't wait for programs a test left running, and the job has 45 minutes. Release builds run the
+same tests: **don't release before "Every test" is green there.**
 
 Which builds gain from more than 75% (24 Dec 2026, from the data of Path of Building 0.27.0 and the app's mod data): Smith of Kitava (Forged in Flame: modifiers to maximum fire
 resistance also count for cold and lightning) and Acolyte of Chayula (+10% to maximum chaos resistance); anybody with a shield, jewels or the passives in

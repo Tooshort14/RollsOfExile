@@ -26,6 +26,7 @@ def no_net(*a, **k):
 
 
 urllib.request.urlopen = no_net
+import own_screen
 import poe2_roller as m
 
 SCALE = [1.0]
@@ -38,7 +39,7 @@ AS_ON_WINDOWS = {"Label.borderWidth": 2, "Button.borderWidth": 2, "Button.padX":
 
 def scaled(self, *a, **k):
     made(self, *a, **k)
-    self.tk.call("tk", "scaling", 96 / 72 * SCALE[0])          # what Windows' display setting does
+    own_screen.grow(self, SCALE[0])                            # what Windows' display setting does
     if sys.platform != "win32":
         for name, edge in AS_ON_WINDOWS.items():
             self.option_add("*" + name, edge, "widgetDefault")

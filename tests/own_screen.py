@@ -25,13 +25,27 @@ def before(size):
 TEXT = float(os.environ.get("TEXT_SIZE") or 1)          # 1.25 or 1.5: as where Windows shows text larger (Settings > Display > Scale)
 
 
+LETTERS = {}
+
+
+def grow(window, much):
+    """Windows' display setting on a window that has just been made. On Windows Tk's own letters (a number box, an entry) stay as large as they were when only the
+    scaling changes; where somebody really has it at 150% they are larger from the start (Tk 8.6.15, 31 Dec 2026)."""
+    names = ("TkDefaultFont", "TkTextFont", "TkFixedFont", "TkMenuFont", "TkHeadingFont", "TkCaptionFont", "TkSmallCaptionFont", "TkIconFont", "TkTooltipFont")
+    if sys.platform == "win32" and not LETTERS:                          # the first window says how high they are at 100%: later ones start with the scaling of the one before
+        LETTERS.update({n: abs(int(window.tk.call("font", "configure", n, "-size"))) * float(window.tk.call("tk", "scaling")) for n in names})
+    window.tk.call("tk", "scaling", 96 / 72 * much)
+    for n, pixels in LETTERS.items():
+        window.tk.call("font", "configure", n, "-size", -round(pixels * much))
+
+
 def larger_text(tk):
     """Before the window opens: what Windows' display setting does. Nothing at 100%."""
     made = tk.Tk.__init__
 
     def scaled(self, *a, **k):
         made(self, *a, **k)
-        self.tk.call("tk", "scaling", 96 / 72 * TEXT)
+        grow(self, TEXT)
     if TEXT != 1:
         tk.Tk.__init__ = scaled
 
