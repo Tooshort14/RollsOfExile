@@ -5,6 +5,7 @@ import json
 import os
 import re
 import time
+import urllib.error
 import urllib.parse
 
 import poe2_trade as TR
@@ -165,7 +166,7 @@ def own_amount(price, currency):
 
 
 def _like_it(client, query, league, n=10):
-    """(total, what the site has of the first n). When it finds "any 5 of these 6" too large, 5 fixed ones are a smaller question: all but the commonest. That finds some of the same listings, never others."""
+    """(total, what the site has of the first n). When it finds "any 5 of these 6" too large, 5 fixed ones are a smaller question: all but the commonest. That finds some of the same listings, never others: the total is then a TR.AtLeast."""
     try:
         return client.entries(query, league, n)
     except TR.TooComplex:
@@ -178,7 +179,8 @@ def _like_it(client, query, league, n=10):
             fixed += TR.rarest(g["filters"])[:int(g["value"]["min"])]
         else:
             fixed += g["filters"]
-    return client.entries(dict(query, query=dict(query["query"], stats=[{"type": "and", "filters": fixed}])), league, n)
+    total, got = client.entries(dict(query, query=dict(query["query"], stats=[{"type": "and", "filters": fixed}])), league, n)
+    return TR.AtLeast(total), got
 
 
 def market(client, row, league, conv, account="", pct=85, odd=None):
@@ -189,16 +191,19 @@ def market(client, row, league, conv, account="", pct=85, odd=None):
     ENOUGH sellers.
     conv None: there is no rate to convert with. Then only listings in the row's own currency are compared, min and low are in that currency, "own" names
     it, and odd has the others.
-    TR.TooComplex: the site takes no search from an app without a login that would tell. Nothing is known then, which isn't the same as nobody selling one."""
+    TR.TooComplex: the site takes no search from an app without a login that would tell. Nothing is known then, which isn't the same as nobody selling one. And a worse one is only
+    looked at when it's sure that there are too few like his: what those cost isn't his price."""
     mine = str(row.get("currency") or "").lower()
     me = (account or "").strip().lower()
     best = None
     for label, q in compare_queries(row, pct):
         try:
             total, got = _like_it(client, TR.one_per_seller(q), league)
-        except TR.TooComplex:
-            if best is None:                     # what a worse one costs says nothing about his when nobody knows what one like his costs
+        except (TR.TooComplex, urllib.error.HTTPError) as e:
+            if getattr(e, "code", 400) != 400:                                     # the site has trouble of its own
                 raise
+            if best is None:                                                       # this question it refuses: a stat it doesn't know, for one
+                raise TR.TooComplex("Query is too complex.") from None
             break
         vals, raw, seen = [], [], set()
         if odd is not None:
@@ -222,6 +227,10 @@ def market(client, row, league, conv, account="", pct=85, odd=None):
             if conv is None:
                 best["own"] = mine
         if (summ["n"] if summ else 0) >= ENOUGH or conv is None and len(raw) >= ENOUGH:
+            break
+        if isinstance(total, TR.AtLeast) or total > len(got):                  # there are more that it hasn't seen
+            if best is None and not raw:
+                raise TR.TooComplex("Query is too complex.")
             break
     return best
 
@@ -302,7 +311,7 @@ class ShopState:
         if self.path and os.path.exists(self.path):
             try:
                 d = json.load(open(self.path, encoding="utf-8"))
-                self.seen, self.markets, self.pinged = d.get("seen", {}), {**d.get("markets", {}), **d.get("markets_own", {})}, d.get("pinged", {})
+                self.seen, self.markets, self.pinged = d.get("seen", {}), {**d.get("markets", {}), **d.get("markets_own", {}), **d.get("markets_hard", {})}, d.get("pinged", {})
                 # numbers saved before 0.17 counted listings, not sellers (no "fixed" key): check those again
                 self.markets = {k: v for k, v in self.markets.items()
                                 if not isinstance(v, dict) or v.get("mk") is None or "fixed" in v["mk"]}
@@ -314,9 +323,11 @@ class ShopState:
         if not self.path:
             return
         # compared in the listing's own currency (market's conv None): apart, because an older version of the app would read the numbers as Chaos
-        own = {k: v for k, v in self.markets.items() if isinstance(v, dict) and v.get("own")}
-        text = json.dumps({"account": self.account, "league": self.league, "seen": self.seen, "markets": {k: v for k, v in self.markets.items() if k not in own},
-                           "markets_own": own, "pinged": self.pinged})                # first all of it, then the file
+        # and what the site takes no question about: it would read "nobody sells one"
+        hard = {k: v for k, v in self.markets.items() if isinstance(v, dict) and v.get("hard")}
+        own = {k: v for k, v in self.markets.items() if isinstance(v, dict) and v.get("own") and k not in hard}
+        text = json.dumps({"account": self.account, "league": self.league, "seen": self.seen, "markets": {k: v for k, v in self.markets.items() if k not in own and k not in hard},
+                           "markets_own": own, "markets_hard": hard, "pinged": self.pinged})                # first all of it, then the file
         try:
             with open(self.path, "w", encoding="utf-8") as f:
                 f.write(text)

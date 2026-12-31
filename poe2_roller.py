@@ -7950,7 +7950,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                     odd, mk, hard = [], None, {}
                     try:
                         mk = SH.market(client, r, league, conv, acct, odd=odd)
-                    except TR.TooComplex:                                      # this one can't be compared, the others can
+                    except TR.TooComplex:                                      # the site refuses this one, the others can still be compared
                         hard = {"hard": True}
                     return dict(hard, ts=time.time(), mk=mk, odd=len(odd), own=None if conv else str(r["currency"] or "").lower())
                 limited = SH.compare_all(state, todo, ask, lambda k, n: self.q.put(("shop_step", k, n)))
@@ -7991,7 +7991,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                     reason = f"{int(hours)} h, {why}" if status == "slow" else f"{reason}; {why}"
                 new = None
             if (entry or {}).get("hard"):                                # what others ask for one is unknown: no lower price without it
-                reason, new = (f"{int(hours)} h, " if status == "slow" else "") + "the trade site refuses the search", None
+                reason, new = (f"{int(hours)} h, " if status == "slow" else "") + "not compared: the trade site limits searches", None
                 status = "unknown" if status == "ok" else status
             if not mk and status == "ok" and not reason:                 # a check compares only a few: the trade site allows no more
                 if not SH.compare_queries(r):

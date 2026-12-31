@@ -730,10 +730,8 @@ def fits(item, query):
     has = _amounts(item)
     for g in stats:
         ok = [f["id"] in has and (f.get("value") or {}).get("min", -1e9) <= has[f["id"]] <= (f.get("value") or {}).get("max", 1e9) for f in g["filters"] if _own_stat(f["id"])]
-        if len(ok) < len(g["filters"]):
-            continue                                           # a stat of another kind: such a group is never left out
-        n, value = sum(ok), g.get("value") or {}
-        if g["type"] == "and" and n < len(ok) or g["type"] == "not" and n or g["type"] == "count" and not value.get("min", 0) <= n <= value.get("max", len(ok)):
+        n, more, value = sum(ok), len(g["filters"]) - len(ok), g.get("value") or {}                  # more: stats of another kind, which only the site can look at
+        if g["type"] == "and" and n < len(ok) or g["type"] == "not" and n or g["type"] == "count" and not (value.get("min", 0) <= n + more and n <= value.get("max", n)):
             return False
     return True
 

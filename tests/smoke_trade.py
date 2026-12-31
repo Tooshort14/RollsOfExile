@@ -308,6 +308,11 @@ check(fits(baseType="Ring of a New Patch") and not fits(baseType="Belt of a New 
 check(not fits(explicitMods=[L_, F_, C_], implicitMods=[line(CAST_, "20% increased Cast Speed", "implicit")]) and not fits(explicitMods=[L_, F_, C_], runeMods=[line(CAST_, "20% increased Cast Speed", "rune")]), "an implicit or a rune isn't the stat")
 two = {"query": dict(S0, stats=[stat(LIFE_), {"type": "count", "value": {"min": 2}, "filters": stat(FIRE_, COLD_, LIGHT_, least=30)["filters"]}, {"type": "not", "filters": stat(CAST_)["filters"]}])}
 check(TR.fits(ringed(1, "a", L_, F_, T_)["item"], two) and not TR.fits(ringed(1, "a", L_, F_)["item"], two) and not TR.fits(ringed(1, "a", L_, F_, T_, X_)["item"], two), "any two of three, and one it mustn't have")
+# one that the site has to check itself in the group: the others are still looked at (0.31.0 let everything through then)
+open_ = {"id": TR.EMPTY["prefix"], "value": {"min": 1}}; mixed = lambda kind, *own, **v: {"query": dict(S0, stats=[{"type": kind, "filters": own_ + [open_], **v}])} if (own_ := stat(*own, least=17)["filters"]) else None
+check(TR.fits(ringed(1, "a", L_, F_)["item"], mixed("and", LIFE_, FIRE_)) and not TR.fits(ringed(1, "a", F_)["item"], mixed("and", LIFE_, FIRE_)), "all of them")
+check(not TR.fits(ringed(1, "a", F_)["item"], mixed("not", FIRE_)) and TR.fits(ringed(1, "a", L_)["item"], mixed("not", FIRE_)), "none of them")
+check(TR.fits(ringed(1, "a", F_)["item"], mixed("count", LIFE_, FIRE_, value={"min": 2})) and not TR.fits(ringed(1, "a", C_)["item"], mixed("count", LIFE_, FIRE_, value={"min": 2})) and not TR.fits(ringed(1, "a", L_, F_)["item"], mixed("count", LIFE_, FIRE_, value={"max": 1})), "so many of them")
 arm = lambda **k: {"query": {"filters": part("equipment_filters", **k)}}
 boots = {"baseType": "Drakeskin Boots", "rarity": "Rare", "properties": [{"name": "Boots", "values": []}, {"name": "[Evasion|Evasion Rating]", "values": [["255", 0]]}]}
 check(TR.fits(boots, arm(ev={"min": 1}, es={"max": 0}, ar={"max": 0})) and not TR.fits(boots, arm(es={"min": 1})) and not TR.fits(boots, arm(ev={"max": 0})), "evasion boots")
