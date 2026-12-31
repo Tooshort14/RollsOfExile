@@ -9,6 +9,9 @@ name: Build exe
 # (the library that presses keys and clicks) is left out of the exe.
 # Renamed from PoE2 Roller (owner's decision, 2026-12-20): every file is also published under its old name
 # (PoE2Roller.exe, PoE2Roller-<v>.zip, ...), byte-identical, for apps that still have the old updater.
+# Anyone can check a release (owner's decision, 2026-12-30). Two jobs: "build" makes, tries and scans the files and may only read the project; "publish" builds nothing, signs where the
+# files come from and puts them on the release page. Each step stops the ones after it: no safety review of this version, no clean scan or no signed record means no release.
+# Failed? The reason is on top of the run's page. "Re-run failed jobs" is enough when only "publish" failed: it takes the same files.
 on:
   push:
     branches: [main]
@@ -19,14 +22,19 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
     if: github.repository == 'Tooshort14/RollsOfExile'      # never in the project for Linux and Mac
     runs-on: windows-latest
+    outputs:
+      new: ${{ steps.ver.outputs.new }}
+      v: ${{ steps.ver.outputs.v }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262      # v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065      # v5
         with:
           python-version: '3.12'
@@ -36,11 +44,17 @@ jobs:
         run: |
           v=$(grep -oP '^APP_VERSION = "\K[^"]+' poe2_roller.py)
           echo "v=$v" >> "$GITHUB_OUTPUT"
-          if git ls-remote --exit-code --tags origin "refs/tags/v$v" > /dev/null; then
+          there=0; git ls-remote --exit-code --tags origin "refs/tags/v$v" > /dev/null || there=$?
+          if [ $there = 0 ]; then
             echo "new=false" >> "$GITHUB_OUTPUT"; echo "v$v is already released: tests only."
-          else
+          elif [ $there = 2 ]; then
             echo "new=true" >> "$GITHUB_OUTPUT"; echo "v$v is new: building and releasing."
+          else
+            echo "::error::GitHub doesn't say which versions are out (code $there). Run the job again."; exit 1
           fi
+      - name: An AI agent that didn't write the changes looked over this version (docs/safety-review.md)
+        if: steps.ver.outputs.new == 'true'
+        run: python tools/release_text.py review ${{ steps.ver.outputs.v }}
       - name: Install dependencies
         run: |
           python -m pip install --require-hashes --no-deps -r tools/requirements-first.txt
@@ -134,58 +148,99 @@ jobs:
             $h = (Get-FileHash "dist/$n" -Algorithm SHA256).Hash.ToLower()
             "$h  $n" | Out-File -Encoding ascii "dist/$n.sha256"
           }
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02      # v4
+      - name: The programs, to look at when the scan finds something
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02      # v4
         if: steps.ver.outputs.new == 'true'
         with:
           name: RollsOfExile-exe
+          overwrite: true
           path: |
             dist/RollsOfExile.exe
             dist/RollsOfExile-Safe.exe
-      - name: Virus scan (Windows Defender; VirusTotal too when the VT_API_KEY secret is set)
+      - name: Virus scan (nothing goes out that Windows Defender doesn't call clean; VirusTotal informs when the VT_API_KEY secret is set)
         if: steps.ver.outputs.new == 'true'
-        shell: pwsh
         env:
           VT_API_KEY: ${{ secrets.VT_API_KEY }}
-        continue-on-error: true
-        run: |
-          "### Virus scan`n`nThe scan did not finish for this release." | Set-Content -Encoding utf8 dist/scan.md
-          ./tools/virus_scan.ps1 -Files dist/RollsOfExile.exe, dist/RollsOfExile-Safe.exe, dist/RollsOfExile-${{ steps.ver.outputs.v }}.zip, dist/RollsOfExile-Safe-${{ steps.ver.outputs.v }}.zip
-          "`n_Rolls of Exile was called PoE2 Roller. The PoE2Roller-named files are identical copies (same SHA-256) so older versions can still update themselves; new downloads: take the RollsOfExile files._" | Add-Content -Encoding utf8 dist/scan.md
-          exit 0
-      - name: What's new goes on top of the release's text (the app shows it before an update)
+        run: python tools/virus_scan.py dist ${{ steps.ver.outputs.v }}
+      - name: The release's text, what's new on top (the app shows it before an update)
         if: steps.ver.outputs.new == 'true'
-        shell: pwsh
-        continue-on-error: true
-        run: |
-          $new = (Get-Content -Raw -Encoding utf8 docs/whats-new.md).Trim()
-          if ($new.StartsWith("### New in ${{ steps.ver.outputs.v }}`n") -or $new.StartsWith("### New in ${{ steps.ver.outputs.v }}`r`n")) {
-            $scan = Get-Content -Raw -Encoding utf8 dist/scan.md
-            "$new`n`n$scan" | Set-Content -Encoding utf8 dist/scan.md
-          } else { Write-Host "docs/whats-new.md is about another version, so it's left out" }
-      - name: Publish release
+        run: python tools/release_text.py write dist ${{ steps.ver.outputs.v }}
+      - name: The finished files go to the next job
         if: steps.ver.outputs.new == 'true'
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65      # v2
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02      # v4
         with:
-          tag_name: v${{ steps.ver.outputs.v }}
-          name: Rolls of Exile v${{ steps.ver.outputs.v }}
+          name: release
+          path: dist
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+
+  publish:                                    # builds nothing and runs none of the libraries, so only this job may write
+    needs: build
+    if: needs.build.outputs.new == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write                         # the release page
+      id-token: write                         # says to the signing service which workflow this is
+      attestations: write                     # keeps the signed record on GitHub
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262      # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093      # v4
+        with:
+          name: release
+          path: dist
+      - name: A last look (every file is there, unchanged since the scan, and called clean)
+        run: python3 tools/release_text.py ready dist ${{ needs.build.outputs.v }}
+      # The files under the old name have the same SHA-256, and that is what a record is about: these four records are theirs, too
+      - name: Proof of origin (a signed record on GitHub that this workflow built these files from this commit)
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6      # v4.2.2
+        with:
+          subject-path: |
+            dist/RollsOfExile.exe
+            dist/RollsOfExile-Safe.exe
+            dist/RollsOfExile-${{ needs.build.outputs.v }}.zip
+            dist/RollsOfExile-Safe-${{ needs.build.outputs.v }}.zip
+
+      # The next step makes a draft, uploads into it and publishes it at the end (read in its code, v2.6.2), as GitHub's immutable releases need it. When a try breaks off in
+      # between, the draft stays, and the next try would keep the draft's old text with the old SHA-256 numbers. And a version that is out never gets other files
+      - name: The draft of a try that broke off goes away first, and a published version stays as it is
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.build.outputs.v }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.tag_name == env.TAG) | [.id, .draft, .author.login] | @tsv' > there.txt
+          while IFS=$'\t' read -r id draft who; do
+            if [ "$draft $who" != "true github-actions[bot]" ]; then echo "::error::$TAG is on the release page already (from $who). Nothing was changed."; exit 1; fi
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
+            echo "The draft $id is gone."
+          done < there.txt
+      - name: Publish release
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65      # v2.6.2
+        with:
+          tag_name: v${{ needs.build.outputs.v }}
+          name: Rolls of Exile v${{ needs.build.outputs.v }}
           target_commitish: ${{ github.sha }}
-          body_path: dist/scan.md
+          body_path: dist/release.md
           generate_release_notes: true
           make_latest: true
+          fail_on_unmatched_files: true
           files: |
             dist/RollsOfExile.exe
             dist/RollsOfExile.exe.sha256
-            dist/RollsOfExile-${{ steps.ver.outputs.v }}.zip
-            dist/RollsOfExile-${{ steps.ver.outputs.v }}.zip.sha256
+            dist/RollsOfExile-${{ needs.build.outputs.v }}.zip
+            dist/RollsOfExile-${{ needs.build.outputs.v }}.zip.sha256
             dist/RollsOfExile-Safe.exe
             dist/RollsOfExile-Safe.exe.sha256
-            dist/RollsOfExile-Safe-${{ steps.ver.outputs.v }}.zip
-            dist/RollsOfExile-Safe-${{ steps.ver.outputs.v }}.zip.sha256
+            dist/RollsOfExile-Safe-${{ needs.build.outputs.v }}.zip
+            dist/RollsOfExile-Safe-${{ needs.build.outputs.v }}.zip.sha256
             dist/PoE2Roller.exe
             dist/PoE2Roller.exe.sha256
-            dist/PoE2Roller-${{ steps.ver.outputs.v }}.zip
-            dist/PoE2Roller-${{ steps.ver.outputs.v }}.zip.sha256
+            dist/PoE2Roller-${{ needs.build.outputs.v }}.zip
+            dist/PoE2Roller-${{ needs.build.outputs.v }}.zip.sha256
             dist/PoE2Roller-Safe.exe
             dist/PoE2Roller-Safe.exe.sha256
-            dist/PoE2Roller-Safe-${{ steps.ver.outputs.v }}.zip
-            dist/PoE2Roller-Safe-${{ steps.ver.outputs.v }}.zip.sha256
+            dist/PoE2Roller-Safe-${{ needs.build.outputs.v }}.zip
+            dist/PoE2Roller-Safe-${{ needs.build.outputs.v }}.zip.sha256

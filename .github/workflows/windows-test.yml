@@ -137,6 +137,10 @@ jobs:
         if: ${{ !cancelled() }}
         shell: bash
         run: python tools/make_release_zip.py && python tools/check_build.py --start dist/RollsOfExile-*.zip
+      - name: Windows Defender on this machine calls both zips clean (a release waits for that, so it's tried here first)
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: python tools/virus_scan.py --try dist/RollsOfExile-*.zip
       - name: After an update the app comes back, whatever its folder is called
         if: ${{ !cancelled() }}
         shell: bash

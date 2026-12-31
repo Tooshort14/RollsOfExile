@@ -4,7 +4,7 @@ import contextlib, hashlib, io, json, os, re, shutil, sys, tempfile, urllib.erro
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [ROOT, os.path.join(ROOT, "tools")]
 sys.dont_write_bytecode = True
-import poe2_update as UP, virus_scan as VS
+import poe2_update as UP, release_text as RT, virus_scan as VS
 ok = 0
 def check(good, what):
     global ok
@@ -135,4 +135,49 @@ for web, word in ((Web(never=True), "isn't finished"), (Web(down=True), "no answ
 # what the app shows before an update: the words without GitHub's marks, and no address in brackets
 lines = ["".join(p for p, _b in pieces) for _k, pieces in UP.notes_lines(text)]
 check(lines[0] == "Virus scan" and any(l.startswith("RollsOfExile.exe · SHA-256 ") and "`" not in l and "](" not in l for l in lines), lines)
+
+# ---- the release's text: what's new, the scan, and where to read on
+new, scan_ = "### New in 1.2.3\r\n\r\n**A page**\r\n- One thing\r\n", text
+d = folder(); good, said, scan_ = release(d)
+whole = RT.compose("1.2.3", scan_, new)
+check(whole.startswith("### New in 1.2.3\n\n**A page**\n- One thing\n\n### Virus scan\n\n- `RollsOfExile.exe` · SHA-256 `") and "\r" not in whole, whole[:200])
+for file in ("SECURITY.md", "docs/safety-review.md"): check(f" https://github.com/{UP.GITHUB_REPO}/blob/v1.2.3/{file}\n" in whole, ("a link to it, at this version", file, whole[-700:]))
+check(len(whole) - len(scan_) - len(new) < 420 and "](" not in whole, ("short: players read it in the app before an update, which shows links as they are", whole[-500:]))
+check("AI" in whole, "it says who looked")
+check(RT.compose("1.2.4", scan_, new).startswith("### Virus scan"), "news of another version are left out, and that stops nothing")
+
+# ---- the last look, right before it is published
+def ready(change=None, text=whole):
+    d = folder()
+    with open(os.path.join(d, "release.md"), "w", encoding="utf-8", newline="\n") as f: f.write(text)
+    if change: change(d)
+    return RT.not_ready(d, "1.2.3")
+check(ready() == "", ready())
+def gone(name): return lambda d: os.remove(os.path.join(d, name))
+def more(name): return lambda d: open(os.path.join(d, name), "ab").write(b"x")
+for n in FOUR:
+    for name in (n, VS.twin(n), n + ".sha256", VS.twin(n) + ".sha256"):
+        check(name.replace(".sha256", "") in ready(gone(name)), ("missing:", name, ready(gone(name))))
+    for name in (n, VS.twin(n)): check(name in ready(more(name)), ("changed after the scan:", name, ready(more(name))))
+def swapped(d):                                                 # another file with a checksum that fits: only the scan's own number tells
+    for name in (FOUR[0], VS.twin(FOUR[0])):
+        with open(os.path.join(d, name), "wb") as f: f.write(b"MZ another one")
+        with open(os.path.join(d, name + ".sha256"), "w") as f: f.write(f"{hashlib.sha256(b'MZ another one').hexdigest()}  {name}\n")
+check(FOUR[0] in ready(swapped) and "scan" in ready(swapped), ("a file that nobody scanned", ready(swapped)))
+check(FOUR[2] in ready(text=whole.replace(f"{sha(FOUR[2])}` · Windows Defender: clean", f"{sha(FOUR[2])}` · Windows Defender: could not scan")), "a text that doesn't call it clean")
+check("safety-review" in ready(text=whole.replace("docs/safety-review.md", "")), "a text without the review")
+check(ready(gone("release.md")), "no text")
+
+# ---- the second look: a review counts for one version, and only when all of it is written
+form = open(os.path.join(ROOT, "docs", "safety-review.md"), encoding="utf-8").read()
+check(RT.review_problem("0.32.0", form) and "form" in form.split("\n## ")[0], "the empty form is no review, and says so")
+done = re.sub(re.escape(RT.GAP) + r"[^\]]*\]", "words", form.replace("# Safety review of Rolls of Exile " + re.search(re.escape(RT.GAP) + r"[^\]]*\]", form).group(0), "# Safety review of Rolls of Exile 0.32.0"))
+check(RT.review_problem("0.32.0", done) == "" == RT.review_problem("0.32.0", done.replace("\n", "\r\n")), RT.review_problem("0.32.0", done))
+check("0.32.1" in RT.review_problem("0.32.1", done) and RT.review_problem("0.32", done), "it is about one version")
+for part in RT.PARTS + ("**Commits:**", "**Date:**", "**Who did it:**", "AI agent", "not an independent audit by a person"):
+    check(part in done and part in RT.review_problem("0.32.0", done.replace(part, "")), ("without it, it isn't one:", part))
+check(RT.review_problem("0.32.0", ""), "nothing at all")
+with quiet():
+    check(RT.main(["review", "9.9.9"]) == 1 == RT.main(["ready", d, "1.2.3"]) == RT.main([]) == RT.main(["ready", d]), "each of them ends the build")
+    check(RT.main(["write", d, "1.2.3"]) == 0 == RT.main(["ready", d, "1.2.3"]), "and a good release goes through")
 print(ok, "checks passed")

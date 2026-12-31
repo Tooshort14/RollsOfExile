@@ -5,7 +5,7 @@ import glob, os, re, shutil, subprocess, sys, tempfile, zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [ROOT, os.path.join(ROOT, "tools")]
 sys.dont_write_bytecode = True
-import check_build as CB, make_release_zip as MR, poe2_update as UP
+import check_build as CB, make_release_zip as MR, poe2_update as UP, release_text as RT, virus_scan as VS
 ok = 0
 def check(good, what):
     global ok
@@ -109,10 +109,52 @@ check(max(at("pyinstaller --noconfirm")) < look < at("action-gh-release")[0] and
 check(re.search(r"^python tools\\check_build\.py dist\\RollsOfExile\.exe dist\\RollsOfExile-Safe\.exe \|\| goto :fail", read("build_exe.bat"), re.M), "a build by hand")
 check("tools/check_build.py --start" in read(".github", "workflows", "windows-test.yml"), "and the try-out on GitHub's Windows machine")
 # what players read before they click Update ("What's new" in the app, the release's page): the notes of this very version, on top of the virus scan
-version = re.search(r'^APP_VERSION = "([\d.]+)"', read("poe2_roller.py"), re.M).group(1); notes = read("docs", "whats-new.md").replace("\r\n", "\n"); put = next(i for i, x in enumerate(steps) if "docs/whats-new.md" in x)
+version = re.search(r'^APP_VERSION = "([\d.]+)"', read("poe2_roller.py"), re.M).group(1); notes = read("docs", "whats-new.md").replace("\r\n", "\n")
 check(notes.startswith(f"### New in {version}\n") and len(notes) < 3000, ("docs/whats-new.md is about this version, and short", version, notes[:40], len(notes)))
 first = read("claude", "discord-first-post.txt").replace("\r\n", "\n")
 check(first.startswith("(This post will remain updated)\n") and len(first) < 2000 and all(x in first for x in ("# :green_circle: SAFE\n", "# :red_circle: FULL\n", "ban risk")) and "http" not in first, ("the first post of the Discord thread: its first line, both editions, the ban risk, no links (the main post has them), Discord's limit", len(first)))
-check(at("virus_scan.ps1")[0] < put < at("action-gh-release")[0] and "continue-on-error: true" in steps[put] and "body_path: dist/scan.md" in steps[at("action-gh-release")[0]], "it goes in before the release is published, and can't stop it")
+# build, try, checksum, scan, text, then a second job: a last look, the proof of origin, and only then the release. Every step stops the ones after it
+order = [at(word)[0] for word in ("tools/release_text.py review", "tests/smoke_*.py", "tools/make_release_zip.py", "pyinstaller --noconfirm", "tools/check_build.py", "tools/try_engine.py", "Get-FileHash", "tools/virus_scan.py dist",
+                                  "tools/release_text.py write dist", "name: release\n", "actions/download-artifact@", "tools/release_text.py ready dist", "actions/attest@", "there.txt", "softprops/action-gh-release@")]
+check(order == sorted(order) and len(set(order)) == len(order), ("the order of the release", order))
+check("continue-on-error" not in flow and not re.search(r"\|\| true|exit 0", flow), "no step may fail quietly: nothing gets around the scan")
+made, public = flow[:flow.index("\n  publish:")], flow[flow.index("\n  publish:"):]
+check(re.search(r"^permissions:\n  contents: read\n\n", made, re.M) and "write" not in re.sub(r"#.*", "", "".join(re.findall(r"(?m)^ *(?:permissions|contents|id-token|attestations|actions|packages):.*$", made))), "the job that builds may only read")
+check(re.search(r"\n    permissions:\n      contents: write[^\n]*\n      id-token: write[^\n]*\n      attestations: write[^\n]*\n    \w", public), "the one that publishes may do these three things, and nothing else")
+check(flow.count("actions/checkout@") == flow.count("persist-credentials: false") == 2, "the key to the project isn't left lying in the folder")
+check("needs: build\n" in public and "needs.build.outputs.new == 'true'" in public and "github.ref == 'refs/heads/main'" in public and not re.search(r"pip install|pyinstaller|python3? (?!tools/release_text\.py)", public), "it builds nothing, runs none of the libraries, and only for main")
+v = "${{ needs.build.outputs.v }}"
+mains = [f"dist/{n}" for n in VS.files(v)]
+listed = lambda step, word: [x.strip() for x in steps[at(step)[0]].split(word + ": |\n")[1].split("\n\n")[0].splitlines()]
+check(listed("softprops/action-gh-release@", "files") and sorted(listed("softprops/action-gh-release@", "files")) == sorted(x + end for f in mains for x in (f, "dist/" + VS.twin(f[5:])) for end in ("", ".sha256")),
+      ("published: the four scanned files, their copies and the checksums, and nothing else", listed("softprops/action-gh-release@", "files")))
+check(listed("actions/attest@", "subject-path") == mains, ("a record for each (a copy has the same SHA-256, so it is the copy's record, too)", listed("actions/attest@", "subject-path")))
+last = steps[at("softprops/action-gh-release@")[0]]
+check("body_path: dist/release.md" in last and "fail_on_unmatched_files: true" in last and "draft:" not in last, "with its text, and not with a file missing")
+if os.name != "nt":                                                # two small programs in it, run here with a stand-in for git and gh
+    import textwrap
+    def runs(word, name, stand_in, **env):
+        """(exit code, what the step said, what the stand-in was asked, what it hands on)"""
+        d = tempfile.mkdtemp(); step = textwrap.dedent(steps[at(word)[0]].split("run: |\n")[1])
+        with open(os.path.join(d, name), "w") as f: f.write('#!/bin/bash\necho "$@" >> asked\n' + stand_in)
+        os.chmod(os.path.join(d, name), 0o755); shutil.copy(os.path.join(ROOT, "poe2_roller.py"), d)
+        r = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", step], cwd=d, capture_output=True, text=True, env=dict(os.environ, PATH=d + ":" + os.environ["PATH"], GITHUB_OUTPUT=os.path.join(d, "out"), GITHUB_REPOSITORY="a/b", **env))
+        said = [open(os.path.join(d, f)).read() if os.path.exists(os.path.join(d, f)) else "" for f in ("asked", "out")]
+        shutil.rmtree(d); return r.returncode, r.stdout + r.stderr, *said
+    for code, new_ in ((0, "false"), (2, "true")):                  # git says 2 when there is no such version
+        code_, _said, _asked, handed = runs("git ls-remote", "git", f"exit {code}")
+        check(code_ == 0 and f"new={new_}\n" in handed and f"v={version}\n" in handed, (code, handed))
+    code_, said, _asked, handed = runs("git ls-remote", "git", "exit 128")
+    check(code_ and "new=" not in handed, ("GitHub doesn't answer: that isn't a new version. It would be built and put over the one that is out", code_, handed))
+    there = lambda *rows: "case \"$*\" in *DELETE*) ;; *) printf '" + "".join("\\t".join(r) + "\\n" for r in rows) + "';; esac"
+    for rows, good, gone in (((), True, []), ((("7", "true", "github-actions[bot]"), ("8", "true", "github-actions[bot]")), True, ["7", "8"]), ((("7", "true", "the owner"),), False, []), ((("7", "false", "github-actions[bot]"),), False, [])):
+        code_, said, asked, _ = runs("there.txt", "gh", there(*rows), TAG="v1.2.3", GH_TOKEN="x")
+        check((code_ == 0) == good and re.findall(r"DELETE repos/a/b/releases/(\d+)", asked) == gone and (good or "v1.2.3" in said), ("only a draft that this workflow made is taken away; what is published stays as it is", rows, code_, said, asked))
+    check(runs("there.txt", "gh", "exit 1", TAG="v1.2.3", GH_TOKEN="x")[0], "no answer: nothing is published")
+check(all(re.search(r"@[0-9a-f]{40}\s+# v\d", l) for f in glob.glob(os.path.join(ROOT, ".github", "workflows", "*.yml")) for l in open(f, encoding="utf-8").read().splitlines() if re.search(r"uses: ", l)), "every tool says which version it is")
+check("tools/virus_scan.py --try dist/" in read(".github", "workflows", "windows-test.yml"), "the scan can be tried on GitHub's machine without a release")
+# a second look at each version, before it goes out
+review = read("docs", "safety-review.md").replace("\r\n", "\n"); problem = RT.review_problem(version, review)
+check(not problem or tuple(map(int, version.split("."))) <= (0, 31, 0) and RT.GAP in review, ("docs/safety-review.md is about this version (the safety-checker writes it before a release)", problem))
 shutil.rmtree(out)
 print(ok, "checks passed")
