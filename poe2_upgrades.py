@@ -232,8 +232,8 @@ def needs(now, bare, goals=None, speed=0):
     goals, out = goals or {}, {}
 
     def put(key, want, have, without, met=None):
-        """A build that hasn't got what it should have (met): the new item only has to bring what the old one did."""
-        short = _up((want if (have >= want if met is None else met) else have) - without)
+        """A build that hasn't got what it should have (met): the new item only has to bring what the old one did. The last item (goals "close") has to bring all of it."""
+        short = _up((want if goals.get("close") or (have >= want if met is None else met) else have) - without)
         if short > 0:
             out[key] = short
     for k, _name in ATTRIBUTES:
@@ -272,6 +272,8 @@ def why(key, n, now, bare, goals=None):
     if key in names:
         gear, goal, have, gives = bare.get("Req" + key) or 0, goals.get(key) or 0, now.get(key) or 0, (now.get(key) or 0) - (bare.get(key) or 0)
         need, who = max(gear, goal), "Your gear and gems need" if gear >= goal else "Your goal is"
+        if have < need and goals.get("close"):
+            return f"{who} {need:.0f} {names[key]}, and without this item you have {have - gives:.0f}: this one has to close the gap."
         if have < need:
             return f"{who} {need:.0f} {names[key]} and you have only {have:.0f}: {gives:.0f} of it comes from this item, so it has to come back."
         return f"{who} {need:.0f} {names[key]}. You have {'exactly ' if round(have) == round(need) else ''}{have:.0f}, and {gives:.0f} of it comes from this item."
@@ -280,6 +282,8 @@ def why(key, n, now, bare, goals=None):
         aim, spare = goals.get(key), 0 if key == "Chaos" else goals.get("spare") or 0
         want = (EN.highest(now, key) if aim is None else aim) + spare
         what = f"{'the ' if aim is None else 'your goal of '}{want - spare:.0f}%{' that count' if aim is None else ''}" + (f" and {spare}% to spare" if spare else "")
+        if total < want and goals.get("close"):
+            return f"You have {total - gives:.0f}% {key} Resistance without this item, less than {what}: this one has to close the gap."
         if total < want:
             return f"You have {total:.0f}% {key} Resistance, less than {what}: {gives:.0f}% of it comes from this item, so it has to come back."
         return f"You have {total:.0f}% {key} Resistance altogether for {what}, and {gives:.0f}% comes from this item."
@@ -711,6 +715,9 @@ def plan(ask, job, tell=lambda kind, data: None, stopped=lambda: False):
 def work_out(ask, job, row, at):
     """What to go for in one place, and what a good rare would bring."""
     now, goals, slot, base, ilvl = job["now"], job["goals"], row["slot"], row["base"], row["ilvl"]
+    row["last"] = job.get("last") == slot
+    if row["last"]:                                                                           # the last item he gets: it closes every gap that is left
+        goals = dict(goals, close=True)
     one, names, locks = job["pool"][row["cls"]][base], job["names"], job["keep"].get(slot) or []
     room = dict(zip(("prefix", "suffix"), job["slots"](row["cls"], base)))
     speed = speed_of((row["worn"] or {}).get("lines"))
@@ -1155,7 +1162,17 @@ def listing(entry, to_div):
     p = lst.get("price") or {}
     asks = f"{plain(p['amount'])} {p['currency']}" if isinstance(p.get("amount"), (int, float)) and p.get("currency") else ""
     return {"name": words(item.get("name") or item.get("typeLine") or ""), "base": words(item.get("baseType") or item.get("typeLine") or ""), "price": to_div(p) if asks else None,
-            "asks": asks, "cost": p, "seller": ((lst.get("account") or {}).get("name") or ""), "text": listing_text(item), "corrupted": bool(item.get("corrupted"))}
+            "asks": asks, "cost": p, "seller": ((lst.get("account") or {}).get("name") or ""), "text": listing_text(item), "corrupted": bool(item.get("corrupted")), "fee": gold_fee(lst),
+            "slot_cls": "Amulets" if words(item.get("baseType") or item.get("typeLine") or "").endswith("Amulet") else ""}
+
+
+def gold_fee(lst):
+    """The gold the game takes for buying a listing, when the site's answer says so, else 0. (The page shows it on every listing, 31 Dec 2026; the name in the answer hasn't been seen.)"""
+    for box in (lst, lst.get("price") or {}):
+        fee = box.get("fee")
+        if isinstance(fee, (int, float)) and not isinstance(fee, bool) and fee > 0:
+            return int(fee)
+    return 0
 
 
 def priced(found, to_div):

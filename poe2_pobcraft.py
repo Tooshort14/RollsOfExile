@@ -396,6 +396,37 @@ def load_build_file(path):
     return PlannerBuild(files, guide)
 
 
+def game_builds(docs=None):
+    """The builds in the game's own planner folder, the newest first: [{"path", "name", "stages": how many files belong to the same guide}]. A folder that isn't there: []."""
+    from poe2_desktop import documents
+    found, seen = [], {}
+    for d in docs or documents():
+        folder = os.path.join(d, "My Games", "Path of Exile 2", "BuildPlanner")
+        try:
+            names = [os.path.join(folder, n) for n in os.listdir(folder) if n.lower().endswith(".build")][:300]
+        except OSError:
+            continue
+        for p in sorted(names, key=lambda p: (-os.path.getmtime(p) if os.path.exists(p) else 0, p)):
+            try:
+                if os.path.getsize(p) > 5_000_000:
+                    continue
+                with open(p, "rb") as f:
+                    data = json.loads(f.read().decode("utf-8-sig"))
+            except (OSError, ValueError):
+                continue
+            if not isinstance(data, dict):
+                continue
+            link, name = data.get("link") if isinstance(data.get("link"), str) else "", data.get("name") if isinstance(data.get("name"), str) else ""
+            guide = short_title(name[name.index(" - [") + 3:] if " - [" in name else name or os.path.splitext(os.path.basename(p))[0])
+            if link and link in seen:                                  # another version of a guide that is on the list
+                seen[link]["stages"] += 1
+                continue
+            found.append({"path": p, "name": guide, "stages": 1})
+            if link:
+                seen[link] = found[-1]
+    return found
+
+
 # ------------------------------------------------------------------------------------------------- mods -> tiers
 class Fam:
     """One stat family on one base: its tiers best first, each (mod id, item level, weight, [(template, [(lowest, highest) of each number])])."""

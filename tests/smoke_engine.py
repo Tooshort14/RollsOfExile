@@ -22,7 +22,7 @@ check(EN.damage({"CombinedDPS": 50, "TotalDPS": 40}) == 50 and EN.damage({"Total
 check(EN.verdict({"TotalEHP": 100}, {"TotalEHP": 110}) == (None, EN.change(110, 100)), "a build without damage has none to compare: unknown, never 0")
 now = {"Life": 1000, "FireResist": 75, "MissingFireResist": 0, "ColdResist": 80, "MissingColdResist": 0, "Str": 100, "ReqStr": 90, "SpiritUnreserved": 5, "EffectiveMovementSpeedMod": 1.2}
 new = dict(now, Life=1050.4, FireResist=61, MissingFireResist=14, ColdResist=79, MissingColdResist=1, Str=80, SpiritUnreserved=-25, EffectiveMovementSpeedMod=1.25)
-check(EN.rows(now, new) == [("Life", 1000, 1050, ""), ("Fire resistance", 75, 61, "%"), ("Cold resistance", 80, 79, "%"), ("Strength", 100, 80, ""), ("Movement speed", 20, 25, "%")], EN.rows(now, new))
+check(EN.rows(now, new) == [("Life", 1000, 1050, ""), ("Fire resistance", 75, 61, "%"), ("Cold resistance", 80, 79, "%"), ("Strength", 100, 80, ""), ("Free Spirit", 5, -25, ""), ("Movement speed", 20, 25, "%")], EN.rows(now, new))
 w = EN.warnings(now, new)
 check(len(w) == 4 and "61% (14% under the cap)" in w[0] and "79% (1% under the cap)" in w[1] and "10 Strength short" in w[2] and "25 Spirit short" in w[3], w)
 check(EN.warnings(now, now) == [] and EN.warnings(dict(now, FireResist=20), dict(now, FireResist=40)) == [], "nothing lost, or getting better: no warning")
@@ -238,6 +238,30 @@ loaded(HANDS)
 for new, both in ((staff, False), (wand, True)):                     # and when he has it now
     ev = threading.Event(); e.load(HANDS, lambda r, err: (box.__setitem__("r", (r, err)), ev.set()), BD.Build(HANDS).stats, lambda x: U.wear(x, "Weapon 1", new)); check(ev.wait(90), "no answer"); a, err = box["r"]
     check(not err and ("Weapon 2" in a["slots"]) == both and abs(EN.damage(a["now"]) - EN.damage(tried[0 if new is staff else 1])) < 1e-6, ("on his character the numbers it was tried with", new[:30], a["slots"], EN.damage(a["now"]), [EN.damage(x) for x in tried]))
+loaded(OLD)
+# ---- a skill that deals damage in more than one way: the explosions are added up, and what a cast costs is what the curse before them costs
+import random, made_builds as MB
+r = loaded(MB.CURSE, {}); n = r["now"]; names = [x["name"] for x in r["parts"]]
+check(len(names) == 2 and "Doom Blast" in names and abs(sum(x["dps"] for x in r["parts"]) - n["AllDPS"]) < 0.01 * n["AllDPS"] and EN.damage(n) == n["AllDPS"] > n["CombinedDPS"] * 1.3, ("both explosions", r["parts"], n["AllDPS"], n["CombinedDPS"]))
+check(n["ManaCost"] > 5 and n["LifeCost"] == 0, ("a cast of the curse isn't free, though the explosion is", n["ManaCost"], n["LifeCost"]))
+first = {x: loaded(MB.CURSE.replace('mainActiveSkill="2"', f'mainActiveSkill="{x}"'), {})["now"]["AllDPS"] for x in (1, 2, 3)}; check(max(first.values()) - min(first.values()) < 1e-6 * n["AllDPS"], ("whichever part was picked in Path of Building", first))
+a, err = ask(e.ask, "skills", {}); check([x["label"] for x in a["skills"]] == ["Elemental Weakness", "Despair", "Spark"] and "AllDPS" in a["skills"][1]["now"] and "AllDPS" not in a["skills"][2]["now"], "a skill with one kind of damage counts as before")
+a, err = ask(e.pick_skill, 3); check(not a.get("parts") and "AllDPS" not in a["now"], a.get("parts")); a, err = ask(e.pick_skill, 2); check(len(a["parts"]) == 2, a.get("parts"))
+check("parts" not in loaded(NEW) and "AllDPS" not in loaded(NEW)["now"], "Spark: one kind of damage")
+burn = MB.item("Withered Wand", "Gain 60% of Damage as Extra Fire Damage", "300% increased Critical Hit Chance for Spells"); r = loaded(U.wear(MB.CURSE, "Weapon 1", burn), {})
+check(sum(x["dps"] for x in r["parts"]) < r["now"]["AllDPS"] < sum(x["dps"] for x in r["parts"]) * 1.05, "an ignite counts once, on top")
+costly = MB.build(MB.group(MB.WEAKNESS, MB.DOOM, MB.FROGS, main=2), custom=("Skills Cost Life instead of 50% of Mana Cost",)); r = loaded(costly, {}); check(r["now"]["LifeCost"] > 0, ("half of it costs Life", r["now"]["LifeCost"], r["now"]["ManaCost"]))
+a, err = ask(e.ask, "try", {"slot": "Weapon 1", "items": [MB.item("Withered Wand", "+6 to Level of all Spell Skills"), MB.item("Withered Wand", "+10 to Strength")]})
+check(a["each"][0]["new"]["LifeCost"] > a["each"][1]["new"]["LifeCost"] == a["now"]["LifeCost"], ("more levels, a dearer cast", [x["new"]["LifeCost"] for x in a["each"]]))
+# many items in one engine: each gives what an engine that has just been started gives, whatever came before it, and also with others on
+random.seed(5); wand = EN.stats_for(G.Pool(P.data["Wands"]["Withered Wand"], 82), X.names); rolled = [MB.item("Withered Wand", *[l for x in random.sample(wand, 5) for l in EN.middle(x[3]).split("\n")]) for _ in range(14)]
+rolled += [MB.item("Withered Wand", "35% increased Cast Speed"), MB.item("Withered Wand", "50% increased Spell Damage"), MB.item("Withered Wand", "20% increased Cast Speed", "40% increased Spell Damage")]; q = {"slot": "Weapon 1"}
+loaded(U.wear(MB.CURSE, "Weapon 1", rolled[0]), {}); one, err = ask(e.ask, "try", dict(q, items=rolled)); two_, err = ask(e.ask, "try", dict(q, items=rolled[::-1])); on_, err = ask(e.ask, "try", dict(q, items=rolled, worn={"Ring 2": ring("+10% to Chaos Resistance")}))
+same = lambda x, y: all(abs((x.get(k) or 0) - (y.get(k) or 0)) < 1e-9 * max(1, abs(x.get(k) or 0)) for k in ("AllDPS", "CombinedDPS", "Speed", "ManaCost", "Life"))
+check(len({round(x["new"]["Speed"], 6) for x in one["each"]}) > 3, "their cast speeds differ"); check(all(same(x["new"], y["new"]) for x, y in zip(one["each"], two_["each"][::-1])), "the other way round")
+for i in (0, 5, 14, 15, 16):
+    e2 = EN.Engine(); ev = threading.Event(); e2.load(U.wear(MB.CURSE, "Weapon 1", rolled[0]), lambda r, err: None, {}); e2.ask("try", dict(q, items=[rolled[i]]), lambda r, err: (box.__setitem__("r", (r, err)), ev.set())); check(ev.wait(90) and not box["r"][1], box.get("r")); e2.close()
+    x = box["r"][0]["each"][0]["new"]; check(same(x, one["each"][i]["new"]) and same(dict(x), on_["each"][i]["new"]), ("a fresh engine", i, x["AllDPS"], one["each"][i]["new"]["AllDPS"], on_["each"][i]["new"]["AllDPS"]))
 loaded(OLD)
 # ---- skills, and starting again
 a, err = ask(e.ask, "skills", {}); check(not err and a["skills"][0]["label"].startswith("Spark") and a["main"] == 1, a)

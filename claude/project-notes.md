@@ -1679,3 +1679,23 @@ checked against his logged-in browser: 120/95/90/110/65). `TR.slims` makes small
 - `needed_ilvl`: a wanted resistance counts with the highest tier of all four, because a Flux makes one from another (Chaos Resistance alone said 81, a Void Flux needs 82: 19,000 Exalted Orbs instead of the 3,333 shown
   in the worst case, an older flaw). Another one of an "Any of" that is met already doesn't throw a listing out of its kind.
 - Not tried: buying one and crafting it in the game with the app's steps.
+
+**More ways to get better** (31 Dec 2026, the owner: "get an agent working on implementing the 23 ideas for the app"; branch `build-ideas`, claude/build-notes.md has the ideas, claude/ideas-plan.md what was decided; not
+released). `poe2_checks.py` is the logic (no screen), `_ck_*` in poe2_roller.py the card on Upgrades, the engine answers points, sets, spirit, passives, anoints, plus, level, quality, sockets, runes, jewels, emotions and
+unique. Tests: smoke_checks (real engine, made-up characters from tests/made_builds.py), window_checks (both editions, text at 100 and 150%).
+- *Explosions added up:* a skill group with more than one skill that deals damage counts as Path of Building's own FullDPS of just that group (`added`, "AllDPS"), so an ignite counts once. Every other group's tick for Full
+  DPS is taken out (never saved). `up_log` has a key of its own for such a build ("|sum"). Costs: places 2.3 → 4.0 s for a build with two explosions, no difference for the others (made-up characters with ten items).
+- *An item gives what a fresh engine gives:* the calculator's memory is emptied before every item (`fresh`). **The drift of up to 9% was never seen again here,** so its
+  cause isn't known and this is a precaution: about 1,300 made-up items before the change and 429 after it (rings to weapons of eight kinds, both weapon sets, both ways round) gave the same as with the build loaded anew;
+  14 of them were held against an engine that had just been started. The test stays (smoke_engine).
+- *What a cast costs* comes from the skill he casts himself (the curse), not from the explosion: `source`, with the cached numbers themselves. Their Env is used again for the next skill and lies.
+- *"Elemental resistances 5 too low":* a code from before 0.27 gets the campaign's rewards from the list of 0.26 (`carry_over`), and that list doesn't have the three from the Logbooks: Vorana's Boon (+5% to all Elemental
+  Resistances), Uhtred's Boon (+10 Spirit), Medved's Boon (5% Life and Mana). The first one is exactly what was missing. The page asks with three boxes, only when the code says nothing (`asks`, `own_rewards`).
+- *Three answers in place of "+0.0%":* it moves another number (`EN.elsewhere`), it needs something that is off in the build (`waits` looks at the modifier's own conditions, `CK.not_counted`), or no number moves.
+- *One more level:* which lines count is tried with +1. The skill's own table of levels says how many still count (`left`): above it nothing is added. Alloys and essences come from the essence data, one on an item.
+- *Vaal Infusers* (`infuse`): the rule of the wiki gives 78.2% and 4.07 uses to 25%, what the notes say. *Catalysts:* a copied item doesn't say which catalyst its lines go with, so Path of Building's modifiers are asked.
+- *Last item* (`up_last`, goals "close"): `needs` asks for all that is missing instead of what the old item gave. *Plan with my copied item* uses `own_got`, as "I got it" does.
+- *Before and after* (`up_marks`): the first and the last look of a day, 40 at most, for each skill. What was bought with "I got it" is in `own_paid`.
+- *Planner:* "What does a finished one cost?" beside Find routes is the search the Buy it card had. Prices older than an hour are fetched from poe.ninja before a craft is worked out, once in ten minutes.
+- **Not tried in the game or with the real trade site:** all of it. Not known: the name of the gold fee in the site's answer (`gold_fee` takes "fee" when it's there, else shows nothing); the game's own BuildPlanner folder on a
+  real PC; whether both explosions always hit.

@@ -398,3 +398,5 @@ game8.co (omen availability), Craft of Exile (weights; Scouring/Alteration remov
 - Concentrated Liquid Fear on a rare Sapphire with two prefixes and two suffixes: takes a suffix out and adds 12 to 16% Critical Damage Bonus. Five of five kept both prefixes. A fractured modifier stays.
 - Preserved Cranium on a Sapphire: three choices, two tries, no Faster Curse Activation among them (too few to say more).
 - The Currency Exchange wants both amounts clicked before it takes an order.
+- Vorana's Boon (a Logbook reward, +5% to all Elemental Resistances) isn't in a character code from before Path of Building 0.27. With it ticked, all four resistances and their maximums came out as on the character sheet.
+- Archmage's extra cost seems not to be doubled by Eldritch Battery's "Mana Costs are Doubled": 603 Life a cast in the game, 704 in Path of Building 0.27, which doubles it (one character, one look).

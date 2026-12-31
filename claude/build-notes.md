@@ -41,6 +41,9 @@ Still open: does 100% faster Curse Activation mean no delay (the game's data sto
 
 ## Ideas for the app, the most useful first
 
+**Built on 31 Dec 2026** (branch `build-ideas`, not released, nothing tried in the game): all 23. Only partly: 14 and 15 (the planner says the finished price first, but knows no Liquid Emotions), 18 (shown when the
+trade site's answer names a fee, which hasn't been seen). Where each one is: claude/ideas-plan.md. How: claude/project-notes.md, "More ways to get better".
+
 1. **"Where do I get one more level?"** Every source of levels for the main skill in one list, with price and gain. Today the same +16% cost 77 Divine as a jewel and 15 as a finished amulet with the right anoint. Needs to know what counts for the
    skill: a skill with Fire, Cold and Lightning tags takes levels of any of them. New trade searches: ask first.
 2. **Runes for what is worn.** Three resistances were short with the new helmet. Four rune swaps for about 0.4 Divine closed all of them. "Does the whole set fit?" names runes for a guide's set; Upgrades should offer them before any new item.
@@ -83,7 +86,7 @@ From the passive tree and the "per 10 Divine" list (31 Dec 2026):
 Weapon set points, tried in the game: they can't take jewel sockets or keystones; a socket or normal point needs a normal passive beside it; points of one set are free up to what the other set uses (18 and 22 used: four more for the
 first set cost nothing). A refund cost 5,509 gold a point at level 91.
 
-## Bugs found, not fixed
+## Bugs found (31 Dec 2026: the memory is emptied before every item now, though the drift couldn't be made to happen again)
 
 - The engine remembers the hit rate of an earlier item: the second explosion was up to 9% off on some items after an item without cast speed. A fresh engine is right. Upgrades tries many items in one engine.
 - The app was built against Path of Building 0.27. 0.28.0 changed the cost of triggered skills: compare both before trusting "costs Life" modifiers.
@@ -108,7 +111,9 @@ first set cost nothing). A refund cost 5,509 gold a point at level 91.
 | Fire, cold, lightning before the limit | 76, 77, 75 | 81, 82, 80 |
 | Chaos before the limit | 83 | 83 |
 
-The elemental resistances are 5 too low in the engine, before and after the changes. Cause not found.
+The elemental resistances were 5 too low in the engine: Vorana's Boon (+5% to all Elemental Resistances), a Logbook reward an older code can't mention. With it ticked on Upgrades the engine says fire 77 (81), cold 79 (82), lightning 78 (80), chaos 75 (83): the same as the character sheet, maximums included (31 Dec 2026).
+
+The Life a cast costs: 704 in the engine, 603 in the game. The engine doubles the extra cost of Archmage with Eldritch Battery's "Mana Costs are Doubled" (504 without Archmage, 200 for it); the game's number fits when that part isn't doubled (504 + 100). So the page says "about".
 
 ## Log
 
