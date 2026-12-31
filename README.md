@@ -9,7 +9,15 @@ settings.*
 
 **[Download the latest version](https://github.com/Tooshort14/RollsOfExile/releases/latest)**
 
-[Pictures of both editions](SCREENSHOTS.md)
+**Safe:** the Craft planner gives you every step, the shopping list and the cost (an estimate).
+
+![Craft planner with the steps, the shopping list and the average cost](docs/screenshots/safe_plan.png)
+
+**Full:** Tablets rolls a whole tab and shows the ones to sell (at your own risk, see below).
+
+![Tablets page after a run over 60 tablets: 9 to sell, 51 for 3 to 1](docs/screenshots/full_tablets.png)
+
+[More pictures of both editions](SCREENSHOTS.md)
 
 There are two editions, both completely free. Pick one:
 

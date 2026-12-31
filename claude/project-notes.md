@@ -926,7 +926,7 @@ PoE2_base_stats.json). One gap is left on purpose: Pick stats on Chaos spam know
 
 ## Pictures of the app, and two layout flaws they showed (2026-12-23)
 
-- `SCREENSHOTS.md` with `docs/screenshots/` (4 Safe, 4 Full, 1300x940, example items and prices): the address to give players. Taken without
+- `SCREENSHOTS.md` with `docs/screenshots/` (11 Safe, 6 Full, all of 0.31.0, 30 Dec 2026; two of them on the README too; 1300 wide, example items and prices): the address to give players. Taken without
   a PC from the real app with a simulated game; nothing in them is the owner's.
 - Stash scanner: the list's scroll bar lay over "Open in Item check" and "Price check" (both in row 3). Home: the banner's lines lay over each
   other when Windows shows text at 125% or more. Both fixed after 0.20.1, tested in tests/smoke_window.py. Not released yet.

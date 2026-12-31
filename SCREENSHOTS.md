@@ -1,6 +1,6 @@
 # Rolls of Exile in pictures
 
-Your crafting buddy for Path of Exile 2, version 0.24. The items and prices in the pictures are examples. All odds and costs are estimates.
+Your crafting buddy for Path of Exile 2, version 0.31. The items and prices in the pictures are examples. All odds and costs are estimates.
 
 [Download the newest version](https://github.com/Tooshort14/RollsOfExile/releases/latest) · Free to download and free to use
 
@@ -9,6 +9,10 @@ Your crafting buddy for Path of Exile 2, version 0.24. The items and prices in t
 **Craft planner.** Pick your stats and get the craft step by step, with a shopping list and what it costs.
 
 ![Craft planner with the steps, the shopping list and the average cost](docs/screenshots/safe_plan.png)
+
+**My build.** Load your guide's build: does the whole set fit? It adds up resistances, attributes and Spirit, and says what is still missing.
+
+![My build: seven items of a guide, and what is still missing in resistances and attributes](docs/screenshots/safe_mybuild.png)
 
 **Live helper.** Copy your item with Ctrl+Alt+C and it tells you what to use next, out loud if you like. Copy an orb and it says if it's the right one.
 
@@ -38,6 +42,10 @@ One click tries what's for sale on your build. The arrow beside an item shows wh
 
 ![Stash sweep with seven items, four of them keepers](docs/screenshots/safe_sweep.png)
 
+**Guide.** Step by step: set the app up, sell what you have, earn with crafting. "Show me" opens the right page.
+
+![Guide page with the chapter "Set it up"](docs/screenshots/safe_guide.png)
+
 **Is it safe?** What the app does, what it never does, and every website it contacts.
 
 ![The page "Is it safe?"](docs/screenshots/safe_trust.png)
@@ -54,12 +62,20 @@ Using those pages goes against Grinding Gear Games' rules and can get an account
 
 ![Chaos spam after a hit with 36 Chaos Orbs](docs/screenshots/full_chaos.png)
 
+**Tablets.** Transmutes a whole tab, then augments it, and shows the ones to sell. You pick the affixes that count, by hand or by price.
+
+![Tablets page after a run over 60 tablets: 9 to sell, 51 for 3 to 1](docs/screenshots/full_tablets.png)
+
+**Orb of Chance.** Uses the orbs on a whole tab of white belts, rings or amulets. Uniques stay where they are.
+
+![Orb of Chance page after 60 orbs: 3 uniques, 12 white belts left](docs/screenshots/full_chance.png)
+
 **Forgemaster's Bench.** Finds every three of a kind in your inventory and puts them in the bench.
 
 ![Forgemaster's Bench with a list of eight threes](docs/screenshots/full_bench.png)
 
 **Stash scanner.** Reads a whole stash tab and shows the items worth keeping. It clicks nothing, but it moves your mouse and presses the copy keys.
 
-![Stash scanner with five keepers in one tab](docs/screenshots/full_scan.png)
+![Stash scanner with four keepers in one tab](docs/screenshots/full_scan.png)
 
 This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
