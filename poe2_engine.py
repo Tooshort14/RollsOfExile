@@ -575,12 +575,16 @@ function do_.passives()
   -- each passive with everything that hangs on it taken out once. moves: another number than damage and survivability changes
   local calc, r = build.calcsTab:GetMiscCalculator(), {}
   local _, base = build.calcsTab:GetMiscCalculator()
+  local set = weapons()
+  local function idle_set(node) local m = node.allocMode or 0; return m ~= 0 and m ~= set end          -- only counts with the other weapon set
+  local others = 0
+  for _, node in pairs(build.spec.allocNodes) do if idle_set(node) then others = others + 1 end end
   for _, node in pairs(build.spec.allocNodes) do
-    if (node.type == "Normal" or node.type == "Notable" or node.type == "Keystone" or node.type == "Socket") and not node.isQuestReward and not node.isFreeAllocate then
-      local out, names, ids, n, odd, plain, lines, off = {}, {}, { node.id }, 0, false, 0, {}, {}
+    if not idle_set(node) and (node.type == "Normal" or node.type == "Notable" or node.type == "Keystone" or node.type == "Socket") and not node.isQuestReward and not node.isFreeAllocate then
+      local out, names, ids, n, odd, plain, lines, off, other = {}, {}, { node.id }, 0, false, 0, {}, {}, false
       for _, d in ipairs(node.depends or { node }) do
         if d.alloc and not out[d] then
-          out[d] = true; n = n + 1
+          out[d] = true; n = n + 1; other = other or idle_set(d)
           if d ~= node then names[#names + 1] = d.dn; ids[#ids + 1] = d.id end
           for i, m in ipairs(d.mods or {}) do
             odd = odd or m.extra and true or false
@@ -592,12 +596,12 @@ function do_.passives()
       out[node] = true; fresh()
       local ok, o = pcall(calc, { removeNodes = out }, parts ~= nil)
       if ok then
-        r[#r + 1] = { id = node.id, name = node.dn, type = node.type, lines = node.sd, attribute = node.isAttribute and true or false, points = math.max(1, n), with = names, ids = ids, odd = odd, plain = plain, all = lines, off = off,
+        r[#r + 1] = { id = node.id, name = node.dn, type = node.type, lines = node.sd, attribute = node.isAttribute and true or false, points = math.max(1, n), with = names, ids = ids, odd = odd, plain = plain, all = lines, off = off, other = other,
           set = node.allocMode or 0, ascendancy = node.ascendancyName, new = numbers(o) }
       end
     end
   end
-  return { now = numbers(base), each = r }
+  return { now = numbers(base), each = r, set = set, others = others }
 end
 function do_.anoints(q)
   -- the notables an amulet can be anointed with, q.n of them from number q.from on: the numbers with his amulet and that one in place of the one it has
@@ -1225,10 +1229,10 @@ def notes(now, new):
     """What gets worse without a percentage saying so, and that doesn't break the build: a cast that takes much more Life, or more mana than there is."""
     out, a, b, life = [], now.get("LifeCost") or 0, new.get("LifeCost") or 0, new.get("Life") or 0
     if b > a * 1.1 and b > 0.15 * life:
-        out.append(f"A cast would cost {b:,.0f} of your {life:,.0f} Life" + (f", {a:,.0f} before." if a else ". Now it costs none."))
+        out.append(f"A cast would cost about {b:,.0f} of your {life:,.0f} Life" + (f", {a:,.0f} before." if a else ". Now it costs none."))
     a, b, mana = now.get("ManaCost") or 0, new.get("ManaCost") or 0, new.get("ManaUnreserved", new.get("Mana")) or 0
     if b > mana and not (a > (now.get("ManaUnreserved", now.get("Mana")) or 0)):
-        out.append(f"A cast would cost {b:,.0f} mana, and you'd have only {mana:,.0f}.")
+        out.append(f"A cast would cost about {b:,.0f} mana, and you'd have only {mana:,.0f}.")
     return out
 
 

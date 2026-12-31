@@ -6955,7 +6955,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 self._ck_text(box, "\n".join(f"{x['slot']}: {x['line']}" + (f"  (only {CK.and_list(x['moves'][:3])})" if x["moves"] and why == "other" else f"  ({x['needs']})" if x.get("needs") else "") for x in some), at + 1, TEXT if why == "none" else MUTED)
                 at += 2
         if r["passives"]:
-            rows = [(p["title"], ["; ".join(p["all"][:6]) + ("; ..." if p["all"][6:] else "")] + ([("One of its lines isn't counted by Path of Building: it can do more than this.", ORANGE)] if p["odd"] else []) + ([f"Also changes {CK.and_list(p['moves'][:3])}."] if p["moves"] else []),
+            rows = [(p["title"], ["; ".join(p["all"][:6]) + ("; ..." if p["all"][6:] else "")] + ([("One of its lines isn't counted by Path of Building: it can do more than this.", ORANGE)] if p["odd"] else [("Path of Building has no number for what this does. Judge it yourself.", ORANGE)] if CK.unseen(p) else []) + ([f"Also changes {CK.and_list(p['moves'][:3])}."] if p["moves"] else []),
                      [(str(p["points"]), TEXT), *self._ck_gain(p["damage"], p["survivability"])], [], None) for p in r["passives"][:10]]
             self._ck_table(box, ("Passives you'd hardly miss", "Points", "Damage", "Survivability"), rows, at)
             at += 1
@@ -6964,7 +6964,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             self._ck_text(box, "\n".join(f"{p['title']}: {'; '.join(p['lines'][:3])}" for p in r["waiting"][:8]), at + 1, MUTED)
         elif not r["mods"] and not r["passives"]:
             self._ck_text(box, "Every modifier and every passive does something for your damage or survivability.", at, GREEN)
-        self._up_say(self.ck_foot, "Taken out one at a time, a passive with everything that hangs on it. What needs something (\"if you've dealt a Critical Hit Recently\") only counts when it's ticked in Path of Building under Configuration: tick what is "
+        two, many = r["other"]
+        self._up_say(self.ck_foot, "Taken out one at a time, a passive with everything that hangs on it. " + (f"{CK.plural(many, 'passive')} that only {'counts' if many == 1 else 'count'} with weapon set {two} {'is' if many == 1 else 'are'} left out. " if many else "") + "What needs something (\"if you've dealt a Critical Hit Recently\") only counts when it's ticked in Path of Building under Configuration: tick what is "
                      "always true for you, save, and look again. " + (f"Refunding a passive costs about {gold:,.0f} Gold at your level." if gold else "Refunding passives costs Gold."))
 
     def _ck_set_data(self):

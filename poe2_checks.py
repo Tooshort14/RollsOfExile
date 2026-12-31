@@ -546,11 +546,16 @@ def passive_names(names, plain, first_plain=False):
     return and_list(some[:4] + ([f"{more} more"] if more > 0 else []) + ([plural(plain, "attribute passive")] if plain else []))
 
 
+def unseen(p):
+    """A passive that moves no number at all, though Path of Building reads it: faster curses, for one. That isn't "does nothing"."""
+    return not p["moves"] and not p["odd"] and abs(p["damage"] or 0) < 0.05 and abs(p["survivability"] or 0) < 0.05
+
+
 def idle(ask, slots, now, weight="both", goals=None, tell=lambda text: None, small=0.5):
     """What he could give away. {"mods": [{"slot", "name", "line", "why": "extra" | "needs" (something that is off in the build) | "other" | "none", "moves": [names], "needs"}] modifiers that change neither damage nor survivability,
     "passives": [{"name", "with", "points", "damage", "survivability", "odd": Path of Building can't read a line of it, "moves"}] groups of passives whose loss costs less than `small` percent a
-    point, the least first, none of them twice}"""
-    out = {"mods": [], "passives": [], "waiting": []}
+    point, the least first, none of them twice, "other": (the weapon set that isn't in use, how many passives only count with it): those aren't judged, and neither is what they hang on}"""
+    out = {"mods": [], "passives": [], "waiting": [], "other": (0, 0)}
     for i, slot in enumerate(slots, 1):
         tell(f"Taking out one modifier after the other: {slot}, {i} of {len(slots)}...")
         r = ask("lines", {"slot": slot})
@@ -563,9 +568,11 @@ def idle(ask, slots, now, weight="both", goals=None, tell=lambda text: None, sma
     tell("Taking out one passive after the other...")
     r = ask("passives", {})
     value = UG.valuer(r["now"], goals, weight)
+    if r.get("others"):
+        out["other"] = (1 if r.get("set") == 2 else 2, int(r["others"]))
     rows = []
     for p in r["each"]:
-        if p.get("ascendancy") or p["type"] == "Socket" or p["attribute"] and p["points"] == 1:
+        if p.get("other") or p.get("ascendancy") or p["type"] == "Socket" or p["attribute"] and p["points"] == 1:
             continue
         loss = value(r["now"]) - value(p["new"])
         if p.get("off"):                                               # part of it is switched off there: what it brings is unknown, never "nothing"

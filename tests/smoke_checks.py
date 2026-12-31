@@ -78,7 +78,7 @@ import poe2_why as WY
 def why(slot, text): return WY.answer(ask, {"slot": slot, "text": text, "dress": False, "goals": {}})
 w = why("Ring 1", MB.item("Ruby Ring", "+40 to maximum Life", "25% increased Damage with Bows", "10% increased Cast Speed", "Gain 45 Mana per enemy killed", own=["+25% to Fire Resistance"])); check(w["other"].get("Gain 20 → 45 Mana per enemy killed") == ["Mana on kill"], w["other"])
 w = why("Boots", MB.item("Rawhide Boots", "20% increased Movement Speed", "+60 to maximum Life", "30% increased Damage with Bows")); check(w["other"]["30% increased Damage with Bows"] == [] and w["other"]["30% → 20% increased Movement Speed"] == ["movement speed"], w["other"])
-check(EN.notes({"LifeCost": 460, "Life": 2576}, {"LifeCost": 606, "Life": 2576}) == ["A cast would cost 606 of your 2,576 Life, 460 before."] and EN.notes({"LifeCost": 600, "Life": 2576}, {"LifeCost": 606, "Life": 2576}) == [] and "only 90" in EN.notes({"ManaCost": 80, "Mana": 100}, {"ManaCost": 99, "Mana": 90})[0], "a dearer cast")
+check(EN.notes({"LifeCost": 460, "Life": 2576}, {"LifeCost": 606, "Life": 2576}) == ["A cast would cost about 606 of your 2,576 Life, 460 before."] and EN.notes({"LifeCost": 600, "Life": 2576}, {"LifeCost": 606, "Life": 2576}) == [] and "about 99 mana" in EN.notes({"ManaCost": 80, "Mana": 100}, {"ManaCost": 99, "Mana": 90})[0] and "only 90" in EN.notes({"ManaCost": 80, "Mana": 100}, {"ManaCost": 99, "Mana": 90})[0], "a dearer cast")
 check(("Mana a cast costs", 20, 30, "") in EN.rows({"ManaCost": 20}, {"ManaCost": 30}), "and in the list of what changes")
 # ---- rewards of the campaign that an older code can't mention: "5 too low"
 OLD = open(os.path.join(ROOT, "tests", "builds", "spark_026.xml"), encoding="utf-8").read(); r = loaded(OLD); names = [x["name"] for x in r["asks"]]
@@ -144,6 +144,12 @@ I = C.idle(ask, ["Ring 1"], r["now"]); m = {x["line"]: (x["why"], x["moves"]) fo
 check(m == {"Gain 20 Mana per enemy killed": ("other", ["Mana on kill"]), "25% increased Damage with Bows": ("none", []), "Something nobody knows about": ("extra", [])}, m)
 check(I["passives"] and all(100 * x["loss"] / x["points"] < 0.5 for x in I["passives"]) and any("Bleeding" in x["name"] or "Bleeding" in " ".join(x["with"]) or "Staggering" in x["name"] for x in I["passives"]), [(x["name"], x["points"], x["damage"], x["with"]) for x in I["passives"]])
 ids = [i for x in I["passives"] for i in x["ids"]]; check(len(ids) == len(set(ids)), "no passive twice")
+# passives of the other weapon set don't count now: that's no "needs something that is off in your file", and what they hang on can't be judged
+import re
+spec = re.search(r"<Spec [^>]*>", WITH)[0]; HALF = WITH.replace(spec, spec + '<WeaponSet2 nodes="18882,29941,28268,61104,60735"/>', 1); r = loaded(HALF); two_ = {18882, 29941, 28268, 61104, 60735}
+I2 = C.idle(ask, ["Ring 1"], r["now"]); check(I2["other"] == (2, 5) and I["other"] == (0, 0) and not any(two_ & set(x["ids"]) for x in I2["passives"] + I2["waiting"]), (I2["other"], [(x["title"], x["ids"]) for x in I2["passives"] + I2["waiting"]]))
+# a passive no number of the engine moves for: faster curses are something, so the page can't call it nothing
+check(C.unseen({"moves": [], "damage": 0.0, "survivability": 0.0, "odd": False}) and not C.unseen({"moves": ["Mana"], "damage": 0.0, "survivability": 0.0, "odd": False}) and not C.unseen({"moves": [], "damage": -0.4, "survivability": 0.0, "odd": False}) and not C.unseen({"moves": [], "damage": 0.0, "survivability": 0.0, "odd": True}), "no number moves")
 # ---- a unique's random parts; a whole set of a guide
 loaded(HIM); now = ask("slots", {})["now"]; V = C.random_parts(ask, "The Vertex", "Helmet", now, corrupted=["+(20-30) to Spirit", "+1 to Level of all Minion Skills"])
 check([x["kind"] for x in V["rows"]] == ["roll"] * 3 + ["corrupted"] * 2 and any("(20-30)% increased Critical Hit Chance" in x["line"] and x["damage"] > 0 for x in V["rows"]) and next(x for x in V["rows"] if "Spirit" in x["line"])["moves"], [(x["line"], x["damage"], x["moves"]) for x in V["rows"]])
