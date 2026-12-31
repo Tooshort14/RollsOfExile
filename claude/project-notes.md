@@ -1576,7 +1576,7 @@ and 16 Strength and 56 Dexterity, which the build file doesn't say anywhere.
 - *Long lines:* a build code with a line of 400,000 letters froze the app, at every start again (the released versions, too, with only digits). `PobItem` leaves out lines over 500 letters.
 - *Fixed on the way:* "Choose stats..." wrote "T1 or T2" over a tier picked on the page (`floor_of`). Tests: smoke_setcheck with window_setcheck, smoke_guide.
 
-**Tablets and Orb of Chance** (30 Dec 2026, for 0.31.0; `poe2_rounds.py`, `poe2_tablets.py`, `poe2_chance.py`, pages `_build_tb_tab`, `_build_ch_tab`; the design went back and forth with the owner that day).
+**Tablets and Orb of Chance** (30 Dec 2026, 0.31.0, released that day; `poe2_rounds.py`, `poe2_tablets.py`, `poe2_chance.py`, pages `_build_tb_tab`, `_build_ch_tab`; the design went back and forth with the owner that day).
 - *One kind of orb at a time* (the owner: "transmute all first, then augment all next then regal all next then exalt all next. Using the hold shift method", "I do not want it to be swapping back and forth"): `RO.Sweeper`
   right-clicks a stack once, holds Shift (`_OrbHands.grab`) and clicks item after item without reading each one. The first item after every right-click is read before and after its orb. Then all items that got one are
   read again, and those that missed theirs get another round. An Alchemy wipes a tablet, so a bad one is read twice before it gets one.
