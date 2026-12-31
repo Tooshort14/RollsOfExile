@@ -1285,7 +1285,7 @@ First trial of 0.32.0 (31 Dec 2026, 58b3382): five tests failed, each because of
 end as "cancelled" (seen). Before a push: `git clone -c core.autocrlf=true -c core.eol=crlf . FOLDER` and the text tests there show the first trap without Windows.
 Second trial (f9c03a5): everything green but two. Tk's own letters on Windows don't grow with `tk scaling` (`own_screen.grow` does it now), and "Every test" ran into the 30 minutes
 of its job. The third (0ab808c) showed why, because `run_all.py` names each test now: nothing hung, `smoke_fast` and `smoke_buildbc` just take more than 10 minutes there when four run side by side. The limit is
-25 minutes for a test and 60 for the job now. Release builds run the same tests one after the other: **don't release before "Every test" is green there.**
+25 minutes for a test and 60 for the job now. The fourth (fe3b8ba): `smoke_handbook` looked at a page before it was drawn, so it waits now. Release builds run the same tests one after the other: **don't release before "Every test" is green there.**
 
 Which builds gain from more than 75% (24 Dec 2026, from the data of Path of Building 0.27.0 and the app's mod data): Smith of Kitava (Forged in Flame: modifiers to maximum fire
 resistance also count for cold and lightning) and Acolyte of Chayula (+10% to maximum chaos resistance); anybody with a shield, jewels or the passives in

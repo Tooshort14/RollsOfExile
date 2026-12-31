@@ -1,7 +1,7 @@
 # Safety review of Rolls of Exile 0.32.0
 
 - **Commits:** [v0.31.1...v0.32.0](https://github.com/Tooshort14/RollsOfExile/compare/v0.31.1...v0.32.0)
-- **Reviewed commit:** `6fa90600a9bb2aecff3c6fe861ff1b997bd7a74f`
+- **Reviewed commit:** `ccc6c62c41f4b1bf0eda43c558f33522b4bb8267`
 - **Date:** December 31, 2026
 - **Who did it:** an AI agent (Claude) that didn't write the changes. It read every change to the program since the last version before it came out. This is not an independent audit by a person,
   and the changes were written with the same kind of AI, so both can miss the same thing. It says what was looked at, not that nothing bad can happen.
