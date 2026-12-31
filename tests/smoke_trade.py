@@ -565,4 +565,12 @@ check(asked("Overseer Tablet", "of Compartments", "Map contains an additional St
 check(asked("Overseer Tablet", "of the Antiquarian", "Map contains an additional Strongbox") == asked("Temple Tablet", "of the Antiquarian", "Map contains an additional Strongbox") == ["explicit.any"], "and the one every tablet can have")
 both = tablet("Overseer Tablet", "of Compartments", "Map contains an additional Strongbox") + '{ Suffix Modifier "of the Antiquarian" (Tier: 1) }\nMap contains an additional Strongbox\n'
 check(sorted(f["id"] for g in TR.build_query(both, BOX)[0]["query"]["stats"] for f in g["filters"]) == ["explicit.any", "explicit.boss"], "one with both of them asks for both")
+RE = TR.StatIndex({"entries": [{"id": "explicit.reroll", "type": "explicit", "text": "Ritual Altars in Map allow rerolling Favours an additional time"}, {"id": "explicit.other", "type": "explicit", "text": "#% increased Gold found in Map"}]})
+two = tablet("Ritual Tablet", "of X", "Ritual Altars in Map allow rerolling Favours 2(1-3) additional times"); q_, u_, s_ = TR.build_query(two, RE)
+check([(f["id"], f.get("value")) for g in q_["query"]["stats"] for f in g["filters"]] == [("explicit.reroll", {"min": 2})] and not s_, ("a tablet's modifier the site only has in the singular", q_, s_))
+RE = TR.StatIndex({"entries": [{"id": "explicit." + i, "type": "explicit", "text": t_} for i, t_ in (("gold", "#% increased Gold found in Map (Gold Piles)"), ("chest", "Map contains an additional Rare Chest"), ("tribute", "Rerolling Favours at Ritual Altars in Map costs #% increased Tribute"), ("fog", "Delirium Fog in Map dissipates #% faster"))]})
+for line_, want_ in (("30(25-35)% increased Gold found in Map", ("explicit.gold", {"min": 27})), ("Map contains 2(2-3) additional Rare Chests", ("explicit.chest", {"min": 2})), ("Rerolling Favours at Ritual Altars in Map costs 25(20-30)% reduced Tribute", ("explicit.tribute", {"max": -22})),
+                     ("Delirium Fog in Map dissipates 20(20-30)% slower", ("explicit.fog", {"max": -18}))):
+    q_, u_, s_ = TR.build_query(tablet("Ritual Tablet", "of X", line_), RE); check([(f["id"], f.get("value")) for g in q_["query"]["stats"] for f in g["filters"]] == [want_] and not s_, (line_, q_["query"]["stats"], s_))
+q_, u_, s_ = TR.build_query("Item Class: Rings\nRarity: Rare\nX\nRuby Ring\n--------\nItem Level: 80\n--------\n{ Prefix Modifier \"X\" (Tier: 1) }\n30(25-35)% increased Gold found in Map\n", RE); check(s_, "only tablets are matched by their words alone")
 print("like for like: ok")

@@ -34,7 +34,7 @@ def _words_of(W):
         for f in W.fams:
             for t in f["tiers"]:
                 for part in t["text"].split(" / "):
-                    words.setdefault((f["kind"], _loose(part)), []).append(f["key"])
+                    words.setdefault((f["kind"], TR.loose(part)), []).append(f["key"])
                 names.setdefault((f["kind"], (t["name"] or "").strip().lower()), []).append(f["key"])
         W.tablet_words = words, names
     return W.tablet_words
@@ -47,7 +47,7 @@ def affix(block, W, can):
     side = (block["affix"] or "").lower()
     fits = lambda keys: list(dict.fromkeys(k for k in keys if can is None or k in can))
     called = fits(names.get((side, (block["name"] or "").strip().lower()), ()))
-    found = fits(k for line in block["lines"] for k in words.get((side, _loose(line)), ()))
+    found = fits(k for line in block["lines"] for k in words.get((side, TR.loose(line)), ()))
     if len(found) > 1:
         found = [k for k in found if k in called]
     if not found and len(called) == 1 and (block["name"] or "").strip():
@@ -366,31 +366,11 @@ DAY = 86400
 OLD = 3 * DAY                                                 # prices older than that mark nothing any more
 
 
-def _loose(text):
-    """The words of a line without its numbers, "an", plural endings and which way it goes: the trade site writes "an additional Shrine" for "(1-2) additional Shrines"."""
-    text = re.sub(r"\(gold piles\)|\s*[—–-]\s*unscalable value$", "", text.lower().strip())
-    text = re.sub(r"\([-+\d.]+-[-+\d.]+\)|#|\d+", " ", text)
-    text = re.sub(r"\b(reduced|increased)\b", "more", re.sub(r"\b(slower|faster)\b", "faster", text))
-    words = [re.sub(r"(x|ss|ch|sh)es$", r"\1", re.sub(r"ies$", "y", w)) for w in re.findall(r"[a-z]+", text) if w not in ("a", "an")]
-    return tuple(re.sub(r"(?<=[a-z]{3})s$", "", w) for w in words)
-
-
-def _site_words(index):
-    """{the words of a line: its ids on the trade site}, worked out once."""
-    if not hasattr(index, "tablet_words"):
-        same = {}
-        for (kind, _t), entries in index.by.items():
-            for e in entries if kind == "explicit" else ():
-                same.setdefault(_loose(e["text"]), []).append(e["id"])
-        index.tablet_words = same
-    return index.tablet_words
-
-
 def site_ids(fam, index):
     """The trade site's ids for an affix, or []. More than one: it lists the same words twice, and the search takes either. Except for the Overseer Tablet's own Shrines, Strongboxes, Essences and
     Spirits (poe2_trade.OVERSEER): they don't get mixed up with those every tablet can have."""
     line = fam["tiers"][0]["text"].split(" / ")[0]
-    ids = list(dict.fromkeys((index.find_all(line) or index.other_words(line)[0]) + _site_words(index).get(_loose(line), [])))
+    ids = list(dict.fromkeys((index.find_all(line) or index.other_words(line)[0]) + index.loosely(line)[0]))
     return index.whose(ids, fam["key"].split("|")[1].startswith("MapBossAdditional"))
 
 

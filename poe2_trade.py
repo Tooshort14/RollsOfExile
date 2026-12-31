@@ -86,6 +86,15 @@ def parse_stats(raw):
     return {"entries": out}
 
 
+def loose(text):
+    """The words of a line without its numbers, "an", plural endings and which way it goes: the trade site writes "an additional Shrine" for "(1-2) additional Shrines"."""
+    text = re.sub(r"\(gold piles\)|\s*[—–-]\s*unscalable value$", "", text.lower().strip())
+    text = re.sub(r"\([-+\d.]+-[-+\d.]+\)|#|\d+", " ", text)
+    text = re.sub(r"\b(reduced|increased)\b", "more", re.sub(r"\b(slower|faster)\b", "faster", text))
+    words = [re.sub(r"(x|ss|ch|sh)es$", r"\1", re.sub(r"ies$", "y", w)) for w in re.findall(r"[a-z]+", text) if w not in ("a", "an")]
+    return tuple(re.sub(r"(?<=[a-z]{3})s$", "", w) for w in words)
+
+
 OVERSEER = ("of compartments", "of worship", "of crystals", "of wisps")        # an Overseer Tablet's own Strongboxes, Shrines, Essences and Spirits, by the name in front of them
 
 
@@ -129,6 +138,17 @@ class StatIndex:
         one = re.sub(r"\bUses\b", "Use", re.sub(r"\b\d+ additional (\w+)s\b", r"an additional \1", line))
         return (less, -1) if less else (self.find_all(one, kind, local) if one != line else [], 1)
 
+    def loosely(self, line):
+        """(ids, sign) for a modifier of a tablet by its words alone (loose): the site writes "Rare Chest" for "2 additional Rare Chests", "Gold found in Map (Gold Piles)", and "20% reduced" as -20 of "#% increased"."""
+        if not hasattr(self, "_loose"):
+            self._loose = {}
+            for (kind, _t), entries in self.by.items():
+                for e in entries if kind == "explicit" else ():
+                    self._loose.setdefault(loose(e["text"]), []).append(e)
+        got = self._loose.get(loose(line), [])
+        less = lambda text: bool(re.search(r"\b(reduced|slower|less)\b", text, re.I))
+        return list(dict.fromkeys(e["id"] for e in got)), -1 if got and less(line) and not less(got[0]["text"]) else 1
+
     def find(self, line, kind="explicit", local=False):
         """The first filter id for one mod line, or None."""
         ids = self.find_all(line, kind, local)
@@ -148,13 +168,19 @@ def line_value(line):
     return sum(nums[:2]) / len(nums[:2]) if len(nums) >= 2 and " to " in t else nums[0]
 
 
-def _asked(lines, index, local, named=None):
+def _asked(lines, index, local, named=None, turned=None):
     """({(ids, kind): the lines that are this stat there}, the ones the site doesn't know) for [(line, kind)]. A stat on two mods is one line there, with the sum, and that is what it compares;
-    a fractured, desecrated or crafted one is a line of its own (771 real listings, 25 Dec 2026). named: {line: the names in front of its modifiers, in their order} of a tablet."""
-    asked, unknown = {}, []
+    a fractured, desecrated or crafted one is a line of its own (771 real listings, 25 Dec 2026). named: {line: the names in front of its modifiers, in their order} of a tablet. turned: gets the ids
+    of stats the site counts the other way round."""
+    asked, unknown, turned = {}, [], set() if turned is None else turned
     for line, kind in lines:
         kind = "fractured" if "(fractured)" in line.lower() else kind
         ids = tuple(index.find_all(line, kind, local))
+        if not ids and named and line in named:              # a tablet's modifier that the site has in other words
+            other, sign = index.loosely(line)
+            ids = tuple(other)
+            if sign < 0:
+                turned.add(ids)
         if named and named.get(line):
             ids = tuple(index.whose(ids, named[line].pop(0) in OVERSEER))
         if ids:
@@ -212,11 +238,11 @@ def build_query(text, index, pct=90, category_weapon=False, own_base=False):
             s = re.sub(r"\s*\(enchant\)\s*$", "", s, flags=re.I)
             if s not in have:
                 lines.append((s, "enchant"))
-    named = {}
+    named, turned = {}, set()
     for b in info.get("blocks") or [] if info.get("item_class") == "Tablet" else []:
         for l in b["lines"]:
             named.setdefault(l, []).append((b["name"] or "").strip().lower())
-    asked, skipped = _asked(lines, index, local, named)
+    asked, skipped = _asked(lines, index, local, named, turned)
     for (ids, kind), same in asked.items():
         v, digits = _total(same)
         ranges, pct_ = re.findall(r"\((-?[\d.]+)-[\d.]+\)", same[0]), pct
@@ -224,6 +250,8 @@ def build_query(text, index, pct=90, category_weapon=False, own_base=False):
             v, pct_ = float(ranges[0]), 100               # a fractured stat stays in its own tier: +49(47-50) at 90% would be 44, a tier lower and worth a lot less
         share = 100 if not digits and v < 10 else pct_        # "+3 to Level of all Spell Skills": 2 would be the tier below
         group = _filters(ids, v * share / 100, digits if share < 100 else 2)
+        if ids in turned:                                     # "20% reduced" is -20 of "#% increased" there: at most that
+            group = [dict(f, value={"max": -f["value"]["min"]}) if "value" in f else f for f in group]
         if len(group) == 1:
             filters += group
         else:                                     # same text, several ids: any one of them (trade "count" group)
