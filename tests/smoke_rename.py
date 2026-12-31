@@ -190,8 +190,8 @@ else:
 wf = open(os.path.join(ROOT, ".github", "workflows", "build-exe.yml"), encoding="utf-8").read()
 check("--name RollsOfExile" in wf and "--name RollsOfExile-Safe" in wf and "--icon RollsOfExile.ico" in wf, "build")
 for n in ("RollsOfExile.exe", "RollsOfExile-Safe.exe", "PoE2Roller.exe", "PoE2Roller-Safe.exe",
-          "RollsOfExile-${{ steps.ver.outputs.v }}.zip", "PoE2Roller-${{ steps.ver.outputs.v }}.zip",
-          "RollsOfExile-Safe-${{ steps.ver.outputs.v }}.zip", "PoE2Roller-Safe-${{ steps.ver.outputs.v }}.zip"):
+          "RollsOfExile-${{ needs.build.outputs.v }}.zip", "PoE2Roller-${{ needs.build.outputs.v }}.zip",
+          "RollsOfExile-Safe-${{ needs.build.outputs.v }}.zip", "PoE2Roller-Safe-${{ needs.build.outputs.v }}.zip"):
     check(f"dist/{n}\n" in wf and f"dist/{n}.sha256" in wf, f"published: {n}")
 check("name: Rolls of Exile v" in wf, "release title")
 

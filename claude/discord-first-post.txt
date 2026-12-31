@@ -10,11 +10,11 @@
 - **Appraise:** found something good? It says: sell it now, or add this stat first.
 - **Stash sweep:** *Only in Safe:* copy your items, paste one search, and the keepers light up.
 - **Item check:** every tier and weapon DPS right at your mouse, plus what can still roll and the best next orb.
-- **Price check:** how many sellers a price comes from, price fixers, and 3-to-1 swaps that pay today.
-- **Vaal:** every corruption your item can get, with its chance.
+- **Price check:** how many sellers a price comes from, price fixers, 3-to-1 swaps that pay.
+- **Vaal:** every corruption your item can get, with chances.
 - **Search regex:** click the mods you hate, paste, and bad waystones stand out.
 - **Tablets:** what each affix asks for, and if yours is worth keeping.
-- **My shop and maps:** tells you when you're undercut, and times every map.
+- **My shop and maps:** says when you're undercut, and times every map.
 
 # :red_circle: FULL
 **The rest of those tools, plus it can click for you (ban risk)**
