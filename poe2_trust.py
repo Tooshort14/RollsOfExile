@@ -25,8 +25,8 @@ import poe2_update as UP
 
 Site = namedtuple("Site", "name hosts why sent")
 SITES = (
-    Site("Path of Exile", ("pathofexile.com", "poecdn.com"), "The official trade site: price checks, what the Craft planner can start from, upgrades for sale, My shop, stat names, pictures.",
-         "What a price check, the Craft planner, Upgrades or the Tablets page's price list looks for (item type, base, stats, rarity, item level, highest price, league). For My shop, the account name you typed in."),
+    Site("Path of Exile", ("pathofexile.com", "poecdn.com"), "The official trade site: price checks, what the Craft planner can start from, upgrades for sale, stat names, pictures.",
+         "What a price check, the Craft planner, Upgrades or the Tablets page's price list looks for (item type, base, stats, rarity, item level, highest price, league)."),
     Site("poe.ninja", ("poe.ninja",), "Prices of currency, omens, essences and runes.", "The name of your league."),
     Site("GitHub", ("github.com", "githubusercontent.com"), 'New versions of this app, and "Check my copy".',
          "Nothing about you. \"Check my copy\" asks for the SHA-256 number of the app's file: its fingerprint, the same for everybody with that version."),

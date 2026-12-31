@@ -53,6 +53,11 @@ def steps(v):
     a.vars["shop_account"].set("Me#1234")
     [a.vars[k].set(False) for k in ("shop_alert_sold", "shop_alert_under", "shop_alert_slow")]
 
+    # not in the menu while the site shows a seller's shop only to people who are logged in (31 Dec 2026). It has to work when it comes back
+    page = next(p for p in a.tabs._pages if p["text"] == "My shop")
+    v.check(page["hidden"] and not page["row"].winfo_ismapped(), "My shop isn't in the menu")
+    page["hidden"] = False
+
     def shop():
         v.page("My shop")
         a.shop_state.markets.clear()

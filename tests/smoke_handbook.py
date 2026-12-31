@@ -52,7 +52,7 @@ if not edition:
         steps = [b for c in book for b in c.blocks if b.kind == "step"]
         check(sum(bool(b.show) for b in steps) >= 25, sum(bool(b.show) for b in steps))
         # the search
-        hits = HB.search(book, "undercut")
+        hits = HB.search(book, "sellers")
         check(hits and hits[0][0].id == "sell", [(c.id, t) for c, t, _i in hits])
         check(HB.search(book, "  ") == [] and HB.search(book, "qqqq") == [], "nothing to find")
         check(HB.search(book, "MOVEMENT speed")[0][0].id in ("craft", "basics"), "big and small letters, and every word")
@@ -206,7 +206,7 @@ wait(100)
 check(page() == "Guide" and not a._hb_edges and not a._hb_back.winfo_ismapped(), "back to where you were, and the frame is gone")
 check(a._hb_show("Prices", "No such button") is None and page() == "Prices" and not a._hb_edges, "a button that isn't there: the page opens, nothing is framed")
 a._hb_open("start")
-a.hb_find.set("undercut")
+a.hb_find.set("sellers")
 wait(400)
 shown = " ".join(texts(root))
 check("Sell what you have" in shown and HB.chapters(m.SAFE)[0].blocks[0].text not in shown, "the search shows where it says so")

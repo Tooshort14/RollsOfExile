@@ -160,6 +160,11 @@ a.clog.enabled = False
 names = [a.tabs.tab(i, "text") for i in range(a.tabs.index("end"))]
 check("My shop" in names and m.NAV_PAGES["My shop"] == "trade", "page listed")
 check(any(x[0] == "reprice" for x in a.HK_ACTIONS), "reprice key")
+# not in the menu while the site shows a seller's shop only to people who are logged in (the owner, 31 Dec 2026). Everything stays built, with the player's settings
+page_ = next(p for p in a.tabs._pages if p["text"] == "My shop"); check(m.CLOSED == ("My shop",) and page_["hidden"], "hidden")
+check(not any(x[0] == "reprice" for x in a._hk_actions()), "and no key that leads nowhere"); asked_ = []; a._shop_check = lambda *x, **k: asked_.append(1); a.vars["shop_watch"].set(True); a._shop_busy, a._shop_next_ts = False, 0.0
+a._shop_tick(); check(not asked_ and a.vars["shop_watch"].get(), "somebody had it on: the site isn't asked in vain, and his setting stays")
+was_, m.CLOSED = m.CLOSED, (); a._shop_tick(); check(asked_ == [1] and (m.SAFE or any(x[0] == "reprice" for x in a._hk_actions())), "open again: as before"); m.CLOSED = was_; del a._shop_check; a.vars["shop_watch"].set(False)
 a.shop_state = SH.ShopState(None)
 a.book.cpd, a.book.epc = 20.0, 10.0
 a.vars["prices_when"].set(str(time.time())); a.vars["chaos_per_div"].set("20"); a.vars["ex_per_chaos"].set("10")          # prices were loaded

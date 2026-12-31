@@ -133,17 +133,6 @@ def _sell(full, copy):
         step("List it near the price of several sellers. Not sold after a day? Lower it a little."),
         careful("Some sellers put up items far too cheap and never answer, so that you sell yours to them for the same price. If the cheapest one or two are far below the rest, ignore them. "
                 "The app can't see this for you, so always look yourself."),
-        head("Keep an eye on your shop"),
-        careful("Since the end of December 2026 the trade site shows a seller's shop only to people who are logged in, and this app never logs in. So My shop can't check yours at the moment. "
-                "It says so when you try, and starts working again by itself if the site changes that. Until then, search for your account name on the trade site."),
-        step("Open My shop, type your account name with the # and the number, and check it.", "My shop", "Check now"),
-        step("Want it to watch by itself? Tick \"Check my shop every\". The app has to stay open for that.", "My shop", "Check my shop every"),
-        step("Choose what it tells you: somebody undercuts you, something doesn't sell, something sold.", "My shop", "Someone undercuts me"),
-        step("Copy the suggested price and paste it into Ange's price box yourself." if not full else
-             "It suggests a new price for what doesn't sell. Choose a reprice key first: it Ctrl+clicks the item and types the price in, and you confirm it yourself.",
-             "My shop", "Copy suggested price" if not full else "Reprice selected"),
-        careful("Only the number goes in. Check that the currency beside it is the right one before you confirm: 5 Divine and 5 Chaos look alike."
-                + (" The reprice key presses keys and clicks for you, so the ban risk counts here, too." if full else "")),
         text("Somebody whispers you to buy? The Sales page lists every buyer with " + ("one-click replies." if full else "replies to copy.")),
         text("Now you have some currency, and you know what sells. That's what you need for the next chapter.", go="craft"),
     ])

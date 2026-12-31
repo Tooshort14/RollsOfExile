@@ -82,6 +82,9 @@ AUTO_PAGES = ("Chaos spam", "Transmute & Augment", "Waystone roller", "Tablets",
 # older second planner (its Run in game card is Full-only anyway). Built, never listed.
 # It has the Stash sweep instead of the Stash scanner, and a Tablets page of its own: the prices and the marks, without the run.
 SAFE_HIDDEN = tuple(p for p in AUTO_PAGES if p not in ("Stash scanner", "Tablets")) + ("Custom route", "Net worth")
+# Pages that can't do their job at the moment, in both editions: built with the player's settings, but not in the menu. My shop: since the end of December 2026 the trade site shows a seller's
+# shop only to people who are logged in, and the app never logs in (the owner, 31 Dec 2026). Take it out of here when the site changes that.
+CLOSED = ("My shop",)
 
 try:
     if sys.platform == "win32":
@@ -1229,9 +1232,9 @@ class SideNav(tk.Frame):
         badge = tk.Label(row, text="", bg=NAV_BG, fg=g["color"], font=("Segoe UI", 9), bd=0, padx=10, pady=0)
         badge.pack(side="right")
         page = {"widget": child, "text": text, "row": row, "bar": bar, "label": lbl, "badge": badge,
-                "color": g["color"], "icon": icon, "hidden": SAFE and text in SAFE_HIDDEN}
+                "color": g["color"], "icon": icon, "hidden": text in CLOSED or SAFE and text in SAFE_HIDDEN}
         self._pages.append(page)
-        if page["hidden"]:              # Safe edition: built for the settings it shares, never shown
+        if page["hidden"]:              # built for the settings it shares, never shown
             row.pack_forget()
             return child
         g["n"] += 1
@@ -7925,7 +7928,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
 
     def _shop_tick(self):
         try:
-            if self.vars["shop_watch"].get() and not self._shop_busy and time.time() >= self._shop_next_ts:
+            if self.vars["shop_watch"].get() and "My shop" not in CLOSED and not self._shop_busy and time.time() >= self._shop_next_ts:
                 self._shop_check()
         finally:
             self.after(30000, self._shop_tick)
@@ -8562,7 +8565,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
 
     def _hk_actions(self):
         """Safe edition: only the craft odds key, which reads the item the player copied."""
-        return tuple(a for a in self.HK_ACTIONS if a[0] == "odds") if SAFE else self.HK_ACTIONS
+        return tuple(a for a in self.HK_ACTIONS if (a[0] == "odds" if SAFE else a[0] != "reprice" or "My shop" not in CLOSED))
 
     def _build_hotkeys_tab(self):
         root = self._tab("Hotkeys")

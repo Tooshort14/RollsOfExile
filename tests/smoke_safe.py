@@ -34,7 +34,8 @@ actions.clear()
 pages = {p["text"]: p for p in a.tabs._pages}
 for name in m.SAFE_HIDDEN:
     check(name in pages and pages[name]["hidden"], f"{name} hidden")
-for name in ("Home", "Craft planner", "Item check", "Vaal", "Search regex", "Prices", "Sales", "My shop", "Hotkeys",
+check(m.CLOSED == ("My shop",) and pages["My shop"]["hidden"], "a page that can't do its job at the moment isn't in the menu")
+for name in ("Home", "Craft planner", "Item check", "Vaal", "Search regex", "Prices", "Sales", "Hotkeys",
              "Settings", "Map tracker", "Tablets"):
     check(name in pages and not pages[name]["hidden"], f"{name} shown")
 cur = a.tabs._cur
