@@ -100,6 +100,7 @@ Done means all eight steps are finished or the report says which one wasn't and 
 
 ## On the owner's PC
 
+- Currency in the game is his: note every orb a test uses, say the total in the report, ask before a test costs more than 1 Divine.
 - The owner works on the main monitor. Test windows open on the left side of the second monitor, never at +40+40.
 - Chrome stays open and untouched: view-only, never click, type in or close it. Check it's in the granted apps
   before a screenshot, or it gets hidden.

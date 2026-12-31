@@ -1663,4 +1663,6 @@ checked against his logged-in browser: 120/95/90/110/65). `TR.slims` makes small
   its whole kind look cheap; more needed than the ten read (the rest now costs what the dearest of them asks); a price from the league before; 400 plays were up to a tenth off (1,000 now).
 - Two rules from trying it on the page: only the stats that are still missing need an item level (else most offers were thrown away), and every item of a kind is checked for the very stats the kind is named for (the site
   adds up two weak modifiers).
+- `needed_ilvl`: a wanted resistance counts with the highest tier of all four, because a Flux makes one from another (Chaos Resistance alone said 81, a Void Flux needs 82: 19,000 Exalted Orbs instead of the 3,333 shown
+  in the worst case, an older flaw). Another one of an "Any of" that is met already doesn't throw a listing out of its kind.
 - Not tried: buying one and crafting it in the game with the app's steps.

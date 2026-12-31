@@ -195,6 +195,12 @@ def _each(offers, n):
     return (sum(v) + max(0.0, n - len(v)) * v[-1]) / max(n, len(v))
 
 
+def _of_kind(goal, item, wants):
+    """Whether it has the stats its kind is named for, and no more that counts. One with a stat more is luck: what he buys again and again doesn't have it. Another one of an "Any of" that is
+    met already is nothing more."""
+    return set(wants) <= set(goal.satisfied(item["mods"])) and GD.item_score(goal, item) == len(wants)
+
+
 def _span(costs, plus=0.0):
     v = sorted(costs)
     return v[int(.1 * len(v))] + plus, v[min(len(v) - 1, int(.9 * len(v)))] + plus
@@ -240,8 +246,7 @@ def find(client, league, calc, goal, pool, cls, base, ilvl, index, names, to_pri
             singles += [dict(o, query=k["query"]) for o in offers]
             # what's left out: too much on them that's in the way, and those that are finished already (they are looked at one by one below)
             use = [o for o in offers if (lambda v: v is not None and 0 < v < pol.sol.top)(pol.value(o["item"]))]
-            # a kind has the stats it's named for. One with a stat more is luck: what he buys again and again doesn't have it
-            kind = [o for o in use if set(goal.satisfied(o["item"]["mods"])) == set(k["wants"])]
+            kind = [o for o in use if _of_kind(goal, o["item"], k["wants"])]
             if len(kind) >= AGAIN and len(use) >= (KIND if k["rarity"] == "rare" else 0) * n:
                 found.append(dict(k, label=" and ".join(GD.lowest(pool, w) for w in k["wants"]), listed=total if len(use) == n else type(total)(total * len(use) // n), offers=kind))
     except (TR.RateLimited, TR.TooComplex, OSError) as e:

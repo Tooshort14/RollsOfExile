@@ -1650,6 +1650,8 @@ def needed_ilvl(goal, pool, wants=None):
             need = max(need, *dv)
         if lv:
             need = max(need, *lv)
+        if lv and w.family in FLUX:                                    # a Flux makes it from another resistance, whose highest tier can need a higher level
+            need = max(need, *(m[2] for m in pool.base[w.side] if m[0] in FLUX))
         if not lv and not dv:
             return pool.ilvl
     return min(pool.ilvl, need)

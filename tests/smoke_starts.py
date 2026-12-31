@@ -151,6 +151,13 @@ check(all(has <= n for v in s4.values() for n, has in v), ("the items of a kind 
 # the site adds up what two weak modifiers give, and then it's no better than a stat that is missing: each item has to have the very stats
 weak = [item(*RING, [(*FIRE, 3), (*LIFE, 3), (*JUNK, 4)], cost=(1 + i / 10, "exalted")) for i in range(9)]
 r, s = find({RES: (3000, weak)}); check(all(w in goal.satisfied(i["mods"]) for k in r["kinds"] for i in k["items"] for w in k["wants"]) and not r["kinds"], [k["label"] for k in r["kinds"]])
+# any one of two will do, and it has the other one: that's as good (found by the number check: such listings were thrown out, and the kind looked too dear or was gone)
+ws_ = {w.family: w for w in g4.wants}; any_ = GD.Goal([(1, [ws_["IncreasedLife"]]), (1, [ws_["FireResistance"]]), (1, [ws_["ColdResistance"], ws_["LightningResistance"]])])
+from types import SimpleNamespace as NS
+have = lambda *fams: {"mods": [m for m in ST.Reader(p4, PO.data["Rings"][RING[1]], EX.desecrated_pool("Rings", RING[1]), EX.names).read(item(*RING, [("suffix" if f != "IncreasedLife" else "prefix", f, 1) for f in fams])["item"])[0]["mods"]]}
+fc = [ws_["FireResistance"], ws_["ColdResistance"]]
+check(ST._of_kind(any_, have("FireResistance", "ColdResistance"), fc) and ST._of_kind(any_, have("FireResistance", "ColdResistance", "LightningResistance"), fc) and not ST._of_kind(any_, have("FireResistance", "LightningResistance"), fc)
+      and not ST._of_kind(any_, have("IncreasedLife", "FireResistance", "ColdResistance"), fc) and not ST._of_kind(g4, have("FireResistance", "ColdResistance", "LightningResistance"), fc), "its own stats, and nothing more that counts")
 # nobody knows what a white base costs: a single item that needs some when it goes wrong has no cost, and isn't free
 r, s = find({RES: (1, [item(*RING, [(*FIRE, 1), (*COLD, 1), (*JUNK, 4)], cost=(2, "exalted"))])}, white=None); check(r["starts"] == [], ("white bases without a price aren't free", r["starts"]))
 r, s = find({RES: (1, [item(*RING, [(*LIFE, 1), (*FIRE, 1), (*COLD, 1)], cost=(300, "exalted"))])}, white=None); check(len(r["starts"]) == 1, "a finished one needs none")
