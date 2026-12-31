@@ -1,7 +1,7 @@
 # Safety review of Rolls of Exile 0.32.0
 
 - **Commits:** [v0.31.1...v0.32.0](https://github.com/Tooshort14/RollsOfExile/compare/v0.31.1...v0.32.0)
-- **Reviewed commit:** `35b5c368adef00551a1ba7054e8caa67e1ff7e67`
+- **Reviewed commit:** `5b9a4d668ed9cced2a28f71624a247fb338e0bbd`
 - **Date:** December 31, 2026
 - **Who did it:** an AI agent (Claude) that didn't write the changes. It read every change to the program since the last version before it came out. This is not an independent audit by a person,
   and the changes were written with the same kind of AI, so both can miss the same thing. It says what was looked at, not that nothing bad can happen.
@@ -22,16 +22,19 @@
   made-up items.
 - **After the first look:** two more commits (92c3529 and 35b5c36) changed only tests and our own working notes. They were read, too: nothing in the app changed, and one test now uses a stand-in for a slow
   calculation that other tests still run.
+- **My shop** (47ea26b, 5b9a4d6): by our own test, the trade site no longer shows a seller's shop without a login, and the app says so now. It asks the site the same question as before. A new button opens your shop in
+  your own browser, with the account name you typed in the link, only when you click it. The commit between these two (67b1d0d) changed only tests and notes.
 
 ## Found and fixed
 
-This review found these. All were fixed in commit 749f195, and checked again after that:
+This review found these. They were fixed in commit 749f195 (the last one later), and checked again after that:
 
 - We said that Full looks at the screen only for Fast mode and your Omens. In this version it also looks at your stash or inventory to skip empty cells. No picture is kept or sent, but you have to know it. Both pages say so now.
 - The list of what the trade site is told left out the Craft planner, the rarity and the item level. SECURITY.md also didn't say that an update starts a small Windows script.
 - Something could have been changed after this review without anybody noticing. Now the release stops when anything but this page and our notes (the folder `claude`) is different from the commit named above.
 - The programs could be downloaded from the build's own page on GitHub before the virus scan was done. Now they are only kept there when a step fails, for three days, so that we can look at them.
 - GitHub's automatic list of changes could have put other people's words on the release page. It's off.
+- Some texts still said that My shop works, or sounded like a promise. Fixed in commit 5b9a4d6.
 
 Found before this review and fixed in commit 76618e8: a build code made on purpose could fill your PC's memory. It was tried again here in five ways, and the app refused all of them.
 
