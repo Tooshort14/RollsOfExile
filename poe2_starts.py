@@ -19,7 +19,7 @@ import poe2_guide as GD
 import poe2_solver as SV
 import poe2_trade as TR
 
-TRIPS = 10                            # the most requests find() takes: two kinds of magic item and three of rare ones, a search and a look at the ten cheapest each
+TRIPS = 12                            # the requests find() takes: two kinds of magic item and three of rare ones, a search and a look at the ten cheapest each, and two that the site can refuse
 CALCS = 3                             # so many kinds get a calculation of their own, side by side (each takes about as long as the one from white bases)
 AGAIN = 3                             # fewer offers that are any good than this aren't a kind to buy again and again: they are looked at one by one
 KIND = 0.6                            # and of rare ones so many of those read have to be any good
@@ -122,17 +122,21 @@ def filters_of(want, pool, names, index, local):
     return None if unknown or not asked else [TR._filters(ids, TR._total(same)[0]) for (ids, _k), same in asked.items()]
 
 
-def _query(base, groups, rarity=""):
+def _query(base, groups, rarity="", level=None, most=None):
+    """level: with everything else the site can look at, too: the rarity, the item level (most: and at most this one), nothing corrupted."""
     q = {"query": {"status": {"option": TR.MARKET_STATUS}, "type": base, "stats": groups}, "sort": {"price": "asc"}}
-    if rarity:
+    if rarity == "magic" or level is not None:
         q["query"]["filters"] = {"type_filters": {"filters": {"rarity": {"option": rarity}}}}
+    if level is not None:
+        q["query"]["filters"]["misc_filters"] = {"filters": {"ilvl": {"min": level, **({"max": most} if most else {})}, **TR.CLEAN}}
     return q
 
 
-def questions(policy, base, names, index, local, room=TR.ROOM):
-    """What to ask for, [{"rarity", "wants", "open": {side: open slots it needs}, "value", "query"}]: magic items with a prefix and a suffix of the goal or one stat alone, and rare ones with all but one
-    or two of the stats and the open slots for the rest. The calculation from white bases picks: of each sort those that leave the least to do. Every search fits into what the site takes without a
-    login (poe2_trade.cost). What it can't ask for (item level, corrupted, ...) is looked at on each item."""
+def questions(policy, base, names, index, local, room=TR.ROOM, level=1):
+    """What to ask for, [{"rarity", "wants", "open": {side: open slots it needs}, "value", "query", "small"}]: magic items with a prefix and a suffix of the goal or one stat alone, and rare ones with all but one
+    or two of the stats and the open slots for the rest. The calculation from white bases picks: of each sort those that leave the least to do. "query" asks for everything (it's what the
+    player opens, too), "small" leaves out what an item shows by itself (item level, corrupted, ...) and fits into what the site takes without a login on a bad day (poe2_trade.cost): each item is
+    looked at anyway. level: the item level it needs."""
     goal, pool, top = policy.goal, policy.pool, policy.sol.top
     known = {w: f for w, f in ((w, filters_of(w, pool, names, index, local)) for w in goal.wants) if f}
     need = sum(n for n, _ws in goal.groups)
@@ -152,8 +156,9 @@ def questions(policy, base, names, index, local, room=TR.ROOM):
                 if n > 0:
                     room_[side] = n
             one += [{"id": TR.EMPTY[k], "disabled": False, "value": {"min": n}} for k, n in room_.items()]
-        q = _query(base, ([{"type": "and", "filters": one}] if one else []) + [{"type": "count", "value": {"min": 1}, "filters": alts} for alts in any_], "magic" if rarity == "magic" else "")
-        return {"rarity": rarity, "wants": ws, "open": room_, "value": v, "query": q} if TR.cost(q) <= room else None
+        groups = ([{"type": "and", "filters": one}] if one else []) + [{"type": "count", "value": {"min": 1}, "filters": alts} for alts in any_]
+        small = _query(base, groups, rarity)
+        return {"rarity": rarity, "wants": ws, "open": room_, "value": v, "query": _query(base, groups, rarity, level, _most(pool)), "small": small} if TR.cost(small) <= room else None
     of = lambda side: [w for w in known if w.side == side]
     first = lambda sets, rarity, n: sorted((r for r in (row(ws, rarity) for ws in sets) if r), key=lambda r: r["value"])[:n]
     out = first(itertools.chain(itertools.product(of("prefix"), of("suffix")), ((w,) for w in known)), "magic", 2)
@@ -165,14 +170,20 @@ def questions(policy, base, names, index, local, room=TR.ROOM):
 
 
 # ---- the prices of real items
-def _offers(client, league, query, n, reader, level, to_price):
-    """(how many are for sale, how many were read, [{"entry", "item", "lines", "price", "seller"}] of those that can be crafted on)"""
-    total, got = client.entries(query, league, n)
+def _most(pool):
+    """The highest item level the calculation holds for, or None: basic Forgemark materials and Gnawed bones do nothing above it."""
+    return GD.PLAIN_MAX_ILVL if pool.ilvl <= GD.PLAIN_MAX_ILVL else None
+
+
+def _offers(client, league, k, n, reader, level, to_price):
+    """(how many are for sale, how many were read, [{"entry", "item", "lines", "price", "seller"}] of those that can be crafted on) for one of the questions"""
+    room, most = client.room() if hasattr(client, "room") else None, _most(reader.pool)
+    total, got = client.entries(k["query"] if room is None or TR.cost(k["query"]) <= room else k["small"], league, n)
     out = []
     for e in got:
         it, lst = e.get("item") or {}, e.get("listing") or {}
         cost, one = to_price(lst.get("price") or {}), reader.read(it)
-        if cost is None or cost <= 0 or one is None or int(it.get("ilvl") or 0) < level:
+        if cost is None or cost <= 0 or one is None or not level <= int(it.get("ilvl") or 0) <= (most or 100):
             continue
         out.append({"entry": e, "item": one[0], "lines": one[1], "price": cost, "seller": (lst.get("account") or {}).get("name") or e.get("id")})
     return total, len(got), sorted(out, key=lambda o: o["price"])
@@ -216,20 +227,20 @@ def find(client, league, calc, goal, pool, cls, base, ilvl, index, names, to_pri
         return out
     local = TR.own_lines(cls) or ("weapon" if local else "")
     reader, level, asked = Reader(pool, one or {}, des, names), GD.needed_ilvl(goal, pool), 0
-    plan, singles = questions(pol, base, names, index, local), []
+    plan, singles = questions(pol, base, names, index, local, level=level), []
     found = []
     try:
         for i, k in enumerate(plan):
             if stop():
                 return None
             told(f"Looking for a better start: {i + 1} of {len(plan)}...")
-            total, n, offers = _offers(client, league, k["query"], 10, reader, level, to_price)
+            total, n, offers = _offers(client, league, k, 10, reader, level, to_price)
             asked, out["looked"] = asked + 1, out["looked"] + n
             singles += [dict(o, query=k["query"]) for o in offers]
             # what's left out: too much on them that's in the way, and those that are finished already (they are looked at one by one below)
             use = [o for o in offers if (lambda v: v is not None and 0 < v < pol.sol.top)(pol.value(o["item"]))]
             if len(use) >= AGAIN and len(use) >= (KIND if k["rarity"] == "rare" else 0) * n:
-                found.append(dict(k, label=" and ".join(w.label for w in k["wants"]), listed=total if len(use) == n else int(total * len(use) / n), offers=use))
+                found.append(dict(k, label=" and ".join(GD.lowest(pool, w) for w in k["wants"]), listed=total if len(use) == n else type(total)(total * len(use) // n), offers=use))
     except (TR.RateLimited, TR.TooComplex, OSError) as e:
         if not asked:
             raise

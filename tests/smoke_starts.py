@@ -83,21 +83,31 @@ t1 = time.time(); calc = SV.route(goal, pool, "Rings", price, 5.0, ESS, runs=300
 ask = lambda policy, base, idx=index, **k: ST.questions(policy, base, EX.names, idx, None, **k)
 qs = ask(pol, RING[1]); fams = [(q["rarity"], sorted(w.family for w in q["wants"])) for q in qs]
 check(len(qs) == 5 and [f[0] for f in fams] == ["magic"] * 2 + ["rare"] * 3 and ("magic", ["FireResistance", "IncreasedLife"]) in fams and ("rare", ["ColdResistance", "FireResistance"]) in fams, fams)
-check(all(TR.cost(q["query"]) <= TR.ROOM for q in qs) and 2 * len(qs) <= ST.TRIPS, [TR.cost(q["query"]) for q in qs])
+check(all(TR.cost(q["small"]) <= TR.ROOM and TR.cost(q["query"]) <= TR.ROOMS[0] for q in qs) and 2 * len(qs) + 2 <= ST.TRIPS, [(TR.cost(q["small"]), TR.cost(q["query"])) for q in qs])
+full = ask(pol, RING[1], level=63)[-1]; fl = full["query"]["query"]["filters"]
+check(fl["type_filters"]["filters"] == {"rarity": {"option": "rare"}} and fl["misc_filters"]["filters"] == {"ilvl": {"min": 63}, **TR.CLEAN} and "filters" not in full["small"]["query"] and full["small"]["query"]["stats"] == full["query"]["query"]["stats"], "all that the site can look at, and the same without what an item shows by itself")
+low_g, low_p = setup(*RING, 60, (*LIFE, 3), (*FIRE, 3), (*COLD, 3)); lp = SV.route(low_g, low_p, "Rings", price, 5.0, ESS, runs=100).policy
+check(all(q["query"]["query"]["filters"]["misc_filters"]["filters"]["ilvl"] == {"min": 40, "max": 64} for q in ask(lp, RING[1], level=40)), "worked out for level 60: basic Forgemark materials do nothing on items above 64")
+class One:
+    def __init__(s, room): s.r, s.q = room, []
+    def room(s): return s.r
+    def entries(s, q, league, n): s.q.append(q); return 3, [item(*RING, [(*FIRE, 3), (*COLD, 3)], ilvl=l) for l in (39, 40, 64, 65)]
+for room_, which in ((None, "query"), (100, "query"), (50, "small")):
+    o_ = One(room_); x_ = ST._offers(o_, "x", full, 10, ST.Reader(low_p, PO.data[RING[0]][RING[1]], EX.desecrated_pool(*RING), EX.names), 40, to_price); check(o_.q == [full[which]] and [o["entry"]["item"]["ilvl"] for o in x_[2]] == [40, 64], ("the large question while the site takes it, and the item levels the cost was worked out for", room_, [o["entry"]["item"]["ilvl"] for o in x_[2]]))
 two = next(q for q in qs if q["rarity"] == "rare" and all(w.side == "suffix" for w in q["wants"])); f = {x["id"]: x["value"]["min"] for x in two["query"]["query"]["stats"][0]["filters"]}
 worst = lambda fam: int(ST.re.search(r"\((\d+)-", EX.names[by(*RING, "suffix", fam, 3)[1]][1])[1])
 check(two["open"] == {"prefix": 1} and f == {"explicit.fire": worst("FireResistance"), "explicit.cold": worst("ColdResistance"), TR.EMPTY["prefix"]: 1}, ("the lowest roll of the lowest tier that will do, and the open prefix for the Life", two["open"], f))
 check(two["query"]["query"]["type"] == RING[1] and two["query"]["query"]["status"] == {"option": TR.MARKET_STATUS}, two["query"])
 none = TR.StatIndex({"entries": [{"id": "explicit.life", "type": "explicit", "text": "# to maximum Life"}, {"id": "explicit.fire", "type": "explicit", "text": "#% to Fire Resistance"}]})
 check(all("ColdResistance" not in [w.family for w in q["wants"]] for q in ask(pol, RING[1], none)) and ask(pol, RING[1], TR.StatIndex({"entries": []})) == [], "a stat the site doesn't know isn't asked for")
-check(all(TR.cost(q["query"]) <= 45 for q in ask(pol, RING[1], room=45)), "nor more than the site takes")
+check(all(TR.cost(q["small"]) <= 45 for q in ask(pol, RING[1], room=45)), "nor more than the site takes")
 
 # ---- the whole thing, on a made-up market
 class Site:
     """answers: what each question gets, by (rarity, families) -> (total, [listing]) or an error"""
-    def __init__(s, answers, policy, base): s.answers, s.asked, s.of = answers, [], {json.dumps(q["query"]): (q["rarity"], tuple(sorted(w.family for w in q["wants"]))) for q in ask(policy, base)}
+    def __init__(s, answers, policy, base): s.answers, s.asked, s.of = answers, [], {json.dumps(q["query"]["query"]["stats"]) + q["rarity"]: (q["rarity"], tuple(sorted(w.family for w in q["wants"]))) for q in ask(policy, base)}
     def entries(s, q, league, n=20):
-        k = s.of[json.dumps(q)]; s.asked.append(k); a = s.answers.get(k, (0, []))
+        k = s.of[json.dumps(q["query"]["stats"]) + q["query"]["filters"]["type_filters"]["filters"]["rarity"]["option"]]; s.asked.append(k); a = s.answers.get(k, (0, []))
         if isinstance(a, Exception): raise a
         return a[0], sorted(a[1], key=lambda e: to_price(e["listing"]["price"]) or 0)[:n]
 def find(answers, white=5.0, c=None, **k):
@@ -108,7 +118,7 @@ res = lambda c, **k: item(*RING, [(*FIRE, 3), (*COLD, 3), (*JUNK, 4)], cost=(c, 
 r, s = find({})
 check(r["kinds"] == r["starts"] == [] and r["looked"] == 0 and not r["note"] and abs(r["white"] - calc.mean_cost()) < 1e-9 and len(s.asked) == 5, "nothing for sale")
 r, s = find({RES: (3000, [res(c) for c in (1, 1, 1, 2, 2, 2, 3, 3, 4, 5)])}); k = r["kinds"][0]
-check(k["rarity"] == "rare" and k["listed"] == 3000 and k["few"] == 0 and k["mean"] < .9 * calc.mean_cost() and k["lo"] <= k["mean"] <= k["hi"] and "Fire" in k["label"] and " and " in k["label"], (k["mean"], calc.mean_cost(), k["label"]))
+check(k["rarity"] == "rare" and k["listed"] == 3000 and k["few"] == 0 and k["mean"] < .9 * calc.mean_cost() and k["lo"] <= k["mean"] <= k["hi"] and k["label"].startswith("+") and "Fire" in k["label"] and " and " in k["label"] and "#" not in k["label"], (k["mean"], calc.mean_cost(), k["label"]))
 need = k["needs"]; paid = [1, 1, 1, 2, 2, 2, 3, 3, 4, 5]; m_ = max(5, ST.math.ceil(need)); check(abs(k["each"] - sum(paid[:m_]) / len(paid[:m_])) < .36 and r["looked"] == 10, ("what one costs: the average of as many as it takes", k["each"], need))
 # the cost shown is what a player really spends: played again with other luck, item by item
 rng_costs = []
@@ -118,7 +128,7 @@ check(abs(sum(rng_costs) / 4 - k["mean"]) < .12 * k["mean"], (rng_costs, k["mean
 check(k["res"].uses[GD.BASE] >= k["res"].done, "every one of them is paid for")
 # what must never count
 mix = [res(1, corrupted=True), res(1, ilvl=20), item(*RING, [(*FIRE, 3), (*COLD, 3)], cost=(1, "mirror")), res(0), res(7), res(5)]; need_ = GD.needed_ilvl(goal, pool)
-total, n, ok = ST._offers(Site({RES: (3000, mix)}, pol, RING[1]), "Test", two["query"], 10, R, need_, to_price)
+total, n, ok = ST._offers(Site({RES: (3000, mix)}, pol, RING[1]), "Test", two, 10, R, need_, to_price)
 check((total, n) == (3000, 6) and [o["price"] for o in ok] == [5, 7] and need_ > 20, ("corrupted, a too low item level, a currency without a rate, for nothing: left out", need_, [o["price"] for o in ok]))
 r, s = find({RES: (3000, [res(500 + i) for i in range(10)])}); check(r["kinds"] == [] and r["starts"] == [], "dearer than white bases: not shown")
 r, s = find({RES: (1, [res(1)])}); check(r["kinds"] == [], "a single one isn't something to buy again and again")
