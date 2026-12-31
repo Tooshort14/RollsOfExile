@@ -164,6 +164,23 @@ def own_amount(price, currency):
         return None
 
 
+def _like_it(client, query, league, n=10):
+    """(total, what the site has of the first n). When it finds "any 5 of these 6" too large, 5 fixed ones are a smaller question: all but the commonest. That finds some of the same listings, never others."""
+    try:
+        return client.entries(query, league, n)
+    except TR.TooComplex:
+        groups = query["query"].get("stats") or []
+        if not any(g.get("type") == "count" for g in groups):
+            raise
+    fixed = []
+    for g in groups:
+        if g.get("type") == "count":
+            fixed += TR.rarest(g["filters"])[:int(g["value"]["min"])]
+        else:
+            fixed += g["filters"]
+    return client.entries(dict(query, query=dict(query["query"], stats=[{"type": "and", "filters": fixed}])), league, n)
+
+
 def market(client, row, league, conv, account="", pct=85, odd=None):
     """Cheapest similar items from other sellers: {"label", "total", "min", "low", "n", "fixed"} in Chaos, or None (odd, a list, then has the
     prices nobody can read: others sell one, in a currency without a rate).
@@ -171,12 +188,18 @@ def market(client, row, league, conv, account="", pct=85, odd=None):
     cheapest look price-fixed (TR.looks_price_fixed). Tries the closest match first and widens until there are
     ENOUGH sellers.
     conv None: there is no rate to convert with. Then only listings in the row's own currency are compared, min and low are in that currency, "own" names
-    it, and odd has the others."""
+    it, and odd has the others.
+    TR.TooComplex: the site takes no search from an app without a login that would tell. Nothing is known then, which isn't the same as nobody selling one."""
     mine = str(row.get("currency") or "").lower()
     me = (account or "").strip().lower()
     best = None
     for label, q in compare_queries(row, pct):
-        total, got = listings(client, TR.one_per_seller(q), league, n=10)
+        try:
+            total, got = _like_it(client, TR.one_per_seller(q), league)
+        except TR.TooComplex:
+            if best is None:                     # what a worse one costs says nothing about his when nobody knows what one like his costs
+                raise
+            break
         vals, raw, seen = [], [], set()
         if odd is not None:
             odd.clear()                          # a wider search finds the same sellers again

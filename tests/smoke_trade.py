@@ -346,6 +346,7 @@ s, one = strict(deep); total, rows = one.listings(pair, "x", base="Sekhema Sanda
 s, one = strict(deep, 500); total, rows = one.listings(pair, "x", base="Sekhema Sandals"); check(type(total) is int and total == 52 and [p["amount"] for p, _w in rows][-1] <= 32 and len(s.asked) == 2, "logged in: of its whole kind")
 s, one = strict([e for e in deep if e["item"]["baseType"] != "Sekhema Sandals"] + [shoe(.5, "z", L_, F_, C_, X_, base="Luxurious Slippers")]); total, rows = one.listings(pair, "x", base="Sekhema Sandals")
 check([p["amount"] for p, _w in rows][:2] == [.5, 30] and getattr(total, "only", "") == "", ("nobody has that base: then the kind", rows))
+check("filters" not in TR.slims(four, 50)[0][1]["query"], "nothing left to filter by: an empty list would still cost 5")
 check([k for k, _q in TR.slims(four, 50, "Sapphire Ring")] == ["any", "some"] and [k for k, _q in TR.slims(pair, 50, "Sekhema Sandals")] == ["any", "base", "some"] and all(TR.cost(q) <= 50 for k, q in TR.slims(pair, 50, "Sekhema Sandals")), "a ring is as good on any base: one base's price says nothing")
 s, one = strict([ringed(1 + i, f"w{i}", base="Sapphire Ring", rarity="Normal", **({"corrupted": True} if i == 1 else {"mirrored": True} if i == 2 else {})) for i in range(60)])
 total, got = one.prices(TR.base_query("Sapphire Ring", 71), "x"); check([p["amount"] for p in got][:4] == [1, 4, 5, 6] and s.no == 1 and len([x for x in s.asked if x == "fetch"]) == 1 and total == 58, ("white bases", total, got))
