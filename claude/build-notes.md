@@ -23,19 +23,22 @@ Every gain below is an estimate by the build engine for this one character.
 | Rune swaps changed nothing | The engine builds rune stats from the "Rune:" names; changing the stat line does nothing | Resistances that didn't move |
 | The gem needs one more level | He had it already, the character code was older | The owner |
 | New boots once curses are instant | They cost 16 to 21% damage: the boots also give the second curse | Trying it with and without the second curse |
+| Making the +5 amulet costs 8 to 11 Divine | About 19 on average, 9 in 10 under 29. A finished one with the right anoint was 15 | Looking up the odds after the owner asked about the anoint |
+| The cheapest +5 amulet (8 Divine) is the price to compare with | It had no useful anoint: +5% damage in place of +16% | The owner |
 | The skill's tooltip shows the real curse delay | It says 1.5 seconds whatever is worn | The owner's screenshot |
 
 Still open: does 100% faster Curse Activation mean no delay (the game's data stores it as a cut) or half of it (Path of Building divides)? Players say both.
 
 ## Ideas for the app, the most useful first
 
-1. **"Where do I get one more level?"** Every source of levels for the main skill in one list, with price and gain. Today the same +16% cost 77 Divine as a jewel, 8 as a finished amulet, less if made. Needs to know what counts for the
+1. **"Where do I get one more level?"** Every source of levels for the main skill in one list, with price and gain. Today the same +16% cost 77 Divine as a jewel and 15 as a finished amulet with the right anoint. Needs to know what counts for the
    skill: a skill with Fire, Cold and Lightning tags takes levels of any of them. New trade searches: ask first.
 2. **Runes for what is worn.** Three resistances were short with the new helmet. Four rune swaps for about 0.4 Divine closed all of them. "Does the whole set fit?" names runes for a guide's set; Upgrades should offer them before any new item.
 3. **"What does nothing for you?"** Take out each passive and each modifier once. Four curse speed passives were worth 2.4% beside boots that remove the delay; the same points and two good jewels gave about +13% in their place.
 4. **The game's own build files.** They're in Documents\My Games\Path of Exile 2\BuildPlanner. Read all versions of a guide, put each item on the player's character, and say it plainly: "the guide's Mid set does a third less damage than yours".
-5. **Anoints in order.** All 467 were tried in the engine: best for bosses, best for everything, price of the emotions. Also warn: anoint before anything that can corrupt the amulet.
-6. **Quality that reaches the next level.** +4 becomes +5 at 25% quality. Show such steps for catalysts, and the ones a new item needs.
+5. **Anoints in order, and part of every amulet search.** An amulet for sale has to be compared with its anoint: a corrupted one can't get another. All 467 were tried in the engine: best for bosses, best for everything, price of the emotions. Also warn: anoint before anything that can corrupt the amulet.
+6. **Quality that reaches the next level: make or buy.** +4 becomes +5 at 25% quality. Show such steps, with the average and the unlucky cost of making it beside the price of a finished one. Vaal Infusers: every use adds 1%
+   (2% in about 1 of 6 at item level 82), then corrupts with 5% for each point the item had above 20% before that use; the first one is safe (PoE2 wiki, Infuser; a player's test with 1,734 of them; both read 31 Dec 2026). To 25%: about 78% of tries, 4 infusers each.
 7. **"Not counted" instead of +0.0%.** Cast speed, curse delay and movement speed show no gain because the engine doesn't count them for this skill, not because they're worthless.
 8. **A skill's explosions added up.** This one deals damage in two parts. The engine shows one at a time; the sum is what matters.
 9. **Weapon set check.** A skill allowed in both sets did 87% less when cast from the second one. One line of warning.
