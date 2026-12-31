@@ -1437,14 +1437,15 @@ def as_made(item, pool, n, seed=5):
 
 
 def simulate(policy, runs=400, seed=1, price=None, base_price=0.0, start=None, max_actions=250, max_bases=400,
-             record=True, budget=None, start_repeat=False, work=None, prune=None, then_white=False):
+             record=True, budget=None, start_repeat=False, work=None, prune=None, then_white=False, then=None):
     """Craft `runs` finished items the way a player would: a base that goes wrong (stuck, or more than
     max_actions uses) is put aside and a new one started, and everything spent counts toward the item that finally
     makes it. A run fails only after max_bases bases. price(name) -> cost in exalted orbs or None.
     start: an item to begin from (your own item: no new bases, a dead end fails the run), or a list of them: each new one is the next.
     budget: give a run up once it has spent this much (the search uses it to skip hopeless routes fast).
     start_repeat: `start` is a base you buy (a part-done magic base at base_price): a dead end means buying
-    another one, not failing. then_white: a dead end means going on with a white base (at base_price).
+    another one, not failing. then_white: a dead end means going on with a white base (at base_price). then: it means going on with one
+    of these items (at base_price each).
     work: stop after about this many currency uses in total (a very hard goal then reports fewer runs).
     prune: (runs, cost): after that many runs, stop if the average cost per finished item is already over cost
     (the search uses it to drop a route that is clearly too dear without playing all its runs)."""
@@ -1470,6 +1471,7 @@ def simulate(policy, runs=400, seed=1, price=None, base_price=0.0, start=None, m
     res.start = start
     total = 0
     starts = itertools.cycle(start if isinstance(start, list) else [start])
+    next_ones = itertools.cycle(then) if then else starts
     for _ in range(runs):
         # the work cap: enough runs to judge a route, or a route this hard isn't worth more time (it used to wait
         # for 30 runs, and a 6-stat goal could spend millions of uses getting there)
@@ -1504,9 +1506,9 @@ def simulate(policy, runs=400, seed=1, price=None, base_price=0.0, start=None, m
             if work and total > 2 * work:
                 break                   # one run alone has used twice the whole cap: give it up
             if step in ("stuck", "restart") or acts >= max_actions:
-                if (start and not start_repeat and not then_white) or bases >= max_bases:
+                if (start and not start_repeat and not then_white and not then) or bases >= max_bases:
                     break
-                item = clone(next(starts)) if start and not then_white else new_item()
+                item = clone(next(next_ones)) if start and not then_white else new_item()
                 bases += 1
                 acts = 0
                 spent += cost(BASE)
