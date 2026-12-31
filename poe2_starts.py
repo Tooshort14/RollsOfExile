@@ -25,7 +25,7 @@ AGAIN = 3                             # fewer offers that are any good than this
 KIND = 0.6                            # and of rare ones so many of those read have to be any good
 SAVES = 0.10                          # it has to be this much cheaper than from white bases
 SHOWN = 3
-RUNS = 400
+RUNS = 1000                           # so often a single one is played: 400 were up to a tenth off
 SIDE = {"P": "prefix", "S": "suffix"}
 
 
@@ -183,16 +183,16 @@ def _offers(client, league, k, n, reader, level, to_price):
     for e in got:
         it, lst = e.get("item") or {}, e.get("listing") or {}
         cost, one = to_price(lst.get("price") or {}), reader.read(it)
-        if cost is None or cost <= 0 or one is None or not level <= int(it.get("ilvl") or 0) <= (most or 100):
+        if cost is None or cost <= 0 or one is None or one[0]["rarity"] != k["rarity"] or not level <= int(it.get("ilvl") or 0) <= (most or 100):
             continue
         out.append({"entry": e, "item": one[0], "lines": one[1], "price": cost, "seller": (lst.get("account") or {}).get("name") or e.get("id")})
     return total, len(got), sorted(out, key=lambda o: o["price"])
 
 
 def _each(offers, n):
-    """What one of them costs when the player needs about n: the average of so many of the cheapest, at least five."""
+    """What one of them costs when the player needs about n: the average of so many of the cheapest, at least five. Those that it hasn't read cost at least as much as the dearest it has."""
     v = [o["price"] for o in offers[:max(5, math.ceil(n))]]
-    return sum(v) / len(v)
+    return (sum(v) + max(0.0, n - len(v)) * v[-1]) / max(n, len(v))
 
 
 def _span(costs, plus=0.0):
@@ -219,10 +219,10 @@ def copied(item, lines, cls):
 def find(client, league, calc, goal, pool, cls, base, ilvl, index, names, to_price, price, essences=None, allowed=None, local=False, one=None, des=None, white=None, told=None, stop=None):
     """What to begin with instead of white bases. calc: the calculated way from white ones (its policy is a poe2_solver.Best). to_price: a listing's price in the unit of price(), None: no rate for it.
     white: what a white base costs. told(words): what it is doing. stop(): nobody waits any more (it then returns None).
-    {"kinds": items to buy again and again, "starts": single ones that are better still, "white", "looked", "note"}. Raises what the client raises when not one question was answered."""
+    {"kinds": items to buy again and again, "starts": single ones that are better still, "white", "looked", "asked": how many questions, "note"}. Raises what the client raises when not one question was answered."""
     told, stop = told or (lambda words: None), stop or (lambda: False)
     pol, from_white = calc.policy, calc.mean_cost()
-    out = {"kinds": [], "starts": [], "white": from_white, "looked": 0, "note": ""}
+    out = {"kinds": [], "starts": [], "white": from_white, "looked": 0, "asked": 0, "note": ""}
     if not isinstance(pol, SV.Best):
         return out
     local = TR.own_lines(cls) or ("weapon" if local else "")
@@ -236,11 +236,14 @@ def find(client, league, calc, goal, pool, cls, base, ilvl, index, names, to_pri
             told(f"Looking for a better start: {i + 1} of {len(plan)}...")
             total, n, offers = _offers(client, league, k, 10, reader, level, to_price)
             asked, out["looked"] = asked + 1, out["looked"] + n
+            out["asked"] = asked
             singles += [dict(o, query=k["query"]) for o in offers]
             # what's left out: too much on them that's in the way, and those that are finished already (they are looked at one by one below)
             use = [o for o in offers if (lambda v: v is not None and 0 < v < pol.sol.top)(pol.value(o["item"]))]
-            if len(use) >= AGAIN and len(use) >= (KIND if k["rarity"] == "rare" else 0) * n:
-                found.append(dict(k, label=" and ".join(GD.lowest(pool, w) for w in k["wants"]), listed=total if len(use) == n else type(total)(total * len(use) // n), offers=use))
+            # and one with a stat more than its kind is named for is luck: what he buys again and again doesn't have it
+            kind = [o for o in use if len(goal.satisfied(o["item"]["mods"])) <= len(k["wants"])]
+            if len(kind) >= AGAIN and len(use) >= (KIND if k["rarity"] == "rare" else 0) * n:
+                found.append(dict(k, label=" and ".join(GD.lowest(pool, w) for w in k["wants"]), listed=total if len(use) == n else type(total)(total * len(use) // n), offers=kind))
     except (TR.RateLimited, TR.TooComplex, OSError) as e:
         if not asked:
             raise
@@ -308,7 +311,7 @@ def _singles(offers, policy, mean, each, then, goal, price, cls, stop):
         if stop():
             return []
         r = _play(policy, price, each or 0.0, item=o["item"], then=then)
-        if not r.done:
+        if not r.done or each is None and r.uses.get(GD.BASE):                 # it needs white bases when it goes wrong, and nobody knows what those cost
             continue
         total = r.mean_cost() + o["price"]
         if total > (1 - SAVES) * mean:

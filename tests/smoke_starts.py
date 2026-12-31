@@ -119,7 +119,7 @@ r, s = find({})
 check(r["kinds"] == r["starts"] == [] and r["looked"] == 0 and not r["note"] and abs(r["white"] - calc.mean_cost()) < 1e-9 and len(s.asked) == 5, "nothing for sale")
 r, s = find({RES: (3000, [res(c) for c in (1, 1, 1, 2, 2, 2, 3, 3, 4, 5)])}); k = r["kinds"][0]
 check(k["rarity"] == "rare" and k["listed"] == 3000 and k["few"] == 0 and k["mean"] < .9 * calc.mean_cost() and k["lo"] <= k["mean"] <= k["hi"] and k["label"].startswith("+") and "Fire" in k["label"] and " and " in k["label"] and "#" not in k["label"], (k["mean"], calc.mean_cost(), k["label"]))
-need = k["needs"]; paid = [1, 1, 1, 2, 2, 2, 3, 3, 4, 5]; m_ = max(5, ST.math.ceil(need)); check(abs(k["each"] - sum(paid[:m_]) / len(paid[:m_])) < .36 and r["looked"] == 10, ("what one costs: the average of as many as it takes", k["each"], need))
+need = k["needs"]; paid = [1, 1, 1, 2, 2, 2, 3, 3, 4, 5]; m_ = max(5, ST.math.ceil(need)); check(abs(k["each"] - (sum(paid[:m_]) + max(0, need - 10) * 5) / max(len(paid[:m_]), need)) < .36 and r["looked"] == 10, ("what one costs: the average of as many as it takes", k["each"], need))
 # the cost shown is what a player really spends: played again with other luck, item by item
 rng_costs = []
 for seed in range(40, 44):
@@ -133,6 +133,28 @@ check((total, n) == (3000, 6) and [o["price"] for o in ok] == [5, 7] and need_ >
 r, s = find({RES: (3000, [res(500 + i) for i in range(10)])}); check(r["kinds"] == [] and r["starts"] == [], "dearer than white bases: not shown")
 r, s = find({RES: (1, [res(1)])}); check(r["kinds"] == [], "a single one isn't something to buy again and again")
 r, s = find({RES: (900, [res(1 + i / 10, who="one man") for i in range(10)])}); check(r["kinds"] and r["kinds"][0]["few"] == 1, "one seller isn't a market price: that's said")
+# (found by the number check of 30 Dec 2026) more needed than were read: the others cost at least what the dearest of those asks
+offer_ = lambda *ps: [{"price": p} for p in ps]
+check(ST._each(offer_(1, 2, 3, 4, 5, 6), 2) == 3 and ST._each(offer_(1, 1, 1, 1, 1, 1, 1, 1, 1, 9), 20) == (9 + 11 * 9) / 20 and ST._each(offer_(2, 4), 1) == 3, ST._each(offer_(1, 1, 1, 1, 1, 1, 1, 1, 1, 9), 20))
+# one that has a stat more than the rest of its kind is luck, not what you get each time: it's a single one
+g4, p4 = setup(*RING, 82, (*LIFE, 3), (*FIRE, 3), (*COLD, 3), ("suffix", "LightningResistance", 3)); c4 = SV.route(g4, p4, "Rings", price, 5.0, ESS, runs=150); s4 = {}
+class Site4:
+    def __init__(s, rows): s.rows = rows
+    def entries(s, q, league, n=20): return (900, s.rows) if q["query"]["filters"]["type_filters"]["filters"]["rarity"]["option"] == "rare" and len(q["query"]["stats"][0]["filters"]) == 4 else (0, [])
+plain4 = [item(*RING, [(*FIRE, 3), (*COLD, 3), (*JUNK, 4)], cost=(1 + i / 10, "exalted")) for i in range(9)]
+for rows in (plain4, plain4[:8] + [item(*RING, [(*FIRE, 1), (*COLD, 1), ("suffix", "LightningResistance", 1)], cost=(1, "exalted"))]):
+    r = ST.find(Site4(rows), "T", c4, g4, p4, "Rings", RING[1], 82, index, EX.names, to_price, price, ESS, one=PO.data["Rings"][RING[1]], des=EX.desecrated_pool("Rings", RING[1]), white=5.0)
+    s4[len(s4)] = [(len(k["wants"]), max(len(g4.satisfied(i["mods"])) for i in k["items"])) for k in r["kinds"]]
+check(all(has <= n for v in s4.values() for n, has in v), ("the items of a kind have the stats it's named for, not more", s4))
+# nobody knows what a white base costs: a single item that needs some when it goes wrong has no cost, and isn't free
+r, s = find({RES: (1, [item(*RING, [(*FIRE, 1), (*COLD, 1), (*JUNK, 4)], cost=(2, "exalted"))])}, white=None); check(r["starts"] == [], ("white bases without a price aren't free", r["starts"]))
+r, s = find({RES: (1, [item(*RING, [(*LIFE, 1), (*FIRE, 1), (*COLD, 1)], cost=(300, "exalted"))])}, white=None); check(len(r["starts"]) == 1, "a finished one needs none")
+# a blue one isn't of the rare kind
+o_ = One(50); o_.entries = lambda q, league, n: (2, [item(*RING, [(*LIFE, 3), (*FIRE, 3)], rarity="Magic"), res(1)]); check([o["item"]["rarity"] for o in ST._offers(o_, "x", two, 10, R, 1, to_price)[2]] == ["rare"], "only the rarity it asked for")
+# one stat: nothing is half done, so nothing is asked, and the page can say so
+g1, p1 = setup(*RING, 82, (*LIFE, 3)); c1 = SV.route(g1, p1, "Rings", price, 5.0, ESS, runs=100)
+r = ST.find(One(None), "T", c1, g1, p1, "Rings", RING[1], 82, index, EX.names, to_price, price, ESS, one=PO.data["Rings"][RING[1]], des=EX.desecrated_pool("Rings", RING[1]), white=5.0); check(r["asked"] == 0 and r["looked"] == 0, r)
+r, s = find({}); check(r["asked"] == 5, r["asked"])
 # a single item that is nearly there
 best = item(*RING, [(*FIRE, 1), (*COLD, 1), (*JUNK, 4)], cost=(2, "exalted")); r, s = find({RES: (1, [best])}); check(len(r["starts"]) == 1, "a single one that saves a lot is shown")
 for x in r["starts"]:

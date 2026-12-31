@@ -191,6 +191,8 @@ a._g_reset(); check(V["g_start"].get() == "white" and V["g_item_text"].get() == 
 search(); check(a.g_routes["own"] is False and "4 chaos" not in a.g_status.text, a.g_status.text); held.pop()()
 was = a.g_routes; a._g_better_take(dict(GHOUL, text="")); check(a.g_routes is was and V["g_start"].get() == "white" and "My item" in S()["oops"] and m.copy_name() in S()["oops"], ("one that can't be read changes nothing", S()))
 a._g_better_take(dict(GHOUL, text=BOOTS)); check(a.g_routes is was and V["g_item_text"].get() == "" and S()["oops"], "nor one for another item type")
+# another league: what the item was held against is from the old one
+V["g_start"].set("white"); V["g_item_text"].set(""); search(); held.pop()(); a._save_config = lambda **k: None; a._g_better_take(GHOUL); check(a._g_paid, "taken"); del held[:]; a._other_league(); check(a._g_paid is None, "another league"); a._save_config = save; plan(); V["g_start"].set("white"); V["g_item_text"].set("")
 SV.route, ST.find = kept[:2]; del a._g_trade
 
 # ---- after a search something else is chosen: the old "Done" goes, and the line under "My item" says whose item it is (seen in the game, 30 Dec 2026)

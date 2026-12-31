@@ -1659,4 +1659,6 @@ checked against his logged-in browser: 120/95/90/110/65). `TR.slims` makes small
   the three kinds that look best (three side by side: with two it once picked the wrong ones) and holds single ones against the best kind. Every cost is played. A kind needs 3 offers that are any good, as many for
   sale as the craft needs, and has to save 10%. The best kind becomes `R["part"]`, so cards, steps and live helper need nothing new.
 - It looks by itself after "Find routes" when 12 requests are free, else there is a button.
+- Found by the number check before the release, all fixed with a test: without a price for white bases a single item looked cheaper than it is (white ones counted as free); one lucky listing with a stat more made
+  its whole kind look cheap; more needed than the ten read (the rest now costs what the dearest of them asks); a price from the league before; 400 plays were up to a tenth off (1,000 now).
 - Not tried: buying one and crafting it in the game with the app's steps.

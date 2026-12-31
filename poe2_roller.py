@@ -6542,6 +6542,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
     def _other_league(self):
         """The prices are from another league now: what the pages worked out with those of the one before goes, and what is still on its way (_same_league)."""
         self._league_turn = self.__dict__.get("_league_turn", 0) + 1
+        self._g_paid = None                                         # an item from "Start from a better item": held against prices of the league before
         for k in ("pl_base_price", "pl_sell_price", "g_base_price", "g_base_auto"):          # typed or looked up: they were for the league before. Empty is unknown, not 0
             if str(self.vars[k].get()).strip() not in ("", "0"):
                 self.vars[k].set("")
@@ -15417,6 +15418,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         n, note = got.get("looked") or 0, got.get("note") or ""
         if not kinds and not starts:
             seen = f"Looked at {n:,} item{'s' if n != 1 else ''} at {now['at']}." if n else ""
+            if not got.get("asked", 1) and not note:
+                say("Not looked: for these stats there's no half-done item to search for.")
+                return
             say(" ".join(x for x in (note, "Nothing for sale now beats white bases." if n and not note else "" if n or note else "No item with some of your stats is for sale now.", seen) if x))
             if note:                                                 # it didn't get to see everything
                 look()
