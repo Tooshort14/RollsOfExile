@@ -55,6 +55,8 @@ def far_too_many(res):
 
 
 def for_sale(listed):
+    if hasattr(listed, "only") and listed:                      # a poe2_trade.AtLeast: there can be more
+        return f"the app has only seen {int(listed):,} for sale so far"
     return "none are for sale now" if not listed else f"only {listed:,} {'are' if listed != 1 else 'is'} for sale now"
 
 

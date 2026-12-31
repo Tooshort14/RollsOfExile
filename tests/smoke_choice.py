@@ -44,6 +44,8 @@ check(CH.base_warning(18, 40) == "" and CH.base_warning(18, 40, 600) == "", "18 
 check(CH.base_warning(75, 164) == "1 in 10 crafts needs more than 164 bases." and CH.base_warning(131, 300) == "It takes about 131 bases on average, and 1 in 10 crafts needs more than 300.", CH.base_warning(131, 300))
 check(CH.base_warning(8, 40, 0) == "None are for sale now." and CH.base_warning(75, 164, 0) == "1 in 10 crafts needs more than 164 bases. None are for sale now.", ("no \"Only 0\"", CH.base_warning(8, 40, 0)))
 check(CH.base_warning(18, 40, 17) == "Only 17 are for sale now." and CH.base_warning(75, 164, 1) == "1 in 10 crafts needs more than 164 bases. Only 1 is for sale now.", CH.base_warning(75, 164, 1))
+import poe2_trade as TR
+check(CH.base_warning(18, 40, TR.AtLeast(7)) == "The app has only seen 7 for sale so far." == CH.for_sale(TR.AtLeast(7)).join(["", "."]).capitalize().replace("the app", "The app"), CH.base_warning(18, 40, TR.AtLeast(7)))
 check(CH.base_warning(18, None) and "far more" in CH.base_warning(180, None), "no top")
 check(CH.most_bases(None) == CH.most_bases(5000) == CH.most_bases(0) == SV.MANY and CH.most_bases(17) == 34 and CH.most_bases(2) == 20, "fewer when hardly any are for sale")
 

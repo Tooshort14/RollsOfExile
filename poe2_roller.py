@@ -15421,6 +15421,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             if not got.get("asked", 1) and not note:
                 say("Not looked: for these stats there's no half-done item to search for.")
                 return
+            if R.get("base_unknown") and n and not note:
+                say(f"Nobody knows what a white {R['base']} costs now, so there is nothing to hold single items against. {seen}")
+                return
             say(" ".join(x for x in (note, "Nothing for sale now beats white bases." if n and not note else "" if n or note else "No item with some of your stats is for sale now.", seen) if x))
             if note:                                                 # it didn't get to see everything
                 look()

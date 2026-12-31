@@ -1883,6 +1883,8 @@ class Best(GD.Policy):
                         text = text.replace(n, f"Omen of Sinistral {kind} (for a prefix) or Dextral {kind} (for a suffix)")
             said[text] = said.get(text, 0) + sum(w.values())
         top, each = sorted(said.items(), key=lambda x: -x[1]), sum(said.values())
+        if top[0][0] == "throw it away" and len(top) > 1 and top[0][1] >= 0.6 * each:              # what's worth keeping is worth a word, however seldom it is
+            return "usually throw it away (the live helper says when not)"
         if top[0][1] >= 0.9 * each:
             return top[0][0]
         if top[0][1] >= 0.6 * each or len(top) == 1:
@@ -1895,8 +1897,10 @@ class Best(GD.Policy):
         ways = p._magic_ways()
         count = lambda xs: {x: xs.count(x) for x in xs}
         lines = []
-        one, more = p._mostly(count([a for a, _b in ways["one"].values()])), p._mostly(count([a if b is None else b for a, b in ways["one"].values()]))
-        if one == more:
+        one, more = [p._mostly(count(x)) if x else None for x in ([a for a, _b in ways["one"].values()], [a if b is None else b for a, b in ways["one"].values()])]
+        if one is None:                                       # a goal that only the Well of Souls gives: no blue item has a stat of it
+            pass
+        elif one == more:
             lines.append(("next", f"One of your stats: {one}."))
         else:
             lines += [("next", f"Only one of your stats: {one}."), ("next", f"One of your stats and an unwanted modifier: {more}.")]

@@ -260,6 +260,14 @@ try:
     SV.route(g, P, c, price, 5.0, ESS, progress=stop); check(False, "stops")
 except Stop:
     check(True, "stops")
+# "throw it away" only when it's always that (found by a number check, 30 Dec 2026): one in twenty was worth 27 Exalted Orbs to finish instead of 61 for a new one
+pol_ = new.policy; gone_, flux_ = (), ("Blazing Flux",)
+check(pol_._mostly({gone_: 100}) == "throw it away" and pol_._mostly({gone_: 95, flux_: 5}) == "usually throw it away (the live helper says when not)" == pol_._mostly({gone_: 70, flux_: 30}) and pol_._mostly({flux_: 95, gone_: 5}) == pol_._use(flux_), [pol_._mostly({gone_: 95, flux_: 5}), pol_._mostly({flux_: 95, gone_: 5})])
+# a goal that only the Well of Souls gives: no blue item can have it, and the steps are still written
+gw_, Pw_, cw_ = setup("Rings", "Amethyst Ring", 82, ("prefix", "AttackDamageOnLowLife", 1)); rw_ = SV.route(gw_, Pw_, cw_, price, 5.0, ESS, runs=60)
+if rw_ is not None:
+    st_ = GD.guide(rw_, "Amethyst Ring", 82); check(st_ and all(t.strip() for s_ in st_ for _k, t in s_["lines"] + s_.get("short", [])), "steps for a stat that only the Well gives")
+check(rw_ is not None, "there is a way to it")
 # a blue item with everything on it is finished: the steps must not say "throw it away" (found while translating, 30 Dec 2026)
 for wants in ((("prefix", "IncreasedLife", 3), ("suffix", "FireResistance", 3)), (("prefix", "IncreasedLife", 3),)):
     gd, Pd, cd = setup("Belts", "Heavy Belt", 71, *wants); rd = SV.route(gd, Pd, cd, price, 5.0, ESS, runs=60)
