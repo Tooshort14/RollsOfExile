@@ -109,7 +109,7 @@ except Exception as _e:          # pragma: no cover - depends on the PC
 APP_NAME = "Rolls of Exile Safe" if SAFE else "Rolls of Exile"
 TAGLINE = "Your crafting buddy for PoE2."
 FORMERLY = "Formerly PoE2 Roller"           # shown for a few releases after the rename (2026-12-20)
-APP_VERSION = "0.31.0"
+APP_VERSION = "0.31.1"
 IS_MAC = sys.platform == "darwin"
 IS_WIN = sys.platform.startswith("win")
 COPY_KEYS = ("command", "alt", "c") if IS_MAC else ("ctrl", "alt", "c")   # PoE2's advanced item copy
@@ -7947,9 +7947,12 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 state.save()
                 self.q.put(("shop_list", rows, gone, total, league, {r["id"] for r in todo}))        # to be seen at once: comparing can take minutes
                 def ask(r):
-                    odd = []
-                    mk = SH.market(client, r, league, conv, acct, odd=odd)
-                    return {"ts": time.time(), "mk": mk, "odd": len(odd), "own": None if conv else str(r["currency"] or "").lower()}
+                    odd, mk, hard = [], None, {}
+                    try:
+                        mk = SH.market(client, r, league, conv, acct, odd=odd)
+                    except TR.TooComplex:                                      # this one can't be compared, the others can
+                        hard = {"hard": True}
+                    return dict(hard, ts=time.time(), mk=mk, odd=len(odd), own=None if conv else str(r["currency"] or "").lower())
                 limited = SH.compare_all(state, todo, ask, lambda k, n: self.q.put(("shop_step", k, n)))
                 self.q.put(("shop_result", rows, [], total, league, limited))
             except Exception as e:
@@ -7987,6 +7990,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 else:
                     reason = f"{int(hours)} h, {why}" if status == "slow" else f"{reason}; {why}"
                 new = None
+            if (entry or {}).get("hard"):                                # what others ask for one is unknown: no lower price without it
+                reason, new = (f"{int(hours)} h, " if status == "slow" else "") + "the trade site refuses the search", None
+                status = "unknown" if status == "ok" else status
             if not mk and status == "ok" and not reason:                 # a check compares only a few: the trade site allows no more
                 if not SH.compare_queries(r):
                     status = "unknown"

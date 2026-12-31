@@ -657,9 +657,9 @@ def _groups(query):
 
 
 def cost(query):
-    """What the site says a search costs (measured 29 Dec 2026, 22 searches). A weighted sum costs far more: nobody knows how much."""
+    """What the site says a search costs (measured 29 Dec 2026, 22 searches; a unique's name on the 30th). A weighted sum costs far more: nobody knows how much."""
     q, filters, stats = _groups(query)
-    return (10 + 5 * bool(q.get("type")) + 5 * bool(filters) + sum(5 + 5 * len(g["filters"]) for g in filters.values())
+    return (10 + 5 * bool(q.get("type")) + 5 * bool(q.get("name")) + 5 * bool(filters) + sum(5 + 5 * len(g["filters"]) for g in filters.values())
             + 5 * bool(stats) + sum(5 + 5 * len(g["filters"]) + 5 * bool(g.get("value")) + 1000 * (g.get("type") not in ("and", "count", "not")) for g in stats))
 
 
@@ -738,6 +738,17 @@ def fits(item, query):
     return True
 
 
+def _common(f):
+    """How early a stat goes when a question has to get smaller: what much is listed with goes first."""
+    k = f["id"].split("_")[-1]
+    return _OFTEN.index(k) if k in _OFTEN else len(_OFTEN)
+
+
+def rarest(filters):
+    """These stats, what the fewest are listed with first."""
+    return sorted(filters, key=_common, reverse=True)
+
+
 def slims(query, room, base=None):
     """[(kind, a smaller question that costs no more than room)], in the order to ask them. They find everything that the whole one finds and more, and fits() tells which is which: only what
     an item shows is left out. "any": all the stats on any kind of item, "base": all of them on this base alone (that one misses the other bases, and of jewellery any
@@ -753,6 +764,8 @@ def slims(query, room, base=None):
                 q["query"]["filters"][g]["filters"].pop(k)
                 if not q["query"]["filters"][g]["filters"]:
                     q["query"]["filters"].pop(g)
+                if not q["query"]["filters"]:
+                    q["query"].pop("filters")                  # an empty list costs 5, too (30 Dec 2026)
                 if cost(q) <= room:
                     return True
         return cost(q) <= room
@@ -764,8 +777,7 @@ def slims(query, room, base=None):
             if cost(q) > room and sum(len(x.get("filters") or []) for x in stats if x is not g and x.get("type") == "and"):
                 stats.remove(g)
         flat = [(g, f) for g in stats if g.get("type") == "and" for f in g["filters"] if _own_stat(f["id"])]
-        common = lambda gf: _OFTEN.index(gf[1]["id"].split("_")[-1]) if gf[1]["id"].split("_")[-1] in _OFTEN else len(_OFTEN)
-        for g, f in sorted(flat, key=common)[:-1]:
+        for g, f in sorted(flat, key=lambda gf: _common(gf[1]))[:-1]:
             if cost(q) > room:
                 g["filters"].remove(f)
         q["query"]["stats"] = [g for g in stats if g.get("filters")]

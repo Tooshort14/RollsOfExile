@@ -1,4 +1,10 @@
-### New in 0.31.0
+### New in 0.31.1
+
+**My shop**
+- **Fixed:** "Shop check failed: Query is too complex". The trade site now refuses large searches, and one rare item was enough to stop the whole check. The app asks smaller searches and checks the rest itself.
+- **One item can't stop the others any more:** if the site refuses every search for an item, its row says so, and the rest is still compared. The app suggests no lower price for that item.
+
+### New in 0.31.0 (also today)
 
 **Tablets have their own page (Full only)**
 - **It rolls a whole tab for you:** every tablet gets its Transmutation first, then every tablet its Augmentation. It never swaps back and forth between orbs, and it's quick: 20 orbs took 10 seconds in our test.
@@ -19,10 +25,3 @@
 - **Fixed:** the price of a tablet with "an additional Strongbox" could come out far too high. The trade site lists two different ones under the same words.
 
 Every price is an estimate: it's what sellers ask, not what buyers paid.
-
-### New in 0.30.0 (also today)
-
-- **Craft planner:** costs are worked out item by item now, as a range. The old ones were often far too high. The first line says if you should craft it or buy it.
-- **My build:** it adds up the resistances, attributes and Spirit of your guide's whole set and says what's missing. "Read mine" counts your own items.
-- **Live helper:** after a bone it sends you to the Well of Souls and says which option to take.
-- **Chaos spam:** Fast mode's time is honest now: about 3 orbs a second in long runs.

@@ -71,6 +71,7 @@ class Fake:
             return {"id": "qid", "total": len(self.last), "result": [x["id"] for x in self.last]}
         ids = url.split("/fetch/")[1].split("?")[0].split(",")
         return {"result": [x for x in self.last if x["id"] in ids]}
+    def entries(self, query, league, n=20): return SH.listings(self, query, league, n)
 
 others = [listing(f"o{i}", f"Other#{i}", p, "chaos", RARE) for i, p in enumerate((40, 45, 50, 60))]
 mine = listing("m1", "Me#1234", 80, "chaos", RARE)
@@ -231,6 +232,69 @@ _e = _t.time() + 10
 while not seen_ and _t.time() < _e: _t.sleep(.02)
 check(seen_ == [None], ("the check itself asks without a rate", seen_)); SH.market, SH.listings = keep_; _t.sleep(.1)
 check((a.shop_state.markets.get("m1") or {}).get("own") == "chaos", a.shop_state.markets)
+# ---- the trade site only takes small searches from an app that isn't logged in (a player, 30 Dec 2026: "Shop check failed: Query is too complex") ----
+import io as _io3, random as _rnd, urllib.error
+class Strict:
+    """The trade site for somebody who isn't logged in: refuses what costs more than `room`, finds what a search asks for, the cheapest first."""
+    def __init__(s, mine, stock, room=50): s.mine, s.stock, s.room, s.asked, s.no = mine, sorted(stock, key=lambda e: e["listing"]["price"]["amount"]), room, [], 0
+    def __call__(s, req, timeout=0):
+        web = type("Web", (_io3.BytesIO,), {"headers": {}})
+        if req.data:
+            q = json.loads(req.data); s.asked.append(q); own = q["query"].get("filters", {}).get("trade_filters", {}).get("filters", {}).get("account")
+            if TR.cost(q) > s.room: s.no += 1; raise urllib.error.HTTPError(req.full_url, 400, "no", {}, _io3.BytesIO(b'{"error":{"code":2,"message":"Query is too complex. Please reduce the amount of filters used."}}'))
+            s.found = s.mine if own else [e for e in s.stock if TR.fits(e["item"], q) and q["query"].get("name") in (None, e["item"].get("name"))]
+            return web(json.dumps({"id": "Q", "total": len(s.found), "result": [e["id"] for e in s.found][:100]}).encode())
+        s.asked.append("fetch"); ids = req.full_url.split("/fetch/")[1].split("?")[0].split(","); return web(json.dumps({"result": [e for e in s.found if e["id"] in ids]}).encode())
+def strict_(mine, stock, room=50):
+    s = Strict(mine, stock, room); return s, TR.TradeClient("1", opener=s, sleep=lambda x: None, clock=iter(range(0, 10 ** 7, 40)).__next__)
+MODS6 = [("3299347043", "+95 to maximum Life"), ("3372524247", "+36% to [Resistances|Fire Resistance]"), ("4220027924", "+33% to [Resistances|Cold Resistance]"), ("1671376347", "+40% to [Resistances|Lightning Resistance]"),
+         ("2891184298", "18% increased Cast Speed"), ("3917489142", "15% increased [ItemRarity|Rarity] of Items found")]
+def ring_(lid, who, price, which=range(6), base="Gold Ring", cur="chaos", **more):
+    return listing(lid, who, price, cur, dict({"name": "Doom Loop", "baseType": base, "typeLine": base, "rarity": "Rare", "ilvl": 80, "properties": [{"name": "Ring", "values": []}],
+                   "explicitMods": [{"description": MODS6[i][1], "hash": "stat.explicit.stat_" + MODS6[i][0], "mods": [{"name": f"m{i}", "tier": "S1"}]} for i in which]}, **more))
+six = ring_("mine6", "Me#1234", 900); big_ = SH.compare_queries(SH.row_of(six))
+check(TR.cost(big_[0][1]) > TR.ROOM and TR.cost(SH.my_query("Me#1234")) <= TR.ROOM, ("a rare with six stats is a large question, his own listings are a small one", TR.cost(big_[0][1])))
+ask_ = lambda one, r=six, odd=None: SH.market(one, SH.row_of(r), "League", conv, "me#1234", odd=odd)
+# others sell exactly the same: found with a smaller search, and what doesn't fit isn't counted
+cheap6 = [ring_(f"c{i}", f"C#{i}", 1 + i % 7, sorted(_rnd.Random(i).sample(range(6), 3))) for i in range(500)]
+s6, one6 = strict_([six], [six] + cheap6 + [ring_(f"s{i}", f"S#{i}", 500 + 10 * i) for i in range(5)] + [ring_("cor", "X#1", 2, corrupted=True)]); mk6 = ask_(one6)
+check(mk6 and mk6["n"] >= 3 and mk6["min"] == 500 and mk6["label"] == "all its stats" and s6.no <= 1, (mk6, s6.no))
+n6 = len(s6.asked); one6.brake.known.clear(); ask_(one6); check(s6.no <= 1 and len(s6.asked) - n6 <= 6, ("the limit is known by now, and one item takes no more requests than before", len(s6.asked) - n6))
+# nobody sells the same: then with one stat less, the commonest of them, and it says so
+s6, one6 = strict_([six], [six] + cheap6 + [ring_(f"f{i}", f"F#{i}", 300 + i, range(1, 6)) for i in range(5)]); mk6 = ask_(one6)
+check(mk6 and mk6["n"] >= 3 and mk6["min"] == 300 and mk6["label"] == "5 of its 6 stats" and all(TR.cost(q) <= 50 for q in s6.asked[1:] if q != "fetch"), (mk6, len(s6.asked)))
+check(len(s6.asked) <= 12, ("not a flood of requests", len(s6.asked)))
+# nobody sells anything like it, and it's sure: as before
+s6, one6 = strict_([six], [six]); check(ask_(one6) is None, "nobody else sells one like it")
+# the same one may be further down than it can look: that isn't "nobody", and a cheaper, worse one isn't its price
+four_ = ring_("mine4", "Me#1234", 900, (0, 1, 2, 4)); worse = [ring_(f"w{i}", f"W#{i}", 1 + i // 9, (1, 2, 4)) for i in range(400)]
+s6, one6 = strict_([four_], worse + [ring_(f"q{i}", f"Q#{i}", 1 + i // 9, (0, 1, 2, 4), base="Linen Belt", properties=[{"name": "Belt", "values": []}]) for i in range(200)] + [ring_("late", "L#1", 700, (0, 1, 2, 4))])
+try: got = ask_(one6, four_)
+except TR.TooComplex: got = "unknown"
+check(got == "unknown", ("three of its stats for 1 Chaos say nothing about one with four when nobody knows what those cost", got))
+# a site that takes everything (logged in, or no limit any more): as before
+s6, one6 = strict_([six], [six] + [ring_(f"s{i}", f"S#{i}", 500 + 10 * i) for i in range(5)], 500); mk6 = ask_(one6); check(mk6["n"] == 5 and len(s6.asked) == 2, (mk6, len(s6.asked)))
+check(TR.cost(TR.one_per_seller(SH.compare_queries(SH.row_of(listing("u", "Me#1", 1, "divine", dict(UNIQUE, explicitMods=UNIQUE["explicitMods"] * 2))))[0][1])) == 55, "what the site said for a unique with two stats (30 Dec 2026)")
+uni = dict(UNIQUE, properties=[]); su, oneu = strict_([], [listing(f"u{i}", f"U#{i}", 5 + i, "chaos", uni) for i in range(5)]); mku = SH.market(oneu, SH.row_of(listing("mu", "Me#1234", 9, "chaos", uni)), "League", conv, "me#1234"); check(mku["n"] == 5 and mku["min"] == 5, mku)
+
+# the whole check: one listing that can't be compared doesn't stop the others
+a._conv_known, keep_c = (lambda: conv), a._conv_known; plain_ = ring_("easy", "Me#1234", 80, (0,))
+def whole(mine, stock, room=50):
+    s_, one_ = strict_(mine, stock, room); a._market = lambda: (None, one_); a.shop_state.markets.clear(); a._shop_busy = False; a.q.queue.clear() if hasattr(a.q, "queue") else None
+    a._shop_check(manual=True); end_, got_ = _t.time() + 20, []
+    while _t.time() < end_:
+        try: x_ = a.q.get(timeout=.1)
+        except Exception: continue
+        if str(x_[0]).startswith("shop_"): got_.append(x_)
+        if x_[0] in ("shop_result", "shop_error"): break
+    return s_, got_
+s7, msgs = whole([six, plain_], cheap6 + [ring_(f"s{i}", f"S#{i}", 500 + 10 * i) for i in range(5)] + [ring_(f"e{i}", f"E#{i}", 60 + i, (0,)) for i in range(5)])
+check(msgs[-1][0] == "shop_result", ("Shop check failed", msgs[-1])); check((a.shop_state.markets["mine6"]["mk"] or {}).get("min") == 500 and (a.shop_state.markets["easy"]["mk"] or {}).get("n", 0) >= 3, a.shop_state.markets)
+s7, msgs = whole([six, plain_], [ring_(f"e{i}", f"E#{i}", 60 + i, (0,)) for i in range(5)], room=25)              # his own listings are all it takes
+check(msgs[-1][0] == "shop_result" and all(a.shop_state.markets[k].get("hard") and a.shop_state.markets[k]["mk"] is None for k in ("mine6", "easy")), (msgs[-1][:1], a.shop_state.markets))
+a._shop_rows_from([SH.row_of(x) for x in (six, plain_)]); got = {r["id"]: r for r in a.shop_rows}
+check(all(r["status"] in ("unknown", "slow") and r["new"] is None and "refuses" in r["reason"] and "nobody" not in r["reason"] for r in got.values()), [(r["status"], r["reason"], r["new"]) for r in got.values()])
+a._conv_known = keep_c
 # screen position of the item: middle of its cells in the calibrated stash grid
 for k, v in (("stash_x1", 100), ("stash_y1", 200), ("stash_x2", 650), ("stash_y2", 750)):
     a.vars[k].set(v)
