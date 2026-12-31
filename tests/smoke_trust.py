@@ -196,6 +196,7 @@ check("memory" in text and "password" in text, text)
 
 # ---- the page
 a = m.App()
+check("Tablets page's price list" in TU.SITES[0].sent and not next(p for p in a.tabs._pages if p["text"] == "Tablets")["hidden"], "both editions have the page that asks the trade site what tablets cost, and it's named here")
 a.clog.enabled = False
 pages = {p["text"]: p for p in a.tabs._pages}
 check("Is it safe?" in pages and not pages["Is it safe?"]["hidden"], sorted(pages))

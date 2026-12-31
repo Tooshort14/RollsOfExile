@@ -86,12 +86,16 @@ Waystone roller (full edition)
   Rolls waystones with Chaos Orbs until they have the mods you picked on the Search regex tab and
   none you avoid.
 
-Tablets (full edition)
-  Mark the affixes: "Always keep" (one is enough), "Want" or dead. Put your orbs in your inventory
-  and press "Find my orbs", tick the cells with tablets, press Start. Every tablet gets a
-  Transmutation, then every one an Augmentation. After that the good ones get a Regal and an Exalted
-  Orb, and the bad ones an Alchemy, if you want that. Green on the grid: to sell. Red: for 3 to 1.
-  "Look up prices" asks the trade site for the cheapest tablets with each affix, in the background.
+Tablets
+  Mark the affixes: "Always keep" (one is enough), "Want" or dead. "Look up prices" asks the trade
+  site for the cheapest tablets with each affix, in the background, and "Mark by price" makes the
+  marks from that (asking prices, an estimate).
+  Safe edition: copy a tablet with Ctrl+Alt+C while the page is open. It says whether to keep it,
+  what it still needs, or that it's one for 3 to 1.
+  Full edition: put your orbs in your inventory and press "Find my orbs", tick the cells with
+  tablets, press Start. Every tablet gets a Transmutation, then every one an Augmentation. After that
+  the good ones get a Regal and an Exalted Orb, and the bad ones an Alchemy, if you want that. Green
+  on the grid: to sell. Red: for 3 to 1.
 
 Orb of Chance (full edition)
   The first Start reads the tab and shows what's there, the next one uses Orbs of Chance on the white

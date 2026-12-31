@@ -1590,6 +1590,8 @@ and 16 Strength and 56 Dexterity, which the build file doesn't say anywhere.
 - *Orb of Chance:* the first Start reads the tab, the second uses the orbs (the list is good for ten minutes, and eight items are looked at again first). Belts take two cells: a belt found at a cell covers the next one.
   Runs only with Shift: without it, a right-click the game misses would pick an item up, and an empty cell is normal here, so nobody would notice.
 - *Tablets are off the Waystone roller* (nobody spends Chaos Orbs on them). `_wr_run` could still do them.
+- *In Safe* (30 Dec 2026, the owner's pick): the same list and marks (`_tb_list_card`, `_tb_good_card`), nothing of the run. A tablet the player copies while the page is open (`_tb_read`; heard like the live helper's copies,
+  `_helper_look`) is judged by the run's own rules: `TB.Judge.advise`, and `TB.Run` is a Judge, too. A blue one with one modifier: "use an Orb of Augmentation" only when a second one can make it good (a run always augments). Not tried in the game.
 - *In the game* (30 Dec 2026, his character, 3440x1440): Orb of Chance on 30 belts in a stash tab, orbs in the inventory: "Find my orbs" 30 s for 60 cells, reading the tab 55 s for 144, then all 30 orbs with the reading
   afterwards 30 s, no click missed at `ORB_GAP` 0.2. Tablets in the inventory, orbs in the Currency tab ("Fill from screen size" was right): 9 and 10 white ones, 38 Transmutations and Augmentations, none missed, about
   0.3 s each. Reading empty cells is what takes time (half a second each). Regal and Alchemy were refused for want of the Atlas passive: noticed, said, no orb lost. Seen again there with the new words, and without "The game missed a click". **Not tried:** a Regal, Alchemy or Exalted Orb that the

@@ -98,7 +98,7 @@ for area, (x1, y1, x2, y2) in dict(inventory=(2000, 900, 2770, 1180), stash=(300
     for k, v in zip(("x1", "y1", "x2", "y2"), (x1, y1, x2, y2)): a.vars[f"{area}_{k}"].set(v)
 names = [p["text"] for p in a.tabs._pages]
 check("Tablets" in names and "Orb of Chance" in names and not next(p for p in a.tabs._pages if p["text"] == "Tablets")["hidden"], names)
-check(all(p in m.AUTO_PAGES and p in m.SAFE_HIDDEN and p in m.NAV_ICONS for p in ("Tablets", "Orb of Chance")), "pages that click")
+check(all(p in m.AUTO_PAGES and p in m.NAV_ICONS for p in ("Tablets", "Orb of Chance")) and "Orb of Chance" in m.SAFE_HIDDEN and "Tablets" not in m.SAFE_HIDDEN, "pages that click. Safe has a Tablets page of its own, without that")
 
 # ---------------------------------------------------------------- Tablets: the marks
 key = lambda words: next(f["key"] for f in WT.fams if words in f["text"])
@@ -321,7 +321,7 @@ check(a._tb_price_of(omens)[0] == "~1.3 chaos" and a._tb_price_of(omens)[1] == "
 a.tb_book["affixes"][omens].update(n=1); check(a._tb_price_of(omens) == ("unknown", "1"), "one seller isn't a market price")
 m.time.sleep = old_sleep
 
-# ---------------------------------------------------------------- both pages in a real window
+# ---------------------------------------------------------------- both pages in a real window, and the Safe edition's
 import subprocess, tempfile
 TESTS = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, TESTS)
 import own_screen
@@ -333,7 +333,8 @@ except OSError:
 if screen is None or not real_tk:
     print("no screen here for the window")
 else:
-    env = {k: v for k, v in os.environ.items() if k != "POE2ROLLER_EDITION"}
-    r = subprocess.run(screen + [sys.executable, os.path.join(TESTS, "window_tablets.py"), tempfile.mkdtemp()], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=400, env=env)
-    check(r.returncode == 0 and "OK:" in r.stdout, r.stdout[-1500:] + r.stderr[-1500:]); print(r.stdout.strip())
+    for test, text in (("window_tablets.py", "1"), ("window_tablets_safe.py", "1"), ("window_tablets_safe.py", "1.5")):          # Safe's page also where Windows shows text larger
+        env = dict({k: v for k, v in os.environ.items() if k != "POE2ROLLER_EDITION"}, TEXT_SIZE=text)
+        r = subprocess.run(screen + [sys.executable, os.path.join(TESTS, test), tempfile.mkdtemp()], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=400, env=env)
+        check(r.returncode == 0 and "OK:" in r.stdout, r.stdout[-1500:] + r.stderr[-1500:]); print(r.stdout.strip())
 print(f"OK: {ok} checks")

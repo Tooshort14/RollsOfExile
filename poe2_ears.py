@@ -2,7 +2,7 @@
 Linux and Mac: hears the player's own Ctrl+Alt+C for the Safe edition's live helper (no GUI). On Windows the app's key listener does that
 (App._key_filter), with the same rules:
 
-- only while the live helper is open and Path of Exile 2 is the window in front;
+- only while the live helper, the Stash sweep or the Tablets page waits for a copy, and Path of Exile 2 is the window in front;
 - one press of the key, one look at the clipboard, however long the key is held (Grinding Gear Games allows one read per manual key press);
 - nothing was copied: nothing is read.
 
@@ -19,7 +19,7 @@ class Ears:
     WAIT = 1.0                            # how long the game may take to copy
 
     def __init__(self, listening, read, heard, problem=lambda e: None):
-        """listening(): is the live helper open? read(): the clipboard's text. heard(text), problem(error): what to do with it."""
+        """listening(): does something wait for a copy? read(): the clipboard's text. heard(text), problem(error): what to do with it."""
         self.listening, self.read, self.heard, self.problem = listening, read, heard, problem
         self.on = True
 

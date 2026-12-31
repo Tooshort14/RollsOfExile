@@ -35,7 +35,7 @@ pages = {p["text"]: p for p in a.tabs._pages}
 for name in m.SAFE_HIDDEN:
     check(name in pages and pages[name]["hidden"], f"{name} hidden")
 for name in ("Home", "Craft planner", "Item check", "Vaal", "Search regex", "Prices", "Sales", "My shop", "Hotkeys",
-             "Settings", "Map tracker"):
+             "Settings", "Map tracker", "Tablets"):
     check(name in pages and not pages[name]["hidden"], f"{name} shown")
 cur = a.tabs._cur
 a.tabs.select(pages["Chaos spam"]["widget"])
@@ -124,6 +124,38 @@ a.odds_hovered()
 got = [a.q.get_nowait() for _ in range(2)]
 check(got[0][0] == "check" and "Vortex Loop" in got[0][1] and got[1][0] == "odds", got)
 check(actions == [], "reading the clipboard presses nothing")
+
+# Tablets (30 Dec 2026): the price list, the marks, and what a tablet is that the player copied. None of the Full page's grids, orbs, positions and runs is there
+check(not any(x in a.__dict__ for x in ("tb_grid", "tbo_grid", "tb_grid_card", "tb_orbs_row", "tb_stats")) and "tb" not in a.views and "tb" not in a.orb_pos and "tb" not in a.orb_lbl, ("nothing of the run is built", list(a.views)))
+check(all(x in card for x in ("1. WHICH AFFIXES DO YOU WANT?", "2. WHEN IS ONE GOOD?", "3. COPY A TABLET")), [t for t in card if t[:2] in ("1.", "2.", "3.", "4.", "5.", "6.")])
+check(not any(t.startswith(("4. BAD", "5. YOUR ORBS", "6. WHERE")) for t in card), "no cards of a run")
+WT = a.mapmods["Tablet"]; key = lambda words: next(f["key"] for f in WT.fams if words in f["text"]); gold, omens, sooner = key("Gold found"), key("to be Omens"), key("reappear")
+def tablet(*keys, rarity="Magic"):
+    rows = [WT.by_key[k]["tiers"][0] for k in keys]
+    return (f"Item Class: Tablet\nRarity: {rarity}\nRitual Tablet\n--------\nItem Level: 80\n--------\n{{ Implicit Modifier }}\nAdds Ritual Altars to a Map\n10 uses remaining\n--------\n"
+            + "".join(f'{{ {r["kind"].title()} Modifier "{r["name"]}" (Tier: 1) }}\n{re.sub(r"[(]([0-9]+)-[0-9]+[)]", lambda m: m.group(1) + m.group(0), r["text"])}\n' for r in rows))
+tags, spoken, checked, real_tag, real_text = [], [], [], a._tag, a.check_text
+a._tag = lambda text, color, ms=0: tags.append((text, color)); a._say = spoken.append; a.check_text = lambda t, popup=False: checked.append((t, popup))
+def copied(text, how="copied"):
+    tags.clear(); spoken.clear(); checked.clear(); a.q.put((how, text)); a._poll(); return tags[-1] if tags else None
+def page(name): a.tabs.select(pages[name]["widget"]); a._helper_look()
+a.tb_mark(gold, "want"); a.tb_mark(omens, "keep")
+page("Home"); check(not a._ears and copied(tablet(gold, omens)) is None, "another page is open: a copy is nobody's business")
+page("Tablets"); check(a._ears and a.tabs._cur["text"] == "Tablets", "the page is open: the player's own copy key is heard")
+check(copied(tablet(gold, omens)) == ('Keep: an "Always keep"', m.GREEN) and spoken == ["Keep."], (tags, spoken))
+check(copied(tablet(gold)) == ('One more "Want" needed', m.ACCENT) and spoken == ["One more Want needed."], (tags, spoken))
+check(copied(tablet(gold, sooner)) == ("Bad: use it for 3 to 1", m.RED) and spoken == ["Bad."], (tags, spoken))
+a.vars["tb_marks"].set(json.dumps({gold: ["want", "me"], omens: ["keep", "me"], sooner: ["open", "app"]}))
+check(copied(tablet(gold, sooner)) == ("Can't tell: this affix has no price yet and no mark", m.ORANGE) and spoken == ["Can't tell."], (tags, spoken))
+a.vars["tb_need"].set(1); check(copied(tablet(gold, sooner))[0] == 'Keep: 1 "Want"', ("the numbers on the page count", tags)); a.vars["tb_need"].set(2)
+a.tb_text, shown = tablet(gold, sooner), []; real_show, a._tb_show = a._tb_show, lambda said: shown.append(said.head); tags.clear(); a.tb_mark(sooner, "want"); check(shown == ['Keep: 2 "Want"'] and not tags, ("a mark is changed: the same tablet is judged again, on the page only", shown, tags)); a._tb_show = real_show
+check(copied(ITEM) is None and copied("some text") is None and copied("") is None and a.tb_text == tablet(gold, sooner), "something else was copied: nothing happens")
+check(copied(tablet(gold, omens), "check") and checked == [(tablet(gold, omens), False)] and a.tabs._cur["text"] == "Tablets", ("the item check key reads it in, too, and the page stays", checked))
+check(copied(ITEM, "check") is None and checked == [(ITEM, True)] and a.tabs._cur["text"] == "Item check", ("... and opens Item check for anything else, as always", checked)); page("Tablets")
+swept, real_sweep = [], a._sw_read; a.sw_on, a._sw_read = True, swept.append; check(copied(tablet(gold, omens)) is None and len(swept) == 1, "a sweep is on: it takes what is copied"); a._sw_read, a.sw_on = real_sweep, False
+clip["t"] = tablet(gold, sooner); a._clip_get = lambda: clip["t"]; tags.clear(); a._tb_clipboard(); check(a.tb_text == clip["t"], "the button reads the clipboard, once")
+a._tag, a.check_text = real_tag, real_text; del a._say; page("Home")
+check(actions == [] and not started, ("a look at a tablet presses nothing", actions))
 
 # replies and prices go on the clipboard
 a.sl_note = mock.MagicMock()

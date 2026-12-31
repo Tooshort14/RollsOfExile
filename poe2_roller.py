@@ -78,7 +78,8 @@ SAFE = EDITION == "safe"
 AUTO_PAGES = ("Chaos spam", "Transmute & Augment", "Waystone roller", "Tablets", "Orb of Chance", "Forgemaster's Bench", "Stash scanner")
 # Pages the Safe edition also hides: Net worth only gets items from the Stash scanner, and the Custom route is the
 # older second planner (its Run in game card is Full-only anyway). Built, never listed.
-SAFE_HIDDEN = tuple(p for p in AUTO_PAGES if p != "Stash scanner") + ("Custom route", "Net worth")      # it has the Stash sweep instead
+# It has the Stash sweep instead of the Stash scanner, and a Tablets page of its own: the prices and the marks, without the run.
+SAFE_HIDDEN = tuple(p for p in AUTO_PAGES if p not in ("Stash scanner", "Tablets")) + ("Custom route", "Net worth")
 
 try:
     if sys.platform == "win32":
@@ -3052,8 +3053,8 @@ class App(tk.Tk):
         else:
             self._tag(f"No  ·  {n} read", MUTED)
 
-    def _tag(self, text, color):
-        """One short line at the mouse, for a moment."""
+    def _tag(self, text, color, ms=1400):
+        """One short line at the mouse, for a moment. Always on the screen: the inventory is at its right edge."""
         old = self.__dict__.get("_tag_win")
         if old is not None:
             try:
@@ -3066,13 +3067,13 @@ class App(tk.Tk):
             pop.attributes("-topmost", True)
         except Exception:
             pass
-        s = ui_scale(self)
         tk.Label(pop, text=text, bg=CARD, fg=color, font=("Segoe UI Semibold", 11), padx=10, pady=5, highlightthickness=1,
                  highlightbackground=color).pack()
         pop.update_idletasks()
-        x, y = self.winfo_pointerx() + round(18 * s), self.winfo_pointery() + round(22 * s)
+        x, y = self.winfo_pointerx(), self.winfo_pointery()
+        x, y = DK.beside(x, y, pop.winfo_reqwidth(), pop.winfo_reqheight(), DK.monitor_at(x, y, (0, 0, self.winfo_screenwidth(), self.winfo_screenheight())))
         pop.wm_geometry(f"+{x}+{y}")
-        pop.after(1400, pop.destroy)
+        pop.after(ms, pop.destroy)
 
     # ---------- keepers ----------
     def _sc_judge(self, res, text, rule):
@@ -11498,20 +11499,11 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
     # ---------- Tablets ----------
     TB_COLS = (("affix", "Affix", 300), ("price", "Asking", 134), ("n", "Sellers", 60), ("keep", "Always keep", 104), ("want", "Want", 70), ("dead", "Dead", 70))
 
-    def _build_tb_tab(self):
-        root = self._tab("Tablets")
-        root.columnconfigure(0, weight=0)
-        root.columnconfigure(1, weight=1)
-        head = tk.Frame(root, bg=BG)
-        head.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 14))
-        run = tk.Frame(head, bg=BG)                            # above the long list, so it's always in sight
-        run.pack(side="right", anchor="s")
-        words = tk.Frame(head, bg=BG)
-        words.pack(side="left", anchor="w")
-        self._head(words, "Tablets", "Transmutes and augments every tablet, then does what you want with the good and the bad ones.")
+    TB_OPEN = "is never called bad" if SAFE else "no Alchemy"             # what a tablet with an affix gets that has no price and no mark
 
-        c5, f5 = self._card(root, "1. WHICH AFFIXES DO YOU WANT?")
-        c5.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(0, 12))
+    def _tb_list_card(self, parent):
+        """The affixes with their prices and marks: in both editions."""
+        c5, f5 = self._card(parent, "1. WHICH AFFIXES DO YOU WANT?")
         f5.columnconfigure(0, weight=1)
         self._pick_one(f5, "tb_type", [(b, b.split()[0]) for b in TB.TYPES], self._tb_fill).grid(row=1, column=0, columnspan=2, sticky="w", pady=(0, 10))
         tv = ttk.Treeview(f5, columns=[c[0] for c in self.TB_COLS], show="headings", height=13, selectmode="none")
@@ -11536,24 +11528,44 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         b = ttk.Button(r1, text="Mark by price", command=self.tb_use_prices)
         b.pack(side="left", padx=(6, 14))
         Tooltip(b, f"Marks the affixes by their price: Dead when it asks less than {TB.CLEAR} times any tablet of its kind, else Want, and Always keep from the price beside this button on. "
-                   "An affix every kind can have is priced by the cheapest kind. One without a price gets no mark, and a tablet with it no Alchemy. What you marked yourself stays as it is.")
+                   f"An affix every kind can have is priced by the cheapest kind. One without a price gets no mark, and a tablet with it {self.TB_OPEN}. What you marked yourself stays as it is.")
         ttk.Label(r1, text="Always keep from").pack(side="left")
         ttk.Spinbox(r1, textvariable=self.vars["tb_limit"], from_=0.5, to=100000, increment=0.5, width=7).pack(side="left", padx=6)
         ttk.Label(r1, text="Chaos on").pack(side="left")
         self.tb_note = tk.Label(f5, text="Prices are what the cheapest sellers ask, not what tablets sold for.", bg=CARD, fg=MUTED, font=("Segoe UI", 9), anchor="w", justify="left")
         self.tb_note.grid(row=4, column=0, columnspan=2, sticky="ew", pady=(6, 0))
         self._fit_wrap(self.tb_note)
+        return c5
 
-        left = tk.Frame(root, bg=BG)
-        left.grid(row=2, column=0, sticky="ns", padx=(0, 14))
-        c3, f3 = self._card(left, "2. WHEN IS ONE GOOD?")
-        c3.pack(fill="x", pady=(0, 12))
+    def _tb_good_card(self, parent):
+        """How many "Want" it takes: in both editions."""
+        c3, f3 = self._card(parent, "2. WHEN IS ONE GOOD?")
         lbl = tk.Label(f3, text="With one \"Always keep\", or with this many \"Want\":", bg=CARD, fg=MUTED, font=("Segoe UI", 9), anchor="w")
         lbl.grid(row=1, column=0, columnspan=2, sticky="w", pady=(0, 6))
         ttk.Label(f3, text="Blue, 2 modifiers").grid(row=2, column=0, sticky="w")
         self._pick_one(f3, "tb_need", ((1, "1"), (2, "2")), self._tb_choice).grid(row=2, column=1, sticky="w", padx=(14, 0))
         ttk.Label(f3, text="After an Alchemy, 4 modifiers").grid(row=3, column=0, sticky="w", pady=(6, 0))
         self._pick_one(f3, "tb_need_rare", tuple((n, f"{n}") for n in (1, 2, 3, 4)), self._tb_choice).grid(row=3, column=1, sticky="w", padx=(14, 0), pady=(6, 0))
+        return c3
+
+    def _build_tb_tab(self):
+        if SAFE:
+            return self._build_tb_safe()
+        root = self._tab("Tablets")
+        root.columnconfigure(0, weight=0)
+        root.columnconfigure(1, weight=1)
+        head = tk.Frame(root, bg=BG)
+        head.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 14))
+        run = tk.Frame(head, bg=BG)                            # above the long list, so it's always in sight
+        run.pack(side="right", anchor="s")
+        words = tk.Frame(head, bg=BG)
+        words.pack(side="left", anchor="w")
+        self._head(words, "Tablets", "Transmutes and augments every tablet, then does what you want with the good and the bad ones.")
+
+        self._tb_list_card(root).grid(row=1, column=0, columnspan=2, sticky="ew", pady=(0, 12))
+        left = tk.Frame(root, bg=BG)
+        left.grid(row=2, column=0, sticky="ns", padx=(0, 14))
+        self._tb_good_card(left).pack(fill="x", pady=(0, 12))
         c1, f1 = self._card(left, "3. GOOD ONES")
         c1.pack(fill="x", pady=(0, 12))
         tipped(f1, ttk.Checkbutton, "Makes a good blue tablet rare: it keeps its two modifiers and gets a third. Off: it stays blue, ready to sell. Rare tablets need a passive on your Atlas tree.",
@@ -11590,6 +11602,93 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         self._orbs_say("tb")
         self._tb_fill()
 
+    # Safe: the same list and marks, and a look at the tablet the player copied. No grid, no orbs, no positions, no run
+    TB_SAID = {"keep": GREEN, "next": ACCENT, "bad": RED, "ask": ORANGE, "none": MUTED}
+    TB_MARK = {"keep": ("Always keep", ACCENT), "want": ("Want", GREEN), "dead": ("Dead", TEXT), "open": ("No mark", MUTED)}
+
+    def _build_tb_safe(self):
+        root = self._tab("Tablets")
+        root.columnconfigure(0, weight=0)
+        root.columnconfigure(1, weight=1)
+        head = tk.Frame(root, bg=BG)
+        head.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 14))
+        self._head(head, "Tablets", "What tablets with each affix ask for on the trade site. Copy one of yours, and the app says if it's worth keeping.")
+        self.tb_pricing, self.tb_book, self.tb_text = None, TB.load_book(self._tb_book_path()), ""
+        self._tb_list_card(root).grid(row=1, column=0, columnspan=2, sticky="ew", pady=(0, 12))
+        self._tb_good_card(root).grid(row=2, column=0, sticky="nw", padx=(0, 14))
+        card, f = self._card(root, "3. COPY A TABLET")
+        card.grid(row=2, column=1, sticky="new")
+        f.columnconfigure(0, weight=1)
+        lbl = tk.Label(f, text=f"In the game, point at a tablet and press {COPY_NAME}. The answer shows here and at your mouse, as long as this page is open.", bg=CARD, fg=MUTED, font=("Segoe UI", 9), anchor="w", justify="left")
+        lbl.grid(row=1, column=0, sticky="ew")
+        wraps_in(lbl)
+        b = ttk.Button(f, text="Read clipboard", command=self._tb_clipboard)
+        b.grid(row=1, column=1, sticky="ne", padx=(12, 0))
+        Tooltip(b, "Did nothing show up? This reads the tablet you copied last.")
+        self.tb_head = tk.Label(f, text="No tablet yet", bg=CARD, fg=MUTED, font=("Segoe UI Semibold", 15), anchor="w", justify="left")
+        self.tb_head.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(10, 0))
+        self.tb_more = tk.Label(f, text="", bg=CARD, fg=TEXT, font=("Segoe UI", 10), anchor="w", justify="left")
+        self.tb_more.grid(row=3, column=0, columnspan=2, sticky="ew", pady=(2, 0))
+        for w in (self.tb_head, self.tb_more):
+            wraps_in(w)
+        self.tb_have = tk.Frame(f, bg=CARD)
+        self.tb_have.grid(row=4, column=0, columnspan=2, sticky="ew", pady=(10, 0))
+        self.tb_have.columnconfigure(0, weight=1)
+        self._tb_fill()
+
+    def _tb_listens(self):
+        """Is Safe's Tablets page the one that is open? Then it hears the player's own copy key, as the live helper does."""
+        return SAFE and self.tabs._cur is not None and self.tabs._cur["text"] == "Tablets"
+
+    def _tb_judge(self, text):
+        return TB.Judge(self.mapmods["Tablet"], self._tb_marks(), self._tb_rules()).advise(text)
+
+    def _tb_read(self, text):
+        """What the player copied while the page is open. False: that's not for this page."""
+        said = self._tb_judge(text) if self._tb_listens() else None
+        if said is None:
+            return False
+        self.tb_text = text
+        self._tb_show(said)
+        self._tag(said.head, self.TB_SAID[said.kind], 2500)
+        self._say(said.head.split(":")[0].replace('"', "") + ".")
+        return True
+
+    def _tb_clipboard(self):
+        """The Read clipboard button: one look at the clipboard for a click."""
+        if not self._tb_read(self._clip_get()):
+            self.tb_head.config(text="That's not a tablet", fg=ORANGE)
+            self.tb_more.config(text=with_copy_keys("In the game, point at a tablet and press Ctrl+Alt+C first."))
+            self._tb_rows_of(None)
+
+    def _tb_show(self, said):
+        self.tb_head.config(text=said.head, fg=self.TB_SAID[said.kind])
+        self.tb_more.config(text=with_copy_keys(said.more))
+        self._tb_rows_of(said.tablet)
+
+    def _tb_rows_of(self, t):
+        """The affixes of the copied tablet with their marks and prices."""
+        for w in self.tb_have.winfo_children():
+            w.destroy()
+        if t is None or not t.n:
+            return self.tb_have.config(height=1)               # an empty frame keeps the size it had
+
+        def put(r, c, text, color, font=("Segoe UI", 10)):
+            lbl = tk.Label(self.tb_have, text=text, bg=CARD, fg=color, font=font, anchor="w" if c < 2 else "center", justify="left")
+            lbl.grid(row=r, column=c, sticky="new", padx=(16 if c else 0, 0), pady=1)
+            if not c:
+                wraps_in(lbl)
+        for c, title in enumerate((t.base or "Affix", "Your mark", "Asking", "Sellers")):
+            put(0, c, title, ACCENT, ("Segoe UI Semibold", 9))
+        marks = self._tb_marks()
+        for r, key in enumerate(t.have, 1):
+            word, color = self.TB_MARK[TB.mark_of(marks, key)]
+            price, n = self._tb_price_of(key)
+            for c, (text, col) in enumerate(((self.map_text(self.mapmods["Tablet"].by_key[key]), TEXT), (word, color), (price or "unknown", TEXT if price.startswith("~") else MUTED), (n or "–", MUTED))):
+                put(r, c, text, col)
+        if t.n > len(t.have):
+            put(len(t.have) + 1, 0, f"{t.n - len(t.have)} the app doesn't know", ORANGE)
+
     def _tb_orbs_in(self):
         """"inventory" or "currency". With the tablets in a stash tab the Currency tab isn't open."""
         return "currency" if self.vars["tb_mode"].get() == "inventory" and self.vars["tb_orbs"].get() == "currency" else "inventory"
@@ -11611,6 +11710,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         """An Exalted Orb only goes on a rare tablet: its tick brings the Regal's, and without a Regal there is none."""
         if self.vars["tb_exalt"].get() and not self.vars["tb_regal"].get():
             self.vars["tb_regal" if what == "exalt" else "tb_exalt"].set(what == "exalt")
+        self._tb_again()
         self._save_config(quiet=True)
 
     def _tb_marks(self):
@@ -11655,6 +11755,12 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 mark = TB.mark_of(marks, key)
                 iid = tv.insert("", "end", values=(self.map_text(W.by_key[key]),) + self._tb_price_of(key) + tuple("●" if mark == m else "○" for m in ("keep", "want", "dead")), tags=(mark,))          # open: none of the three
                 self.tb_rows[iid] = key
+        self._tb_again()
+
+    def _tb_again(self):
+        """Safe: a mark, a price or a number was changed. What does that make of the tablet on the page?"""
+        if SAFE and self.tb_text:
+            self._tb_show(self._tb_judge(self.tb_text))
 
     def _tb_click(self, e):
         key, col = self.tb_rows.get(self.tb_tree.identify_row(e.y)), self.tb_tree.identify_column(e.x)
@@ -11676,10 +11782,13 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             return False
         return self._orb_page_ready("tb", self.tb_grid)
 
+    def _tb_rules(self):
+        """What makes a tablet good, besides the marks: for a run, and in Safe for a copied tablet."""
+        return dict(need=self._num("tb_need", 1, 2), need_rare=self._num("tb_need_rare", 1, 4), rolls={b: set(TB.can_roll(self.mapmods["Tablet"], self.pool, b)) for b in TB.TYPES})
+
     def _tb_launch(self):
         cfg = self._orb_cfg("tb")
-        cfg["opts"] = dict(regal="regal" in cfg["kinds"], exalt="exalt" in cfg["kinds"], alch="alch" in cfg["kinds"], need=self._num("tb_need", 1, 2), need_rare=self._num("tb_need_rare", 1, 4))
-        cfg["opts"]["rolls"] = {b: set(TB.can_roll(self.mapmods["Tablet"], self.pool, b)) for b in TB.TYPES}
+        cfg["opts"] = dict(self._tb_rules(), regal="regal" in cfg["kinds"], exalt="exalt" in cfg["kinds"], alch="alch" in cfg["kinds"])
         cfg["marks"] = self._tb_marks()
         if self._tb_orbs_in() == "currency":
             cfg["stacks"] = {k: [(self._num(f"tb_{k}_x"), self._num(f"tb_{k}_y"))] for k in cfg["kinds"]}
@@ -11848,7 +11957,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         self._save_config(quiet=True)
         n, mine = Counter(m[0] for m in new.values() if m[1] == "app"), sum(m[1] == "me" for m in new.values())
         self._tb_say(f"By their prices: {n['keep']} Always keep, {n['want']} Want, {n['dead']} Dead (estimates)." + (f" Your own {mine} mark{'s' * (mine != 1)} stayed." if mine else "")
-                     + (f" {n['open']} without a price yet: no mark, and a tablet with one of those gets no Alchemy." if n["open"] else ""), GREEN if not n["open"] else ORANGE)
+                     + (f" {n['open']} without a price yet: no mark, and a tablet with one of those {'' if SAFE else 'gets '}{self.TB_OPEN}." if n["open"] else ""), GREEN if not n["open"] else ORANGE)
 
     # ---------- Orb of Chance ----------
     CH_SIZES = (("belts", "Belts"), ("small", "Rings and amulets"))
@@ -17337,7 +17446,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             cv, fv = self._card(sr, "VOICE")
             cv.pack(fill="x", pady=(0, 12))
             tipped(fv, ttk.Checkbutton, "With the live helper open, copy your item in the game (" + COPY_NAME + "): the app says what "
-                                        "changed and which orb comes next. Copy an orb or omen, and it says whether it's the right one.",
+                                        "changed and which orb comes next. Copy an orb or omen, and it says whether it's the right one. The Stash sweep and the Tablets page say their answer, too.",
                    text="Say the result out loud", variable=self.vars["voice_on"],
                    command=lambda: self._save_config(quiet=True)).grid(row=1, column=0, columnspan=3, sticky="w")
             ttk.Label(fv, text="Volume (0 to 100)", style="TLabel").grid(row=2, column=0, sticky="w", pady=(8, 0))
@@ -18646,11 +18755,11 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             self.hotkeys.suppress_event()
 
     def _helper_look(self):
-        """For the listener's thread, which can't ask the window: is the live helper open?"""
-        self._ears = SAFE and bool(self.__dict__.get("sw_on") or self._helper_open())
+        """For the listener's thread, which can't ask the window: does a sweep, the live helper or the Tablets page wait for a copy?"""
+        self._ears = SAFE and bool(self.__dict__.get("sw_on") or self._helper_open() or self._tb_listens())
 
     def _hear_copy(self, down, flags):
-        """The C key went down or up. With Ctrl and Alt (or only Ctrl, when another program has Ctrl+Alt+C: KY.copy_taken), in the game, with the live helper open, it is the player copying an item:
+        """The C key went down or up. With Ctrl and Alt (or only Ctrl, when another program has Ctrl+Alt+C: KY.copy_taken), in the game, while something waits for it (_helper_look), it is the player copying an item:
         then the clipboard is read once. Held down is one press, and a press that another program sent (flags) doesn't count:
         Grinding Gear Games allows one read per manual key press."""
         if not down:
@@ -20889,6 +20998,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 elif kind == "check":
                     if self.__dict__.get("sw_on"):   # the stash sweep takes what the player copies
                         self._sw_read(msg[1])
+                    elif self._tb_read(msg[1]):      # Safe's Tablets page is open
+                        self.check_text(msg[1])
                     elif self._helper_open():        # the live helper is what the player is looking at
                         self.g_helper.read(msg[1])
                         self.check_text(msg[1])
@@ -20910,7 +21021,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 elif kind == "copied":
                     if self.__dict__.get("sw_on"):
                         self._sw_read(msg[1])
-                    elif self._helper_open():
+                    elif not self._tb_read(msg[1]) and self._helper_open():
                         self.g_helper.heard(msg[1])
                 elif kind == "check_price":
                     self.check_text(msg[1])

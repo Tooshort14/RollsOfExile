@@ -43,6 +43,7 @@ if not edition:
             for name in AUTO:
                 check(name not in text, ("the Safe edition doesn't have it", name))
             check("Stash sweep" in text and "out loud" in text, "its own tools")
+            check("Roll tablets by hand" in words["maps"] and "Tablets page is open" in words["maps"] and "let the app find them" not in words["maps"], "tablets: the prices and the marks, no run")
         else:
             check("Stash sweep" not in text and all(x in text for x in ("Chaos spam", "Stash scanner", "ban")), "the Full tools, with the risk")
         check("estimate" in text and "9 in 10" in words["numbers"] and "Unknown" in words["numbers"], "how to read the numbers")

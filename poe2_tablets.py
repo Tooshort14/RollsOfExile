@@ -1,5 +1,5 @@
 """Tablets: which ones are worth keeping, which orb each one gets next, and what the affixes ask for on the trade site. No window and no clicks: the Tablets page in poe2_roller.py shows it
-and lends the run its hands. How players roll them (the owner and another player, 30 Dec 2026): Transmutation and Augmentation on every one, then look. A good one is sold blue, or gets a
+and lends the run its hands. In the Safe edition there is no run: the page has the prices and the marks, and Judge.advise() says what a tablet is that the player copied. How players roll them (the owner and another player, 30 Dec 2026): Transmutation and Augmentation on every one, then look. A good one is sold blue, or gets a
 Regal and maybe an Exalted Orb. A bad one gets an Orb of Alchemy, or goes to 3-to-1 at the Forgemaster's Bench. Nobody spends Chaos Orbs on tablets.
 
 An affix is marked "Always keep" (one is enough), "Want" (it takes a number of them) or nothing (dead). The marks are {affix: ["keep" / "want" / "dead", "me" / "app"]} in the settings: what the player
@@ -17,6 +17,7 @@ TYPES = ["Abyss Tablet", "Breach Tablet", "Delirium Tablet", "Expedition Tablet"
 FULL = 4                      # modifiers on a rare tablet, with the Atlas passives that allow them
 NEW = 10                      # uses on a new tablet
 Verdict = namedtuple("Verdict", "keep always wanted")
+Advice = namedtuple("Advice", "kind head more tablet")        # kind: "keep", "next" (not finished), "bad", "ask" (the app can't tell), "none" (nothing to say)
 
 
 class Tablet:
@@ -105,7 +106,86 @@ def reachable(W, marks, need, need_rare):
     return keep or 0 < need <= most(1), keep or 0 < need_rare <= most(2)
 
 
-class Run:
+class Judge:
+    """Is a tablet good by the player's marks, and can the app tell at all? A run (below) asks that before every orb, and advise() says it about one tablet that the player copied and rolls by hand.
+    opts: need, need_rare and rolls, as for a run."""
+    raised = frozenset()                                       # nobody saw what was done to a copied tablet: a run knows it
+
+    def __init__(self, W, marks, opts):
+        self.W, self.marks, self.opts, self.rolls = W, marks, opts, opts.get("rolls")
+
+    def good(self, t):
+        """By the number for blue ones, also for a rare one that came from a Regal: this run did it, or it has three."""
+        need = self.opts["need_rare"] if t.rarity == "rare" and (t.alched or t.n >= FULL and t.cell not in self.raised) else self.opts["need"]
+        return verdict(t.have, self.marks, need).keep
+
+    def unsure(self, t):
+        """Why nobody can call this one bad, or "". An Alchemy wipes what is on it and three to one uses it up, so neither is for a tablet with something on it that the app can't judge: "read" a modifier
+        it doesn't know, "price" one without a price and without a mark, "blue" a rare one with four that is only good by the number for blue ones (after a Regal in a run before this one, or after an Alchemy:
+        nobody can see that), "kind" no mark can make this kind of tablet good."""
+        if self.good(t):
+            return ""
+        if t.n > len(t.have):
+            return "read"
+        if any(mark_of(self.marks, k) == "open" for k in t.have):
+            return "price"
+        if t.rarity == "rare" and not t.alched and verdict(t.have, self.marks, self.opts["need"]).keep:
+            return "blue"
+        return "" if any(self._hope(t.base)) else "kind"
+
+    def _hope(self, base):
+        """(can a blue one of this kind be good with these marks, can one after an Alchemy)"""
+        can = self.marks if self.rolls is None else self.rolls.get(base, ())
+        return reachable(self.W, {k: m for k, m in self.marks.items() if k in can}, self.opts["need"], self.opts["need_rare"])
+
+    def _second(self, t):
+        """Can a second modifier make this blue one good? Also when the one that would has no price and no mark yet."""
+        side = {self.W.by_key[k]["kind"] for k in t.have}
+        return any(mark_of(self.marks, k) == "open" or verdict(t.have + [k], self.marks, self.opts["need"]).keep
+                   for k in (self.marks if self.rolls is None else self.rolls.get(t.base, ())) if self.W.by_key[k]["kind"] not in side)
+
+    def advise(self, text):
+        """What this copied tablet is, and what comes next: an Advice. None: it isn't a tablet."""
+        t = look(text, self.W, None, self.rolls)
+        say = lambda kind, head, *more: Advice(kind, head, " ".join(x for x in more if x), t)
+        if t.why == "not a tablet":
+            return None
+        if t.why == "unique":
+            return say("none", "Unique", "The marks are for blue and rare tablets.")
+        if t.why == "not identified":
+            return say("none", "Not identified", "Doryani does that for free. Then copy it again.")
+        if t.rarity != "normal" and not t.n:
+            return say("ask", "Can't tell: the copy doesn't name its modifiers", "Copy it with Ctrl+Alt+C.")
+        shut, blue = f"It's {t.why}: no orb goes on it." if t.why else "", t.rarity == "magic"
+        few = f"Only {t.uses} use{'s' * (t.uses != 1)} left: it sells for less than a new one." if (t.uses or NEW) < NEW else ""
+        got, (hope, hope_rare) = verdict(t.have, self.marks, self.opts["need"]), self._hope(t.base)
+        if self.good(t):
+            return say("keep", "Keep: an \"Always keep\"" if got.always else f"Keep: {len(got.wanted)} \"Want\"", shut or (
+                "An Orb of Augmentation adds a second modifier, and this one stays." if blue and t.n < 2 else "Sell it like this, or add a 3rd modifier with a Regal Orb (needs an Atlas passive)." if blue else
+                "Sell it like this, or add a 4th modifier with an Exalted Orb (needs both Atlas passives)." if t.n < FULL else "Sell it."), few)
+        if not any(mark_of(self.marks, k) in ("keep", "want") for k in self.marks):
+            return say("ask", "No marks yet", "Mark at least one affix as \"Always keep\" or \"Want\".")
+        why = self.unsure(t)
+        if why == "kind":
+            return say("ask", "Can't tell: your marks don't fit this kind", f"With them no {t.base or 'tablet of this kind'} can be good.")
+        if t.rarity == "normal":
+            return say("none", f"White, and {t.why}", shut) if shut else say("next", "White: no modifiers yet", "Use an Orb of Transmutation, then copy it again." if hope else
+                                                                          "With your marks it takes four modifiers: use an Orb of Alchemy (needs an Atlas passive), then copy it again.", few)
+        if blue and t.n < 2 and not shut and self._second(t):
+            return say("next", "One more \"Want\" needed" if len(got.wanted) == self.opts["need"] - 1 > 0 else "Not finished: 1 of 2 modifiers", "Use an Orb of Augmentation, then copy it again.", few)
+        if why == "read":
+            return say("ask", "Can't tell: a modifier the app doesn't know", "Look at it yourself.")
+        if why == "price":
+            return say("ask", "Can't tell: this affix has no price yet and no mark", "Mark it yourself, or look up prices.")
+        if why == "blue":
+            return say("ask", "Can't tell: enough for a blue one only", "Is it from a Regal and an Exalted Orb? Then it's good. From an Alchemy? Then it's bad.")
+        need = self.opts["need"] if t.n < FULL else self.opts["need_rare"]
+        return say("bad", f"Bad, and {t.why}" if shut else "Bad: use it for 3 to 1", f"Only {len(got.wanted)} of {need} \"Want\"." if got.wanted else "", shut and shut + (" 3 to 1 doesn't take it either." if t.why != "sanctified" else ""),
+                   "No second modifier can make it good." if blue and t.n < 2 and not shut else "",
+                   "Or use an Orb of Alchemy (needs an Atlas passive): 4 new modifiers. Then copy it again." if blue and not shut and hope_rare else "")
+
+
+class Run(Judge):
     """The whole tab, one kind of orb after the other. cells: {cell: spot}, opts: regal, exalt, alch (what the player wants done), need, need_rare (how many "want" on a blue tablet, and on one
     with four), rolls: {kind of tablet: the affixes it can have}. tell(kind, ...): "cell" cell state, "log" text, "stats" {}, "roll" orb before after, "unread" n, "step" what it is doing."""
     GROUPS = (("trans", "aug"), ("regal", "exalt"), ("alch",))
@@ -164,30 +244,6 @@ class Run:
             self.tell("roll", RO.ORBS[kinds[0]], old.text, new.text)
         elif kinds:
             self.tell("unread", sum(used.values()))
-
-    def good(self, t):
-        """By the number for blue ones, also for a rare one that came from a Regal: this run did it, or it has three."""
-        need = self.opts["need_rare"] if t.rarity == "rare" and (t.alched or t.n >= FULL and t.cell not in self.raised) else self.opts["need"]
-        return verdict(t.have, self.marks, need).keep
-
-    def unsure(self, t):
-        """Why nobody can call this one bad, or "". An Alchemy wipes what is on it and three to one uses it up, so neither is for a tablet with something on it that the app can't judge: "read" a modifier
-        it doesn't know, "price" one without a price and without a mark, "blue" a rare one with four that is only good by the number for blue ones (after a Regal in a run before this one, or after an Alchemy:
-        nobody can see that), "kind" no mark can make this kind of tablet good."""
-        if self.good(t):
-            return ""
-        if t.n > len(t.have):
-            return "read"
-        if any(mark_of(self.marks, k) == "open" for k in t.have):
-            return "price"
-        if t.rarity == "rare" and not t.alched and verdict(t.have, self.marks, self.opts["need"]).keep:
-            return "blue"
-        return "" if any(self._hope(t.base)) else "kind"
-
-    def _hope(self, base):
-        """(can a blue one of this kind be good with these marks, can one after an Alchemy)"""
-        can = self.marks if self.rolls is None else self.rolls.get(base, ())
-        return reachable(self.W, {k: m for k, m in self.marks.items() if k in can}, self.opts["need"], self.opts["need_rare"])
 
     def wants(self, t, kind):
         """Is this the next orb for it?"""
