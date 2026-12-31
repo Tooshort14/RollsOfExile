@@ -5,6 +5,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
@@ -125,6 +126,13 @@ def wait(ms=60):
     a.mainloop()
 
 
+def till(done, seconds=10):
+    """Gives the page time to be drawn: beside other tests 80 ms weren't always enough on GitHub's Windows machine (31 Dec 2026). What is still wrong after that is wrong."""
+    end = time.time() + seconds
+    while not done() and time.time() < end:
+        wait(40)
+
+
 def page():
     return a.tabs.tab(a.tabs.select(), "text")
 
@@ -173,9 +181,10 @@ for c in book:
     shown = " ".join(texts(root))
     check(c.title in shown and all(b.text in shown for b in c.blocks), ("the whole chapter is there", c.id))
     check(not root._bar_on or root.canvas.yview()[0] == 0, "a new chapter starts at the top")
-    right = root.winfo_rootx() + root.winfo_width()
+    whole = lambda lb: lb.winfo_rootx() + lb.winfo_width() <= root.winfo_rootx() + root.winfo_width() and lb.winfo_reqwidth() <= lb.winfo_width() + 2
+    till(lambda: all(map(whole, a._hb_texts)))
     for lb in a._hb_texts:
-        check(lb.winfo_rootx() + lb.winfo_width() <= right and lb.winfo_reqwidth() <= lb.winfo_width() + 2, ("cut off", c.id, lb.cget("text")[:60]))
+        check(whole(lb), ("cut off", c.id, lb.cget("text")[:60]))
 a.dead = []
 for w in ("pyautogui", "mouse", "keyboard"):
     if getattr(m, w, None) is not None:
@@ -190,6 +199,7 @@ for c in book:
         a._hb_open(c.id)
         w = a._hb_show(*b.show)
         wait(250)
+        till(lambda: w is not None and page() == b.show[0] and a._hb_back.winfo_ismapped() and (b.show in LATER or w.winfo_viewable()))
         check(w is not None and page() == b.show[0], ("Show me finds its button", c.id, b.show, page()))
         check(a._hb_back.winfo_ismapped(), "a way back")
         if b.show in LATER:
