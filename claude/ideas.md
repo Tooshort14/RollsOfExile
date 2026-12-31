@@ -7,6 +7,9 @@ One line each, with the date.
   ("fuck yes"); "I already have"; "sell now or one more try?"; tablet price list in Safe; prices for pairs of affixes; a whole guide set as one shopping list; the whole app in Korean.
 - No: loot filter by today's prices; next passive or support gem; currency price history; list of what was sold; stop Orb of Chance when buying is cheaper; more item types for Orb of Chance ("only belts and rings are needed").
 - Yes, too: Ritual rewards and Well of Souls choices off the screen; a craft diary "if it can work as intended"; the panel over the game, only for when "stay on top" is off (his guess of what it's for).
+- Trust (30 Dec 2026, the owner: "I want people to trust our product to the fullest extent"; offered, not decided): VirusTotal in every release (VT_API_KEY, he makes it), GitHub artifact attestations, a lock on main, SignPath
+  signing, SECURITY.md with promises, "only download here". 0.31.0's page says Defender "could not scan" (it wasn't running on the build machine) while the README promises a scan: say so or fall back to another scanner.
+  0.15.0's page still says "threat found", a misread exit code (tools/virus_scan.ps1 says why).
 - No, too: "take this modifier off" and the fracture helper ("useless"); a spending limit for runs. Hold: Linux and Mac.
 
 - 24 Dec 2026: Upgrades page: compare support gems and passives with the guide as well; they often cost only Gold.
