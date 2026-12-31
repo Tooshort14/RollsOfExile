@@ -256,15 +256,15 @@ site.answer = [entry(1, "New Loop", "+60 to maximum Life", *FIT, base="Ring From
 a._up_toggle_line("Ring 1", "+40 to maximum Life"); check(done(), ""); site.answer = [entry(3, "Plain Loop", "+30% to Fire Resistance", "+20% to Cold Resistance", "Adds 5 to 60 Lightning damage to Spells", "50% increased Lightning Damage")]; said = find()
 check("Fix:" not in said and "Plain Loop" in said and "It doesn't have what you want to keep: +40 to maximum Life." in said and "6 Intelligence short" in said, ("passives don't bring back the line he keeps", said)); a._up_toggle_line("Ring 1", "+40 to maximum Life"); check(done(), "")
 # the site takes no more than ROOM from an app without a login: it isn't asked for what it would refuse anyway, and he gets the list in his browser
-site.answer = TR.TooComplex("x"); n = len(site.asked); check("too complex" in find() and "Open the whole list shows it in your browser." in a.up_sale_note.cget("text") and len(site.asked) == n + 1 and TR.cost(site.asked[-1]) > TR.ROOM, ("asked once", a.up_sale_note.cget("text")))
-room_, TR.ROOM, a.up_lean, a.trade_client.brake.room = TR.ROOM, 1000, 0, None          # one that takes more: asked in simpler ways first
+rooms_, TR.ROOMS = TR.ROOMS, (50,); site.answer = TR.TooComplex("x"); n = len(site.asked); check("too complex" in find() and "Open the whole list shows it in your browser." in a.up_sale_note.cget("text") and len(site.asked) == n + 1 and TR.cost(site.asked[-1]) > TR.ROOM, ("asked once", a.up_sale_note.cget("text")))
+TR.ROOMS, a.up_lean, a.trade_client.brake.room = (1000,), 0, None          # one that takes more: asked in simpler ways first
 n = len(site.asked); check("too complex" in find() and len(site.asked) == n + 2 and "pseudo" not in json.dumps(site.asked[-1]) and TR.cost(site.asked[-1]) < TR.cost(site.asked[-2]), ("asked in simpler ways first, never for one that isn't smaller", a.up_sale_note.cget("text")))
 class Strict(Site):                                                 # a site that only takes simple searches
     def look(self, q):
         if "pseudo" in json.dumps(q): raise TR.TooComplex("x")
         return SALE
 a.up_lean, a.trade_client, site.brake.room = 0, Strict(), None; n = len(site.asked); check("Good Loop" in find() and a.up_lean == 1, a.up_lean); k = len(site.asked) - n; check("Good Loop" in find() and len(site.asked) - n == 2 * k - 1, "the next time it asks in the simpler way at once")
-a.up_lean, a.trade_client, site.answer, TR.ROOM, site.brake.room = 0, site, None, room_, None
+a.up_lean, a.trade_client, site.answer, TR.ROOMS, site.brake.room = 0, site, None, rooms_, None
 class Slow(Site):                                                   # he changes his mind while the site is thinking
     def look(self, q): time.sleep(0.6); return []
 a.trade_client = Slow(); a._up_find(); a.update_idletasks(); a._up_set_weight("damage"); check(until(lambda: not a.up_trading) and done() and "Asking" not in a.up_sale_note.cget("text"), a.up_sale_note.cget("text")); a._up_set_weight("both"); check(done(), "")

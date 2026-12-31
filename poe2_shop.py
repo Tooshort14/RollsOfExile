@@ -229,6 +229,8 @@ def market(client, row, league, conv, account="", pct=85, odd=None):
         if (summ["n"] if summ else 0) >= ENOUGH or conv is None and len(raw) >= ENOUGH:
             break
         if isinstance(total, TR.AtLeast) or total > len(got):                  # there are more that it hasn't seen
+            if best and best["label"] == label:
+                best["part"] = True
             if best is None and not raw:
                 raise TR.TooComplex("Query is too complex.")
             break
@@ -264,7 +266,7 @@ def suggest(row, my_chaos, mk, hours, stale_hours=12, drop_pct=10, under_pct=5, 
         if ref < my_chaos * (1 - tolerance / 100):
             n = mk["n"]
             if n < ENOUGH:              # one seller isn't a market price: no price drop on that
-                note = f"similar ones from {say(ref)}, but only {n} seller{'' if n == 1 else 's'}: not a market price"
+                note = f"similar ones from {say(ref)}, but only {n} seller{'' if n == 1 else 's'}{' looked at' if mk.get('part') else ''}: not a market price"
             elif mk.get("fixed"):
                 note = f"similar ones from {say(ref)}, but the cheapest look price-fixed: check the trade site"
             else:

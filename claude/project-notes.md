@@ -388,7 +388,7 @@ More than 30 requests in 10 minutes, searches and fetches together, counted per 
 - My shop and the size limit (a player, 30 Dec 2026: "Shop check failed: Query is too complex"; 0.31.1): it asked past `_find`, so one rare stopped the whole check. Now `SH.market` asks through
   `entries` like every page. "Any 5 of these 6" can't be made smaller, so then it asks for 5 fixed ones (`TR.rarest`: all but the commonest). When nobody knows what one like his costs, a worse one's
   price isn't used, and no lower price is suggested ("hard" in shop.json). Seeing only a part of what fits is no reason to look at worse ones
-  (the check before the release: 450 suggested for a 900 one). `fits` looks at a group's own stats also when the site has to judge another one in it; until 0.31.0 it let everything through then. Tried on the site without a login: six stats refused, the smaller ones taken; a unique's name and an empty filter list cost 5 each.
+  (the check before the release: 450 suggested for a 900 one). `fits` looks at a group's own stats also when the site has to judge another one in it; until 0.31.0 it let everything through then. Tried on the site without a login: six stats (105) refused, up to 100 taken (it was 50 on the 29th: the site changes it, so `ROOMS` are tried from the top); a unique's name and an empty filter list cost 5 each.
 - What wasn't asked is unknown (number check of 25 Dec 2026): not 0 sellers, not "nobody sells it", not OK, not "Not worth it". tests/smoke_limits.py and the tests of each page.
 - The same for what was asked but can't be read: listed only in a currency without a rate is "no price that can be read", never "nobody" (Appraise, My shop, Net worth, Prices, the
   Craft planner's white bases, Custom route).

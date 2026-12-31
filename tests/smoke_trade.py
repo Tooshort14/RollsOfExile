@@ -308,6 +308,8 @@ check(fits(baseType="Ring of a New Patch") and not fits(baseType="Belt of a New 
 check(not fits(explicitMods=[L_, F_, C_], implicitMods=[line(CAST_, "20% increased Cast Speed", "implicit")]) and not fits(explicitMods=[L_, F_, C_], runeMods=[line(CAST_, "20% increased Cast Speed", "rune")]), "an implicit or a rune isn't the stat")
 two = {"query": dict(S0, stats=[stat(LIFE_), {"type": "count", "value": {"min": 2}, "filters": stat(FIRE_, COLD_, LIGHT_, least=30)["filters"]}, {"type": "not", "filters": stat(CAST_)["filters"]}])}
 check(TR.fits(ringed(1, "a", L_, F_, T_)["item"], two) and not TR.fits(ringed(1, "a", L_, F_)["item"], two) and not TR.fits(ringed(1, "a", L_, F_, T_, X_)["item"], two), "any two of three, and one it mustn't have")
+odd_ = "Every 4 seconds, Recover 1 Life for every 0.2 Life Recovered from Flasks"; own_ = {"query": dict(S0, stats=[{"type": "and", "filters": [{"id": LIFE_, "value": {"min": TR.line_value(odd_)}}]}])}
+check(TR.fits(ringed(1, "a", line(LIFE_, odd_))["item"], own_) and TR.fits(ringed(1, "a", line(LIFE_, "Adds 10 to 20 Cold Damage"))["item"], {"query": dict(S0, stats=[{"type": "and", "filters": [{"id": LIFE_, "value": {"min": 15, "max": 15}}]}])}), "a line's number is the one that the searches ask for")
 # one that the site has to check itself in the group: the others are still looked at (0.31.0 let everything through then)
 open_ = {"id": TR.EMPTY["prefix"], "value": {"min": 1}}; mixed = lambda kind, *own, **v: {"query": dict(S0, stats=[{"type": kind, "filters": own_ + [open_], **v}])} if (own_ := stat(*own, least=17)["filters"]) else None
 check(TR.fits(ringed(1, "a", L_, F_)["item"], mixed("and", LIFE_, FIRE_)) and not TR.fits(ringed(1, "a", F_)["item"], mixed("and", LIFE_, FIRE_)), "all of them")
@@ -347,7 +349,11 @@ except TR.TooComplex as e: check(e.floor and 1 <= e.floor["amount"] <= 40 and le
 shoe = lambda price, who, *mods, base="Sekhema Sandals": ringed(price, who, *mods, base=base, properties=[{"name": "Boots", "values": []}, {"name": "[EnergyShield|Energy Shield]", "values": [["80", 0]]}])
 pair = json.loads(json.dumps(four)); pair["query"]["filters"]["type_filters"]["filters"]["category"] = {"option": "armour.boots"}; pair["query"]["filters"].update(part("equipment_filters", ar={"max": 0}, ev={"max": 0}, es={"min": 1}))
 deep = [shoe(1 + i // 40, f"n{i}", F_, C_, X_) for i in range(400)] + [shoe(30 + i, f"g{i}", L_, F_, C_, X_, base="Luxurious Slippers") for i in range(40)] + [shoe(25 + i, f"p{i}", L_, F_, C_, X_) for i in range(12)]
-s, one = strict(deep); total, rows = one.listings(pair, "x", base="Sekhema Sandals"); check([p["amount"] for p, _w in rows][:3] == [25, 26, 27] and total.only == "Sekhema Sandals" and f"{total:,}" == "12+" and len(s.asked) == 4, (total, rows, len(s.asked)))
+s, one = strict(deep); total, rows = one.listings(pair, "x", base="Sekhema Sandals"); check([p["amount"] for p, _w in rows][:3] == [25, 26, 27] and total.only == "Sekhema Sandals" and f"{total:,}" == "12+" and len(s.asked) == 5 and s.no == 2, (total, rows, len(s.asked)))
+# the site takes 100 again (30 Dec 2026; 50 the day before): nearly everything fits then, and the whole of its kind is known. Asked at 100 first, at 50 only when that is refused, too
+s, one = strict(deep, 100); total, rows = one.listings(pair, "x", base="Sekhema Sandals"); check(type(total) is int and total == 52 and s.no <= 1 and len(s.asked) <= 3 and [p["amount"] for p, _w in rows][:3] == [25, 26, 27], (total, rows, s.no, len(s.asked)))
+check(one.room() in (None, 100), one.room()); s, one = strict(deep, 50); one.listings(pair, "x", base="Sekhema Sandals"); check(one.room() == 50, one.room())
+s, one = strict(deep, 70); total, rows = one.listings(pair, "x", base="Sekhema Sandals"); check(rows and s.no <= 2, ("a size in between", s.no))
 s, one = strict(deep, 500); total, rows = one.listings(pair, "x", base="Sekhema Sandals"); check(type(total) is int and total == 52 and [p["amount"] for p, _w in rows][-1] <= 32 and len(s.asked) == 2, "logged in: of its whole kind")
 s, one = strict([e for e in deep if e["item"]["baseType"] != "Sekhema Sandals"] + [shoe(.5, "z", L_, F_, C_, X_, base="Luxurious Slippers")]); total, rows = one.listings(pair, "x", base="Sekhema Sandals")
 check([p["amount"] for p, _w in rows][:2] == [.5, 30] and getattr(total, "only", "") == "", ("nobody has that base: then the kind", rows))
@@ -366,8 +372,8 @@ check(s.no == 1, ("the Upgrades page: refused once, then not asked again", s.no)
 t_ = [0.0]; s = Strict(stock); one = TR.TradeClient("1", opener=s, sleep=lambda x: t_.__setitem__(0, t_[0] + x), clock=lambda: t_[0])
 for at in (50.0, 2000.0, 9000.0): t_[0] = at; one.brake.at, one.brake.last = [], 0.0; one.listings(four, "x")
 check(s.no == 2, ("an hour later it tries the whole question again", s.no))
-s, one = strict(stock); real_, left_ = one.room, [50, 50]               # the hour is over between two questions: no error, the last known room counts
-one.room = lambda: left_.pop() if left_ else None
+s, one = strict(stock); real_, left_ = one.room, [50, 50]               # the hour is over between two questions: no error, it finds out again
+one.room = lambda: left_.pop() if left_ else real_()
 total, rows = one.listings(four, "x"); check(rows and total and not left_, ("the hour ended in the middle", total, rows))
 # the brake: the site's counters don't show it, but more than 30 requests of any kind in 10 minutes lock the address out for 10 minutes (four times on 25 Dec 2026)
 class Clock:

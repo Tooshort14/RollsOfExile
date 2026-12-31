@@ -7993,6 +7993,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             if (entry or {}).get("hard"):                                # what others ask for one is unknown: no lower price without it
                 reason, new = (f"{int(hours)} h, " if status == "slow" else "") + "not compared: the trade site limits searches", None
                 status = "unknown" if status == "ok" else status
+            elif conv and odd and not mk and status == "slow":             # others sell one, nobody knows for how much
+                reason, new = f"{int(hours)} h, others ask a price that can't be read", None
             if not mk and status == "ok" and not reason:                 # a check compares only a few: the trade site allows no more
                 if not SH.compare_queries(r):
                     status = "unknown"

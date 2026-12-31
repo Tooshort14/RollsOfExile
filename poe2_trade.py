@@ -635,9 +635,10 @@ def looks_price_fixed(prices, full=8):
     return common * 3 < len(prices)
 
 
-# ---- small searches. Without a login the site takes no search that costs more than ROOM; on 25 Dec 2026 far larger ones still went through, on the 29th not even a white base with all of
-# CLEAN. It says what each one costs ("complexity" in its answer): 10, 5 for a base name, and 5 each for having filters or stats at all, every group of them, every filter in it, and a group's own number
-ROOM, PAGES, AGAIN = 50, 2, 3600          # what it took that evening; how many times ten items it looks through for the right ones; seconds until it tries the whole question again
+# ---- small searches. Without a login the site takes no search above a size, and it changes that size: on 25 Dec 2026 far larger ones went through, on the 29th nothing above 50 (not even a white
+# base with all of CLEAN), on the 30th 100 and not 105. So a refused one is asked again at the sizes in ROOMS, the largest first. It says what each one costs ("complexity" in its answer): 10, 5 for a base name, and 5 each for having filters or stats at all, every group of them, every filter in it, and a group's own number
+ROOMS, PAGES, AGAIN = (100, 50), 2, 3600          # the sizes; how many times ten items it looks through for the right ones; seconds until it tries the whole question again
+ROOM = ROOMS[-1]                                  # what it took even on the worst day
 SMALL = "the trade site only takes small searches from an app that isn't logged in"
 _OFTEN = ("3299347043", "3372524247", "4220027924", "1671376347", "4080418644", "3261801346", "328541901", "1050105434", "803737631")       # life, resistances, attributes, mana, accuracy: much is listed with these
 
@@ -716,7 +717,8 @@ def _amounts(item):
     for l in [l for k in ("explicitMods", "fracturedMods", "craftedMods", "desecratedMods") for l in item.get(k) or [] if isinstance(l, dict)]:
         _stat, domain, sid = (str(l.get("hash") or "").split(".") + ["", "", ""])[:3]
         for name in {"explicit." + sid} | ({"fractured." + sid} if domain == "fractured" else set()):
-            out[name] = out.get(name, 0.0) + _number(mod_line(l)[0])
+            v = line_value(mod_line(l)[0].replace(",", ""))              # as the searches read a line: "Every 4 seconds, Recover 4 Life for every ..." is a 4
+            out[name] = out.get(name, 0.0) + (1.0 if v is None else v)
     return out
 
 
@@ -783,13 +785,13 @@ def slims(query, room, base=None):
     out, copy_ = [], lambda: json.loads(json.dumps(query))
     if not _groups(query)[0]:
         return out
-    q = copy_()
+    whole, q = copy_(), copy_()
+    if drop(whole, *order):                                    # every stat is in it, for every item of its kind
+        return [("some", whole)]
     if sum(len(g["filters"]) for g in _groups(q)[2] if g.get("type") == "and") >= 4 and not q["query"].get("type"):          # so many stats together are rare on anything: all of them, on any kind of item
         if drop(q, *order, ("type_filters", "category")):
             out.append(("any", q))
-    whole, q = copy_(), copy_()
-    if drop(whole, *order):                                    # every stat is in it, for every item of its kind
-        return out + [("some", whole)]
+    q = copy_()
     kind = ((_groups(q)[1].get("type_filters") or {"filters": {}})["filters"].get("category") or {}).get("option") or ""
     if base and kind and not kind.startswith("accessory.") and kind != "armour.quiver" and not q["query"].get("type") and "category" in (_groups(q)[1].get("type_filters") or {"filters": {}})["filters"]:
         q["query"]["type"] = base
@@ -1020,7 +1022,7 @@ class TradeClient:
         return b.room
 
     def _refused(self, query):
-        self.brake.room, self.brake.since = min(ROOM, cost(query) - 5), self.clock()
+        self.brake.room, self.brake.since = next((r for r in ROOMS if r < cost(query)), cost(query) - 5), self.clock()
 
     def _ask(self, query, league):
         """The site's answer to one search. One that is too large for it isn't sent again."""
@@ -1046,18 +1048,20 @@ class TradeClient:
             return res.get("total", len(ids)), [it for i in range(0, len(ids), 10) for it in self._get(res, ids[i:i + 10])]
         except TooComplex:
             pass
-        best, floor, only, done = [], None, "", 0
-        while done < 3:
-            small = slims(query, self.room() or ROOM, base)          # None: the hour is over just now
-            if done >= len(small):
+        best, floor, only, no, asked = [], None, "", 0, []
+        while len(asked) < 3 and no < 3:
+            small = [x for x in slims(query, self.room() or ROOMS[0], base) if x[1] not in asked]          # None: the hour is over just now
+            if not small:
                 break
-            (kind, q), done = small[done], done + 1
+            kind, q = small[0]
             try:
                 res = self._ask(q, league)
-            except TooComplex:                                 # it takes even less by now
+            except TooComplex:                                 # it takes even less
+                no += 1
                 continue
+            asked.append(q)
             ids, out, seen, last = res.get("result") or [], [], 0, None
-            if kind == "any" and res.get("total", len(ids)) > 10 * PAGES and done < len(small):
+            if kind == "any" and res.get("total", len(ids)) > 10 * PAGES and len(small) > 1:
                 continue                                       # that many aren't rare: the next question is about the right kind of item
             for i in range(0, min(len(ids), 10 * PAGES), 10):
                 got = self._get(res, ids[i:i + 10])
