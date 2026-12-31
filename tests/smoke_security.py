@@ -25,7 +25,17 @@ check(fails(lambda: TL.read_code("P2R1-P-" + packed(b'{"a":1}' + huge) + "~"), "
 build = read("tests", "builds", "spark_027.xml")
 check(BD.decode(BD.encode(build)) == build and TL.read_code(TL.make_code("plan", {"a": "x" * 50000}))[1] == {"a": "x" * 50000}, "real ones are read as before")
 check(fails(lambda: BD.decode(packed(build.encode())[:-40])), "a code that is cut off isn't read in part")
-folder = tempfile.mkdtemp(); path = os.path.join(folder, "guide.zip")
+# XML can say that a short word stands for a long text. 8,000 pasted letters took 520 MB that way, and gigabytes were possible (bandit's finding, 30 Dec 2026). No build has such a list of words
+tricky = '<!DOCTYPE a [<!ENTITY b "' + "x" * 1000 + '">]><PathOfBuilding2><Build level="1"/><Notes>&b;&b;</Notes></PathOfBuilding2>'
+import poe2_setcheck as FT, poe2_upgrades as UG
+folder = tempfile.mkdtemp(); own = os.path.join(folder, "own.xml")
+with open(own, "w", encoding="utf-8") as f: f.write(tricky)
+for name, go in (("the Build page", lambda: BD.Build(packed(tricky.encode()))), ("the text itself", lambda: BD.Build(tricky)), ("a guide", lambda: PC.PobBuild(packed(tricky.encode()))), ("the engine", lambda: EN.tree(tricky)),
+                 ("the set check", lambda: FT.without_gear(tricky)), ("a file on the Upgrades page", lambda: UG.read_file(own))):
+    check(fails(go, "isn't a Path of Building"), (name, "takes a list of words in XML"))
+check(all("ET.fromstring(" not in open(f, encoding="utf-8").read() for f in glob.glob(os.path.join(ROOT, "poe2_*.py")) if not f.endswith("poe2_build.py")), "XML is read in one place")
+check(BD.Build(build).level == BD.Build(BD.encode(build)).level > 0 and PC.PobBuild(build).level > 0, "real builds are read as before")
+path = os.path.join(folder, "guide.zip")
 with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z: z.writestr("a.build", b'{"name":"x"}' + huge)
 check(fails(lambda: PC.load_build_file(path), "too big"), "a build file in a zip")
 class Answer(io.BytesIO):

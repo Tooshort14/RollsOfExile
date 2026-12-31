@@ -1,0 +1,44 @@
+name: Code check
+
+# GitHub's own checker (CodeQL) reads our code and these workflows and looks for known kinds of security mistakes: at every push and pull request to main, and once a week, because
+# it learns new ones. What it finds is in the project's Security tab, for the owner. It runs nothing of ours and changes nothing.
+# GitHub's "default setup" for CodeQL has to stay off: GitHub takes the results of only one of the two.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  codeql:
+    if: github.repository == 'Tooshort14/RollsOfExile'      # never in the project for Linux and Mac
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      security-events: write                  # puts what it finds into the Security tab
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [python, actions]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262      # v4
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c      # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c      # v4.39.7
+        with:
+          category: /language:${{ matrix.language }}

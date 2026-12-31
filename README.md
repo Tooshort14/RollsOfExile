@@ -31,8 +31,10 @@ There are two editions, both completely free. Pick one:
   Only in Safe: the live helper needs no second key, says the result out loud and checks your next orb (see below).
 
 **Is it safe?** Both editions have a page that says what the app does, which websites it contacts and what it tells them, and
-that checks your copy against the files on GitHub. There is no login, and it never reads the game's memory. Every release
-page shows a virus scan, and each file has its SHA-256 number next to it. The Safe download doesn't contain the part that clicks.
+that checks your copy against the files on GitHub. There is no login, and it never reads the game's memory. The Safe download
+doesn't contain the part that clicks. Each file on the release page has its SHA-256 number next to it. Since the version after 0.31.0
+nothing is published unless Windows Defender calls it clean, and each exe and zip has a signed record of where it was built.
+**[What it can do on your PC, how to check a download, and how to report a problem](SECURITY.md)**
 
 Each edition updates itself to the same edition.
 

@@ -8,8 +8,8 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LEFT_OUT = re.compile(r"\.(bat|ps1|ico)$|^(claude|\.claude)/|^(CLAUDE\.md|README\.md|README_FIRST\.txt|SCREENSHOTS\.md|requirements\.txt)$|"
-                      r"^\.github/workflows/(?!linux-mac-release)|^docs/(linux-mac-readme\.md|screenshots/full_)|"
+LEFT_OUT = re.compile(r"\.(bat|ps1|ico)$|^(claude|\.claude)/|^(CLAUDE\.md|README\.md|README_FIRST\.txt|SCREENSHOTS\.md|SECURITY\.md|requirements\.txt)$|"
+                      r"^\.github/workflows/(?!linux-mac-release)|^docs/(linux-mac-readme\.md|safety-review\.md|screenshots/full_)|"
                       r"^tests/(?!smoke_desktop\.py|run_all\.py)|^test-results/")
 
 

@@ -794,7 +794,8 @@ def quests(path=FILE):
 
 def tree(xml):
     """The build's XML as a tree. A line break inside a setting (a reward of two lines) stays one: XML readers make a space of it, Path of Building doesn't."""
-    return ET.fromstring(re.sub(r'="[^"<>]*"', lambda m: m.group(0).replace("\r", "").replace("\n", "&#10;").replace("\t", "&#9;"), xml))
+    from poe2_build import xml_tree
+    return xml_tree(re.sub(r'="[^"<>]*"', lambda m: m.group(0).replace("\r", "").replace("\n", "&#10;").replace("\t", "&#9;"), xml))
 
 
 def carry_over(xml, rewards):

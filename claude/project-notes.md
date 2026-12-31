@@ -230,7 +230,7 @@ Owner asleep; asked for features 1,2,3,4,5,7,8,9,10,11,12,13,14,16,17,18,19,20,2
 ("organized, color coded, space, not a vomit of text"); check every new window for cut-off/ill-fitting text.
 - Done: sidebar `SideNav` (stands in for ttk.Notebook; sections in NAV_SECTIONS/NAV_PAGES), `_head()` page headers,
   section-coloured card titles (`Title.<sec>.TLabel`), two-column Settings, `--shots DIR` layout check mode
-  (run_shots), release virus scan (tools/virus_scan.ps1; VirusTotal needs repo secret VT_API_KEY).
+  (run_shots), release virus scan (tools/virus_scan.py since 30 Dec 2026; VirusTotal needs repo secret VT_API_KEY).
 - PC test rig: C:\Users\Bmo\Desktop\poestuff\claude_test\ — dev\ (dev copy + owner's config copy), watch.bat
   (minimized watcher; drop go_shots.txt -> screenshots in shots\, go_app.txt -> start dev app, stop.txt -> quit).
   Owner's real install (poestuff\PoE2Roller) untouched until the end. Dry run on for any in-game test.
@@ -917,6 +917,13 @@ PoE2_base_stats.json). One gap is left on purpose: Pick stats on Chaos spam know
   list shows up red. tests/smoke_trust.py fails when the code has a new address. **A new website goes into SITES** (and needs the owner's
   yes). Full says that it clicks and shows no count (owner's pick). "Check my copy": the exe by its .sha256, the script
   version file by file against the release's zip.
+- **The signed record in "Check my copy"** (30 Dec 2026, local): an exe that fits its release is also looked up in GitHub's list of signed build records (`TU._record`, api.github.com/repos/.../attestations/sha256:...?predicate_type=provenance,
+  no login, 60 questions an hour). `LAST_WITHOUT_RECORD` = 0.31.0: up to there none is no alarm, after it that's odd and orange. No answer is "couldn't be checked", never fine. The app doesn't check the signature and says so.
+  Since July 2026 the answer has `bundle: null` and only an address on another site: the app doesn't go there, so it mostly sees *that* there is a record, not what it says. The filter `provenance` and `initiator: user` matter:
+  with immutable releases GitHub writes a record of its own for every release, whoever uploaded the files. The answer's form is from the documentation; no real one was seen, there was none yet.
+- **SECURITY.md** (30 Dec 2026, local): the same for people without the app. Its table of websites is `SITES` word for word, and tests/smoke_trust.py also pins what the page says about the screen, the keys and updates.
+  GitHub's private reporting is off, so it points to issues. **When the owner switches it on:** in "Something is wrong?" replace the sentences about a hole by the link github.com/Tooshort14/RollsOfExile/security/advisories/new, and
+  take the check for "report a vulnerability" out of tests/smoke_trust.py.
 - `watch()` runs before the window is there, so it must never raise. One damaged certificate in Windows' own list makes Python (3.12 and older) refuse
   every secure connection: up to 0.23.0 the app didn't open then. `_skip_damaged` takes them one by one and leaves the damaged ones out; the check of
   every website stays on (25 Dec 2026, from PoE1 e52c404, which only opened again). The same for SSLKEYLOGFILE with a place Python can't write.
@@ -1460,6 +1467,18 @@ gives one answer on top ("Craft it, then sell it", "Sell it now, or gamble", "Se
   function there shows as "attempt to call a nil value".
 - The release is built from `tools/requirements-first.txt` and `tools/requirements-build.txt` (exact versions with SHA-256), and GitHub's tools are named by commit. **To take a new version:** change it there by hand.
   The script version's launcher still takes the newest pyautogui, pyperclip, pynput and lupa on a player's PC. The Linux and Mac builds do, too (on hold).
+
+**Releases that anyone can check** (30 Dec 2026, the owner's yes to six things; local, the workflow never ran on GitHub yet):
+- *No clean scan, no release* (`tools/virus_scan.py`, tests/smoke_scan.py with made-up answers): 0x800106ba means that Defender's service was off on GitHub's machine, for a moment (0.31.0 and 0.15.0; the same machine image scanned
+  0.30.0 fine). It ends with the same code 2 as a finding. Five tries in about 8 minutes, each starts the service and gets the newest list; a finding stays one. Then the job fails and says what to do. No switch gets around it.
+  VirusTotal only informs. `--try` is a step of windows-test: **look at it there before the first release.**
+- *Proof of origin*: build-exe.yml has two jobs. `build` may only read and leaves no key in the folder; `publish` runs on Linux, builds nothing, looks once more (`release_text.py ready`), signs with actions/attest and publishes. Four records are
+  enough: the PoE2Roller-named copies have the same SHA-256, and a record is about that. Only main publishes. action-gh-release 2.6.2 makes a draft, uploads and publishes last (read in its code), as immutable releases need it. It keeps the
+  text of a draft that a broken try left, with the old SHA-256 numbers, so that draft is deleted first. GitHub not answering used to count as "new version": now it stops the job.
+- *CodeQL* (codeql.yml, python and the workflows): GitHub's own "default setup" has to stay off. *bandit* over the app and tools: 14 of medium. Four are one real mistake: XML can have a list of words of its own (DOCTYPE), and
+  8,000 pasted letters of a build took 520 MB; gigabytes were possible. `BD.xml_tree` refuses it, and is the one place that reads XML. The other ten are false alarms: seven times "urlopen could open file:" (the addresses are ours, or
+  from GitHub's, the trade site's or VirusTotal's answer, or checked like the webhook), three times "755" for a program that has to start.
+- *A second look, published* (`docs/safety-review.md`): the safety-checker writes it for each version, the build refuses to start without it, the release's text links to it (`tools/release_text.py`). It is the empty form until the next version.
 
 **Open after 0.24.0** (small things seen while testing, none of them decided):
 - A run stops at Alt+Tab. Pausing and going on would be nicer; going on in the middle of an orb is the hard part.

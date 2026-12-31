@@ -259,7 +259,8 @@ def wrong_place(text, slot):
 
 def without_gear(xml):
     """The character of a Path of Building code with every item and jewel taken off: its passives, level, skills and campaign rewards stay."""
-    root = ET.fromstring(xml)
+    from poe2_build import xml_tree
+    root = xml_tree(xml)
     for part, tag in (("Items", "Slot"), ("Items", "SocketIdURL"), ("Tree", "Socket")):
         for e in (root.find(part).iter(tag) if root.find(part) is not None else ()):
             e.set("itemId", "0")

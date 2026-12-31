@@ -15,7 +15,8 @@ shaky test, or GitHub's machine. Then find the commit that fixed it, or the smal
 2. `APP_VERSION` is new, every version text says the same, and the release notes cover the whole range since the last release.
 3. The range has only files made for Windows players. Linux and Mac versions live in a project of their own and never go in a release here.
 4. The updater of the released version would take the new files: names, sizes, checksums.
-5. safety-checker went over the range.
+5. safety-checker went over the range, and its text is in `docs/safety-review.md` (without one about this version nothing is built).
+6. The step "Windows Defender on this machine calls both zips clean" of `windows-test` is green: a release waits for the same answer.
 
 **After a release:** it's marked latest, every file is attached, an update from the version before works, and the counts start.
 
