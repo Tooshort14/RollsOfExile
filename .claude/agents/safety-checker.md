@@ -29,7 +29,7 @@ about whom, and the smallest fix. Then what you checked and how, and what you co
 
 **Before a release** (a new `APP_VERSION`) the report ends with the whole new text of `docs/safety-review.md`, ready to paste: players read it, linked
 from the release page, and `build-exe.yml` builds nothing without it. Every gap (`[fill in: ...]`) of its form is filled, the note about the empty
-form is gone, the headings stay. If the file is about an older version, write that one anew. **Reviewed commit** is
+form is gone, the headings stay. If the file is about an older version, write that one anew from `claude/safety-review-form.md`. **Reviewed commit** is
 the last one you looked at, all 40 characters: the build refuses a version in which anything but this file and `claude/` changed after it. The range is the last released version to this one. Rules for it:
 - Plain words, for a player. What you looked for, how, and what came out, also "nothing found". What was found and fixed names its commit.
 - Only what you did yourself. Not checked, only read, or only tried with a stand-in for the game: that goes under "What couldn't be checked".

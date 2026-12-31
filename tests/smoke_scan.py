@@ -169,7 +169,7 @@ check("safety-review" in ready(text=whole.replace("docs/safety-review.md", "")),
 check(ready(gone("release.md")), "no text")
 
 # ---- the second look: a review counts for one version, and only when all of it is written
-form = open(os.path.join(ROOT, "docs", "safety-review.md"), encoding="utf-8").read()
+form = open(os.path.join(ROOT, "claude", "safety-review-form.md"), encoding="utf-8").read()             # the empty one, to start each review from
 check(RT.review_problem("0.32.0", form) and "form" in form.split("\n## ")[0], "the empty form is no review, and says so")
 done = re.sub(re.escape(RT.GAP) + r"[^\]]*\]", "words", form.replace("# Safety review of Rolls of Exile " + re.search(re.escape(RT.GAP) + r"[^\]]*\]", form).group(0), "# Safety review of Rolls of Exile 0.32.0"))
 check("empty form" in RT.review_problem("0.32.0", done), "filled in, but it still says that it is the empty form")

@@ -47,6 +47,7 @@ def steps(v):
     def market(client, row, *x, **k):
         i = int(row["id"][1:])
         ask[1:] = [one(f"o{j}", f"Other#{j}", p, c, "Other Ring", 1) for j, (p, c) in enumerate(SHOP[i][4])]
+        client.entries = lambda query, league, n=20: (len(ask[1:]), ask[1:])
         return real(client, row, *x, **k)
     SH.market = market
     a.vars["shop_account"].set("Me#1234")
