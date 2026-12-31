@@ -25,6 +25,7 @@ Every gain below is an estimate by the build engine for this one character.
 | New boots once curses are instant | They cost 16 to 21% damage: the boots also give the second curse | Trying it with and without the second curse |
 | Making the +5 amulet costs 8 to 11 Divine | About 19 on average, 9 in 10 under 29. A finished one with the right anoint was 15 | Looking up the odds after the owner asked about the anoint |
 | The cheapest +5 amulet (8 Divine) is the price to compare with | It had no useful anoint: +5% damage in place of +16% | The owner |
+| A good jewel has spell critical chance and critical spell damage | Neither rolls on a Sapphire in 1.0 | Path of Building's jewel list, weights 0 |
 | The skill's tooltip shows the real curse delay | It says 1.5 seconds whatever is worn | The owner's screenshot |
 
 Still open: does 100% faster Curse Activation mean no delay (the game's data stores it as a cut) or half of it (Path of Building divides)? Players say both.
@@ -44,7 +45,9 @@ Still open: does 100% faster Curse Activation mean no delay (the game's data sto
 9. **Weapon set check.** A skill allowed in both sets did 87% less when cast from the second one. One line of warning.
 10. **Spirit sum.** What each buff reserves, what fits together, how much is missing (here one single point).
 11. **Age of the character code.** Show its date and level, and ask for a new one when it's old.
-12. **Two wanted stats that can't share an item.** Say so when they're picked, with the reason.
+12. **Jewels, stat by stat.** Every modifier a jewel can roll, tried one at a time in the engine, then one search for the best three together. Five such jewels: about +24% for about 14 Divine, more per Divine than any other step. Upgrades
+    leaves jewels out today.
+13. **Two wanted stats that can't share an item.** Say so when they're picked, with the reason.
 
 ## Bugs found, not fixed
 
@@ -53,4 +56,4 @@ Still open: does 100% faster Curse Activation mean no delay (the game's data sto
 
 ## Log
 
-- 31 Dec 2026: plan made. Nothing bought or crafted yet.
+- 31 Dec 2026: plan made. Nothing bought or crafted yet. The owner chose the finished +5 amulet with Honed Blade.

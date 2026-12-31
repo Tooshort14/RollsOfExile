@@ -48,4 +48,4 @@ One line each, with the date.
   still missing; a unique with a rune or corruption that closes a gap counts as better. Needs new trade site searches: ask first. (5) The guide's own text: which stats can stand in for each other ("Fire, Cold or
   Lightning, any"), quality and runes. (6) "Respec with the gold you have": which old passives go first, which of the build's come first.
 - (31 Dec 2026, not decided) My shop reads the player's items from the game instead of the trade site: Safe by copying each one, Full with one click. Needs to know first whether Ctrl+C on an item in Ange's shop has its price in the text.
-- 31 Dec 2026, the owner's wish: notes on how a build upgrade gets worked out by hand, with 12 ideas and two bugs from it: claude/build-notes.md.
+- 31 Dec 2026, the owner's wish: notes on how a build upgrade gets worked out by hand, with ideas and two bugs from it: claude/build-notes.md.
