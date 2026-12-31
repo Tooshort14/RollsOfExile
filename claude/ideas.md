@@ -2,6 +2,12 @@
 
 One line each, with the date.
 
+**The owner's picks (30 Dec 2026), these win over the lines below.**
+- Yes: skip empty cells on Tablets and Orb of Chance; the tablet price check that leaves out modifiers; newer texts in Korean; a practice bench; start from a blue base with two good stats or an almost finished rare
+  ("fuck yes"); "I already have"; "sell now or one more try?"; tablet price list in Safe; prices for pairs of affixes; a whole guide set as one shopping list; the whole app in Korean. Fracture helper: "sure?"
+- No: loot filter by today's prices; next passive or support gem; currency price history; list of what was sold; stop Orb of Chance when buying is cheaper; more item types for Orb of Chance ("only belts and rings are needed").
+- Hold: Linux and Mac. Asked what it means, not decided: Ritual and Well of Souls off the screen, "take this modifier off" (he feared it's expensive), craft diary, panel over the game, spending limit for runs.
+
 - 24 Dec 2026: Upgrades page: compare support gems and passives with the guide as well; they often cost only Gold.
 - 25 Dec 2026: Korean update (the owner: "a big chunk update for Koreans"; a player with the Kakao version may send real items, log lines and a stash search test).
   First everything works with a Korean game, then the screens in Korean (all texts in one list, so other languages only need a translation). Known so far:
