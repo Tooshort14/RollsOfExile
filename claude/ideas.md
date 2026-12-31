@@ -24,6 +24,8 @@ One line each, with the date.
   To check in the game first: marks put on before a Fracturing Orb and reforged after (three locked modifiers?); how many options at the Well are its own after Echoes; what a Flux does to the number.
 - 30 Dec 2026, for the Orb of Chance page (built, see project-notes): stop when buying the unique would be cheaper than the orbs so far; only stop for uniques the player picks; other item sizes (helmets, gloves, body
   armours, weapons); Omen of Chance and Omen of the Ancients.
+- 30 Dec 2026: the tablets' price list in Safe, too. It only asks the trade site and clicks nothing in the game, but it lives on a page that Safe hides.
+- 30 Dec 2026: empty cells cost the two new pages the most time (half a second each: 27 of 40 seconds for 9 tablets in the inventory). Look at the screen first and read only cells that hold something.
 - 30 Dec 2026, for the Tablets page (built): prices of pairs of affixes. Two can be worth more together than each alone, and the price list only knows single ones.
 - 30 Dec 2026, from crafting two of the owner's own items in the game with the app from start to finish (a helmet for about a third of a Divine, a body armour for about 1.2). Both began with something the
   planner doesn't look for. (1) A blue base with TWO wanted stats: it only prices one with one stat and asked for 75 white ones, while the site had 2,122 Ancestral Tiaras with two of the five from 1 Exalted, 188 good

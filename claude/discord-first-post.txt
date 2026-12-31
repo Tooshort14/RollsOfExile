@@ -2,15 +2,15 @@
 
 # :green_circle: SAFE
 **Never clicks, presses keys or moves your mouse**
-- **Upgrades:** paste your guide's PoB code and load your own character! It says what to replace next, tries real items from the trade site on YOUR build, and plans what to buy with your budget.
-- **Build:** copy any item and see the damage and survivability you'd gain or lose, worked out by Path of Building's own engine.
+- **Upgrades:** paste your guide's PoB code and load your own character! It says what to replace next, tries real items for sale on YOUR build, and plans your budget.
+- **Build:** copy any item and see the damage and survivability you'd gain or lose.
 - **Craft planner:** craft it, or just buy it? Then every step, with the odds and what it usually costs.
 - **My build:** does your guide's whole set fit? It adds up resistances, attributes and Spirit.
 - **Live helper:** crafts along with you and tells you the next orb. *Only in Safe:* it says the result OUT LOUD and warns you before you use the wrong orb.
-- **Appraise:** found something good? It checks what finished ones sell for and tells you: sell it now, or add this stat first.
-- **Stash sweep:** *Only in Safe:* copy your items, paste one search, and the keepers light up in your stash.
+- **Appraise:** found something good? It says: sell it now, or add this stat first.
+- **Stash sweep:** *Only in Safe:* copy your items, paste one search, and the keepers light up.
 - **Item check:** every tier and weapon DPS right at your mouse, plus what can still roll and the best next orb.
-- **Price check:** shows how many sellers a price comes from, warns about price fixers, and lists 3-to-1 swaps that pay today.
+- **Price check:** how many sellers a price comes from, price fixers, and 3-to-1 swaps that pay today.
 - **Vaal:** every corruption your item can get, with its chance.
 - **Search regex:** click the mods you hate, paste, and bad waystones stand out.
 - **My shop and maps:** tells you when you're undercut, and times every map.
@@ -19,7 +19,9 @@
 **The rest of those tools, plus it can click for you (ban risk)**
 - **Chaos spam:** rolls until YOUR stats land, then stops. Fast mode is about 3x faster.
 - **Transmute & Augment:** a whole tab of bases in one go.
-- **Waystone roller:** rolls until you have the mods you want.
+- **Waystone roller:** rolls until it has the mods you want.
+- **Tablets:** Transmute and Augment a whole tab. It marks which affixes sell today.
+- **Orb of Chance:** a whole tab of white belts, rings or amulets. Uniques stay.
 - **Forgemaster's Bench:** does your 3-to-1 swaps by itself.
-- **Stash scanner:** reads a whole tab by itself and picks the best items to craft on.
+- **Stash scanner:** reads a whole tab and picks the best items to craft on.
 - **Net worth:** tracks your wealth over the league.

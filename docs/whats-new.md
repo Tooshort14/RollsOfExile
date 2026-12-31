@@ -1,35 +1,27 @@
-### New in 0.30.0
+### New in 0.31.0
 
-**The craft costs were wrong. They're fixed.**
-- **What was wrong:** hard crafts looked far too expensive, sometimes thousands of Divine. The app followed one recipe to the end, even when your item needed something else. Sorry!
-- **What's fixed:** it works out the cheapest next step for every item, and the live helper names it for the one in your hands.
-- **Your build:** the same ranges, warnings and answers for every item and for a whole stage. The app asks for your build's prices again once.
-- **Prices again:** the trade site now refuses large searches from apps that aren't logged in. The app asks smaller ones and checks the rest itself. If a price stays unknown, one click opens the search in your browser.
-- **Fixed:** every modifier you mark takes its own Forgemark material, and basic ones only work up to item level 64.
-- **Fixed, live helper:** after a bone it told you to use the bone again. Now it sends you to the Well of Souls, says how to get there and which of the three options to take.
-- Every number is still an estimate: the game hides the real odds.
+**Tablets have their own page (Full only)**
+- **It rolls a whole tab for you:** every tablet gets its Transmutation first, then every tablet its Augmentation. It never swaps back and forth between orbs, and it's quick: 20 orbs took 10 seconds in our test.
+- **You say which affixes are good:** "Always keep" for one that sells alone, "Want" for one that needs a second good one beside it. All 86 tablet modifiers are there, sorted by the 8 kinds of tablet.
+- **You decide what happens then:** a Regal on the good ones, an Exalted Orb on top, an Alchemy for the bad ones, or leave them for 3 to 1. At the end the ones to sell are green on the grid, the rest is red.
+- **Not sure what sells?** "Look up prices" asks the trade site what tablets with each affix cost, and "Mark by price" sets your marks by that. The ones only your kind of tablet has come first, in about half a minute. All 86 take about an hour and a half in the background.
+- **Good to know:** a Regal, Exalted Orb or Alchemy on a tablet needs a passive on your Atlas tree. Without it the game takes none, you lose nothing, and the app says which passives they are. These three steps were only tried with a stand-in for the game so far, so start with a few tablets.
+- Tablets are gone from the Waystone roller. It only rolls waystones now.
 
-**Craft planner: craft it or buy it?**
-- **The answer comes first:** one line says if crafting pays or if you should buy the item. Both stand next to each other. "Not worth crafting: buy it" also names the stat to accept a tier lower.
-- **Costs are a range:** 8 in 10 crafts cost between the two numbers. Odds are written both ways: 1 in 24 (4%).
-- **Two ways to craft it:** the cheapest, and the easiest with a lot less to do.
-- **No more thousands of bases:** it looks for ways that need about 100 at most, and warns you when an unlucky craft needs far more.
-- **Short steps:** what to use and what to keep. "More" shows the rest.
+**New page: Orb of Chance (Full only)**
+- **A whole tab of white belts, rings or amulets:** one Orb of Chance on each. 30 belts took 30 seconds in our test. You set after how many orbs it stops.
+- **It looks before it spends:** the first Start only reads your tab, says how many white items it found and which uniques they can become. The second Start uses the orbs.
+- **Uniques stay where they are.** They turn green on the grid, with what they ask for on the trade site.
+- What doesn't turn unique is destroyed, and the game doesn't publish the odds.
 
-**My build: does the whole set fit?**
-- **Everything added up:** the resistances, attributes and Spirit of a stage, what its items and gems need, what's missing and what helps.
-- **Your own items count:** copy one and click "Read mine" on its tile. Uniques have their real stats now.
-- **Fixed:** "Choose stats..." forgot the tiers you had picked.
+**Both editions**
+- **Fixed:** the price of a tablet with "an additional Strongbox" could come out far too high. The trade site lists two different ones under the same words.
 
-**Chaos spam**
-- **Fast mode's time is honest now:** the game needs a moment to show each roll, so long runs come to about 3 orbs a second even when the slider allows 6. The time goes by your own last run, and the log says where the seconds went.
+Every price is an estimate: it's what sellers ask, not what buyers paid.
 
-### New in 0.29.1
+### New in 0.30.0 (also today)
 
-**My shop**
-- **Fixed:** "Checking your shop..." could stay for 20 minutes when the trade site made the app wait. Now your listings show right away, and the comparisons come in one by one.
-- **A check ends after a few minutes:** what's left is compared at the next one, and the page says how many that are.
-- **Nothing gets lost:** each finished comparison is saved at once, even if you close the app.
-
-**Choose stats**
-- **Not from orbs:** search for a stat that only the Genesis Tree gives, like Mana Cost Efficiency of Spells on rings, and the list says so.
+- **Craft planner:** costs are worked out item by item now, as a range. The old ones were often far too high. The first line says if you should craft it or buy it.
+- **My build:** it adds up the resistances, attributes and Spirit of your guide's whole set and says what's missing. "Read mine" counts your own items.
+- **Live helper:** after a bone it sends you to the Well of Souls and says which option to take.
+- **Chaos spam:** Fast mode's time is honest now: about 3 orbs a second in long runs.
