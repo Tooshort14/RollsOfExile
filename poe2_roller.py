@@ -8072,7 +8072,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         if self.shop_rows:
             self._shop_rows_from(self.shop_raw)
         self.sh_note.config(text="The trade site now shows a seller's shop only to people who are logged in, and this app never logs in. So it can't check your shop or send you alerts "
-                                 "about it. Your listings are fine: log in on the trade site to see them there.", foreground=ORANGE)
+                                 "about it. This changes nothing about your listings: log in on the trade site to see them there.", foreground=ORANGE)
         self.sh_open.grid()
 
     def _shop_open(self):

@@ -12,7 +12,7 @@
 - **Faster in Full:** Tablets, Orb of Chance and "Find my orbs" skip empty cells. When the app isn't sure, it reads every cell as before.
 
 **My shop can't check your shop at the moment**
-- **Why:** the trade site now shows a seller's shop only to people who are logged in, and this app never logs in. The page says so now and opens your shop in your browser. We're looking for another way.
+- **Why:** the trade site now shows a seller's shop only to people who are logged in, and this app never logs in. The page says so now, and a button opens your shop in your browser.
 
 **Check every download yourself**
 - **Signed record:** each exe and zip now has one on GitHub that says where it was built. "Is it safe?" shows you how to check your copy, also without the app.
@@ -22,7 +22,7 @@
 ### New in 0.31.1 (December 30)
 
 **My shop**
-- **Fixed:** "Shop check failed: Query is too complex". The trade site now refuses large searches, and one rare item was enough to stop the whole check. The app asks smaller searches and checks the rest itself.
+- **Comparing with other sellers:** the trade site now refuses large searches, and one rare item was enough to stop the whole check. The app asks smaller searches and checks the rest itself. (This didn't fix "Query is too complex" for your own shop: see 0.32.0.)
 - **One item can't stop the others any more:** if the site refuses every search for an item, its row says so, and the rest is still compared. The app suggests no lower price for that item.
 
 **All pages that ask for prices**

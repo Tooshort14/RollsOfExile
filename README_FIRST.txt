@@ -142,6 +142,8 @@ Sales
 
 My shop
   Watches what you sell with Ange: undercut, not selling, sold. It only reads the trade site.
+  It doesn't work at the moment: since the end of December 2026 the site shows a seller's shop
+  only to people who are logged in, and this app never logs in.
 
 Map tracker
   Times every map from the game's log: how long, how many deaths, maps per hour.
