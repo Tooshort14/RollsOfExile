@@ -270,6 +270,8 @@ def _gear(copy):
 
 
 def _maps(full, copy):
+    marks = [step("Open Tablets and mark the affixes. \"Always keep\" is for one that sells alone, \"Want\" for one that needs a second good one beside it.", "Tablets", "1. WHICH AFFIXES DO YOU WANT?"),
+             step("Not sure which ones sell? Let the app look up what they ask for. It runs in the background while you play.", "Tablets", "Look up prices")]
     return Chapter("maps", "Faster maps", "Faster maps", "Every craft needs currency first, and most of it comes from maps.", [
         head("Never run a bad waystone again"),
         step("Open Search regex, choose Waystones, and click the mods that kill you or slow you down. One click means want, a second one means avoid.", "Search regex", "Waystones"),
@@ -284,11 +286,17 @@ def _maps(full, copy):
                step("Test it on the first one, then start.", "Waystone roller", "Test read"),
                careful("This page clicks in the game for you: ban risk."),
                head("Roll your tablets"),
-               step("Open Tablets and mark the affixes. \"Always keep\" is for one that sells alone, \"Want\" for one that needs a second good one beside it.", "Tablets", "1. WHICH AFFIXES DO YOU WANT?"),
-               step("Not sure which ones sell? Let the app look up what they ask for. It runs in the background while you play.", "Tablets", "Look up prices"),
+               *marks,
                step("Put your orbs in your inventory, let the app find them, then start.", "Tablets", "Find my orbs"),
                bullet("Green ones are to sell, red ones for three into one. Look at the blue ones yourself: the app can't tell, or they aren't finished."),
                careful("This page clicks in the game for you: ban risk.")),
+        *_only(not full,
+               head("Roll tablets by hand"),
+               *marks,
+               step("Then let the prices make the marks. You can change every one of them.", "Tablets", "Mark by price"),
+               step("In the game, use an Orb of Transmutation and an Orb of Augmentation on each tablet."),
+               step(f"Press {copy} on it. As long as the Tablets page is open, the answer shows at your mouse: keep it, one more needed, or use it for three into one.", "Tablets", "3. COPY A TABLET"),
+               why("The prices are what the cheapest sellers ask for a new tablet with that affix, not what it sold for. An affix without a price is unknown, so the app doesn't call a tablet with it bad.")),
         head("Find out how fast you are"),
         step("Open Map tracker. It reads the game's own log and times every map by itself.", "Map tracker", "NOW"),
         step("Nothing shows up? Tell the app where the game's log is.", "Sales", "Browse..."),

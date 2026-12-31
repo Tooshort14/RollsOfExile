@@ -149,6 +149,41 @@ for marks_, need, need4, can in (({gold: "want", rares: "want"}, 2, 2, (False, T
                                  ({}, 1, 1, (False, False)), ({gold: "dead"}, 1, 1, (False, False)), ({gold: "want", rares: "want", sooner: "want"}, 2, 4, (True, False))):
     check(TB.reachable(W, marks_, need, need4) == can, (marks_, need, need4, TB.reachable(W, marks_, need, need4)))
 
+# ---------------------------------------------------------------- one tablet the player copied and rolls by hand (the Tablets page in Safe): the same rules as a run
+def advice(tab, marks_=marks, need=2, need_rare=2):
+    return TB.Judge(W, marks_, dict(need=need, need_rare=need_rare, rolls=ROLLS)).advise(tab if isinstance(tab, str) else tab.text())
+def told(tab, kind, head, *more, **k):
+    got = advice(tab, **k); check(got.kind == kind and got.head == head and all(x in got.more for x in more), (got.kind, got.head, got.more, "wanted", kind, head, more)); return got
+got = told(blue(gold, sooner), "bad", "Bad: use it for 3 to 1", "Only 1 of 2 \"Want\"", "Orb of Alchemy (needs an Atlas passive): 4 new"); check(got.tablet.have == [gold, sooner], got.tablet.have)
+told(blue(gold, omens), "keep", "Keep: an \"Always keep\"", "Regal Orb"); told(blue(gold, sooner), "keep", "Keep: 1 \"Want\"", need=1)
+told(blue(omens), "keep", "Keep: an \"Always keep\"", "Orb of Augmentation")
+told(blue(gold), "next", "One more \"Want\" needed", "Orb of Augmentation", marks_={gold: "want", sooner: "want"})
+told(blue(gold), "next", "One more \"Want\" needed", "Orb of Augmentation")                                      # no second Want on the other side, but an Always keep
+told(blue(sooner), "bad", "Bad: use it for 3 to 1", "No second modifier", "Orb of Alchemy", marks_={gold: "want", rares: "want"})          # nothing an Augmentation can bring makes it good
+told(blue(sooner), "next", "Not finished: 1 of 2 modifiers", "Orb of Augmentation", need=1)
+told(blue(sooner), "next", "Not finished: 1 of 2 modifiers", marks_={rares: "want", omens: "want", gold: "open"}); told(Tab(), "next", "White: no modifiers yet", "Orb of Transmutation")
+told(Tab(), "next", "White: no modifiers yet", "Orb of Alchemy", marks_={gold: "want", rares: "want"})                          # two on the same side: only four modifiers can be good
+told(blue(gold, sooner), "ask", "Can't tell: this affix has no price yet and no mark", "Mark it", marks_={gold: ["want", "me"], sooner: ["open", "app"], omens: ["keep", "app"]})
+told(rare(gold, rares, sooner, reroll), "ask", "Can't tell: enough for a blue one only", "Regal", "Alchemy", need_rare=3); told(rare(gold, rares, sooner), "keep", "Keep: 2 \"Want\"", "Exalted Orb", need_rare=3)
+told(rare(gold, rares, sooner, omens), "keep", "Keep: an \"Always keep\"", "Sell it"); told(rare(gold, sooner, reroll), "bad", "Bad: use it for 3 to 1")
+check("Alchemy" not in advice(rare(gold, sooner, reroll)).more and "Alchemy" not in advice(blue(gold, sooner), {gold: "want", rares: "want", sooner: "dead"}, need_rare=3).more, "no Alchemy on a rare one, and none that can't help")
+told(blue(gold, sooner), "ask", "No marks yet", "Mark", marks_={}); told(Tab(), "ask", "No marks yet", marks_={gold: ["dead", "me"]})
+for t_ in (blue(gold, sooner), blue(gold), Tab()): told(t_, "ask", "Can't tell: your marks don't fit this kind", "Ritual Tablet", marks_={gold: "want"})
+odd = blue(gold, omens).text().replace("Omens", "Somethings").replace(ROWS[ID(omens)]["name"], "of Nothing"); told(odd, "ask", "Can't tell: a modifier the app doesn't know")
+told(Tab(rarity="Magic", extra="--------\nUnidentified"), "none", "Not identified", "Doryani"); told(next(x for x in real if "Delirium Tablet" in x), "none", "Unique")
+told(blue(gold, omens, extra="--------\nCorrupted"), "keep", "Keep: an \"Always keep\"", "corrupted: no orb"); got = told(blue(gold, sooner, extra="--------\nCorrupted"), "bad", "Bad, and corrupted", "3 to 1"); check("Alchemy" not in got.more, got.more)
+got = told(blue(gold, extra="--------\nCorrupted"), "bad", "Bad, and corrupted"); check("Augmentation" not in got.more, got.more); told(Tab(extra="--------\nCorrupted"), "none", "White, and corrupted", "no orb")
+told(blue(gold, omens, uses=4), "keep", "Keep: an \"Always keep\"", "Only 4 uses left"); check("uses left" not in advice(blue(gold, omens)).more, "a new one has all of its uses")
+check(advice(White()) is None and advice("") is None and advice("some text") is None, "not a tablet")
+bare = re.sub(r"\{.*\}\n", "", blue(gold, omens).text()); told(bare, "ask", "Can't tell: the copy doesn't name its modifiers", "Ctrl+Alt+C")
+# ... and a run says the same about each of them
+for n in range(400):
+    rng.seed(n); tab = Tab(rng.choice(TB.TYPES), rng.choice(("Magic", "Rare"))); [tab.add(x) for x in (("prefix", "suffix") if tab.rarity == "Magic" else ("prefix", "suffix", "suffix", "prefix")[:rng.choice((3, 4))])]
+    ms = {k: rng.choice(("keep", "want", "want", "dead", "dead", "dead", "open")) for k in W.by_key if rng.random() < rng.choice((.2, .9))}; need, need_rare = rng.randint(1, 2), rng.randint(1, 4)
+    run = TB.Run(Hands(Game({}, {})), W, {}, {}, ms, dict(regal=True, exalt=True, alch=True, need=need, need_rare=need_rare, rolls=ROLLS), Heard()); run.things = {0: TB.look(tab.text(), W, 0, ROLLS)}
+    where = next(k for k, ts in run.sort().items() if ts); got = advice(tab, ms, need, need_rare)
+    check({"sell": "keep", "bench": "bad", "ask": "ask"}[where] == got.kind and ("Orb of Alchemy" in got.more) == run.wants(run.things[0], "alch"), (where, got, ms))
+
 # ---------------------------------------------------------------- a whole tab
 XY = lambda n: {(i // 12, i % 12): (100 + 10 * (i % 12), 500 + 10 * (i // 12)) for i in range(n)}
 ORBS = lambda **k: {(1000 + i, 9): [RO.ORBS[kind], n] for i, (kind, n) in enumerate((kind, n) for kind, ns in k.items() for n in (ns if isinstance(ns, (list, tuple)) else [ns]))}

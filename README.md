@@ -25,8 +25,8 @@ There are two editions, both completely free. Pick one:
   Augment, Waystone roller, Tablets, Orb of Chance, Forgemaster's Bench, Stash scanner, chat keys, reprice key).
   Automating the game goes against GGG's rules: that part is your own risk.
 - **RollsOfExile-Safe** has no automation at all. It never clicks, presses a key or moves your mouse: you copy
-  an item with Ctrl+Alt+C and it reads that. Planner, odds, Vaal, Item and Price check, regex, prices, shop
-  watch and map tracker all work the same. Replies and prices go on your clipboard to paste yourself.
+  an item with Ctrl+Alt+C and it reads that. Planner, odds, Vaal, Item and Price check, regex, prices, tablet
+  prices, shop watch and map tracker all work the same. Replies and prices go on your clipboard to paste yourself.
   The Safe edition asks where to save the copy of your loot filter, and puts nothing into the game's folder by itself.
   Only in Safe: the live helper needs no second key, says the result out loud and checks your next orb (see below).
 
@@ -79,9 +79,10 @@ themselves; they are identical (same SHA-256). New downloads: take the RollsOfEx
   through it on your item, stopping the moment your stats land.
 - **Search regex**: stash search text for waystones, tablets and gear stats, with saved searches.
 - **Waystone roller** (full edition): rolls waystones until they have the mods you want.
-- **Tablets** (full edition): mark each affix as "Always keep", "Want" or dead. It transmutes a whole tab, then augments it, and looks. Good ones can
-  get a Regal and an Exalted Orb, bad ones an Alchemy, or they stay for 3 to 1. It uses one kind of orb at a time, held with Shift. It can also look up
-  what tablets with each affix ask for on the trade site and mark them by that (asking prices, an estimate).
+- **Tablets**: look up what tablets with each affix ask for on the trade site (asking prices, an estimate), and mark each affix as "Always keep", "Want"
+  or dead, by hand or by price. **Safe edition:** copy a tablet with Ctrl+Alt+C, and it says whether to keep it, what it still needs, or that it's one for
+  3 to 1. **Full edition:** it transmutes a whole tab, then augments it, and looks. Good ones can get a Regal and an Exalted Orb, bad ones an Alchemy, or
+  they stay for 3 to 1. It uses one kind of orb at a time, held with Shift.
 - **Orb of Chance** (full edition): uses Orbs of Chance on every white belt, ring or amulet in a tab, with the orbs from your inventory. It reads the
   tab first and shows which uniques the bases can become. What doesn't turn unique is destroyed: that's what the orb does.
 - **Forgemaster's Bench** (full edition): mark your items, and it lists every three you can swap for a new one:
