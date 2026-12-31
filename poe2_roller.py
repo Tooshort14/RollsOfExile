@@ -6844,7 +6844,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 what = f"{x['slot']}: {x['what']}"
                 notes.append(f"Costs: {self._ck_price(x['price'])}. It takes one modifier out at random and adds {x['text']}. An item can have one such modifier.")
             elif x["kind"] == "rune":
-                what, _x = f"{x['slot']}: {x['what']}", notes.append(f"Costs: {self._ck_price(x['price'])}. The rune that is there now is lost.")
+                what, _x = f"{x['slot']}: {x['what']}", notes.append(f"Costs: {self._ck_price(x['price'])}. " + ("It goes in the empty socket." if x["free"] else "The rune that is there now is lost."))
             else:
                 what, _x = x["what"], notes.append(f"{x['price']}: {self._ck_price(x['price'])}.")
             if x["counts"] < x["more"]:

@@ -1689,6 +1689,10 @@ unique. Tests: smoke_checks (real engine, made-up characters from tests/made_bui
   cause isn't known and this is a precaution: about 1,300 made-up items before the change and 429 after it (rings to weapons of eight kinds, both weapon sets, both ways round) gave the same as with the build loaded anew;
   14 of them were held against an engine that had just been started. The test stays (smoke_engine).
 - *What a cast costs* comes from the skill he casts himself (the curse), not from the explosion: `source`, with the cached numbers themselves. Their Env is used again for the next skill and lies.
+- *Runic Ward (checked 31 Dec 2026 on a real character):* Path of Building 0.27 lets a hit take only 1 Ward for each damage type when part of the Life loss is prevented (`reducePoolsByDamage`: the damage is cut to what Life can take
+  before Ward gets its turn). 30 Ward looked like +165% survivability. `ward_once()` in the engine corrects it for those builds; for the others Path of Building's own count is right. 0.32.0 and older still show it on items for sale with Ward.
+  Look again with a new version of Path of Building.
+- *One more level, runes:* a rune that is in the item already isn't offered, and one that would replace a rune with a level counts only for what it adds.
 - *"Elemental resistances 5 too low":* a code from before 0.27 gets the campaign's rewards from the list of 0.26 (`carry_over`), and that list doesn't have the three from the Logbooks: Vorana's Boon (+5% to all Elemental
   Resistances), Uhtred's Boon (+10 Spirit), Medved's Boon (5% Life and Mana). The first one is exactly what was missing. The page asks with three boxes, only when the code says nothing (`asks`, `own_rewards`).
 - *Three answers in place of "+0.0%":* it moves another number (`EN.elsewhere`), it needs something that is off in the build (`waits` looks at the modifier's own conditions, `CK.not_counted`), or no number moves.

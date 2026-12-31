@@ -113,6 +113,12 @@ import poe2_guide as G
 ESS = G.load_essences(); al = [x for x in C.crafted_levels(ESS, "Wands") if x[0] == "Celestial Alloy"]; check(al and al[0][1] == "+1 to Level of all Spell Skills" and "maximum Mana, +1" in al[0][3], al)
 r = loaded(U.wear(HIM, "Weapon 1", MB.item("Attuned Wand", "+4 to Level of all Fire Spell Skills"))); L = C.level_sources(ask, slots(), P.data, X.names, 90, lambda c, b: ["+1 to Level of all Cold Spell Skills"] if c == "Wands" else [], essences=ESS)
 got = {x["kind"]: x for x in L["rows"] if x["slot"] == "Weapon 1"}; check({"crafted", "corrupted"} <= set(got) and got["crafted"]["price"] == "Celestial Alloy" and got["crafted"]["more"] == 1 and not any("Sorcery" in str(x.get("price")) for x in L["rows"]), {k: v["what"] for k, v in got.items()})
+# a rune with a level that is in the item already isn't a level to get, and another one in its place only counts for what it adds
+RUNE = "Hedgewitch Assandra's Rune of Wisdom"; wand_ = lambda *r: loaded(U.wear(HIM, "Weapon 1", MB.item("Attuned Wand", "+4 to Level of all Fire Spell Skills", *(["{enchant}{rune}+1 to Level of all Spell Skills"] if RUNE in r else []), runes=r)))
+some = lambda: [x for x in C.level_sources(ask, slots(), P.data, X.names, 90, essences=ESS)["rows"] if x["kind"] == "rune" and x["slot"] == "Weapon 1"]
+wand_("None"); free = some(); check(any(RUNE in x["what"] and x["more"] == 1 for x in free), free)
+wand_(RUNE); check(some() == [], ("it is in there: nothing to get", [(x["what"], x["more"]) for x in some()]))
+wand_("Iron Rune"); check(any(RUNE in x["what"] and x["more"] == 1 for x in some()), "in place of another rune")
 # ---- a modifier that needs something which is off in the build isn't "nothing"
 cond = U.wear(HIM, "Ring 1", MB.item("Ruby Ring", "30% increased Spell Damage if you've dealt a Critical Hit Recently", "25% increased Damage with Bows", "10% increased Spell Damage per Power Charge")); r = loaded(cond)
 m = {x["line"]: (x["why"], x["needs"]) for x in C.idle(ask, ["Ring 1"], r["now"])["mods"]}
@@ -127,6 +133,12 @@ check(R["close"] and all(w["slot"] == "Boots" for w in R["close"]) and len({w["a
 near = MB.CURSE.replace("70% reduced Skill Effect Duration", "70% reduced Skill Effect Duration\n+200% to all Elemental Resistances\n-19% to Cold Resistance"); near = U.wear(near, "Boots", MB.item("Rawhide Boots", "+60 to maximum Life", runes=("Iron Rune", "None"))); r = loaded(near)
 short = {k: round(r["now"][k + "ResistTotal"]) for k in ("Fire", "Cold", "Lightning")}; goals = {"Cold": min(75, 75), "spare": 0}; check(min(short.values()) > 75, ("full everywhere", short)); R = C.rune_plan(ask, r["now"], {}, "both", 90); check(R["gaps"] == {} and R["close"] == [] and R["after"] is None and len(R["best"]) <= 6, "nothing is missing: only what brings most")
 check(all(b["score"] >= U.LEAST and not b["bad"] for b in R["best"]), "none that breaks something")
+# Path of Building 0.27 lets a hit take only about 5 Runic Ward when part of the Life loss is prevented: 30 Ward were worth ten hits, +165% survivability for one rune (the owner's own build, 31 Dec 2026)
+WARD = lambda n, *more: U.wear(MB.build(MB.group(MB.SPARK_GEM), custom=(f"+{n} to maximum Runic Ward", *more)), "Boots", MB.item("Rawhide Boots", "+60 to maximum Life"))
+LESS = "20% of Life Loss from Hits is prevented, then that much Life is lost over 4 seconds instead"
+for more in ((), (LESS,)):
+    a_, b_, c_ = (loaded(WARD(n, *more))["now"] for n in (0, 30, 300)); ehp = [x["TotalEHP"] for x in (a_, b_, c_)]; pool = a_["Life"] + a_["EnergyShield"]
+    check(ehp[0] < ehp[1] < ehp[0] * (1 + 60 / pool) and ehp[1] < ehp[2] < ehp[0] * (1 + 600 / pool) and b_["PhysicalMaximumHitTaken"] >= a_["PhysicalMaximumHitTaken"], ("Ward is taken once, not hit after hit", more, [round(x) for x in ehp], pool))
 # ---- anoints, jewels
 loaded(HIM); A = C.anoints(ask, {}, "damage", step=400); check(A["of"] > 400 and len(A["each"]) > 400 and A["mine"]["name"] == "Sturdy Mind" and A["each"][0]["score"] >= A["each"][1]["score"] and A["each"][0]["damage"] > 1 and len(A["each"][0]["emotions"]) == 3, (A["of"], A["mine"], A["each"][0]))
 check(C.emotion_name("Fear", ["Ancient Concentrated Liquid Fear", "Concentrated Liquid Fear"]) == "Concentrated Liquid Fear" and C.emotion_name("Paranoia", []) == "Liquid Paranoia", "the currency's whole name")

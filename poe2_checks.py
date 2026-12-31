@@ -198,10 +198,10 @@ def level_sources(ask, worn, pool, names, level, corrupted=lambda cls, base: [],
         if any(some.values()):
             found[slot] = some
     sockets = {x["slot"]: x for x in ask("sockets", {})["items"]}
-    runes = [(slot, r["name"], *got) for slot, x in sockets.items() for r in x["can"] for l in r["lines"] for got in [_levels(l)] if got and r["level"] <= level]
+    runes = [(slot, r["name"], *got, r.get("limit")) for slot, x in sockets.items() for r in x["can"] for l in r["lines"] for got in [_levels(l)] if got and r["level"] <= level]
     enchants = [(slot, *got) for slot in places for l in corrupted(of[worn[slot]["base"]], worn[slot]["base"]) for got in [_levels(l)] if got]
     made = [(slot, name, *got, groups, text) for slot in places for name, line, groups, text in crafted_levels(essences, of[worn[slot]["base"]]) for got in [_levels(line)] if got]
-    kinds = sorted({t for _s, _n, _l, t, *_ in made} | {t for some in found.values() for x in some.values() for _n, t, *_ in x} | {t for *_x, t in runes} | {t for *_x, t in enchants} | {_levels(l)[1] for w in worn.values() for l in w.get("lines") or [] if _levels(l)})
+    kinds = sorted({t for _s, _n, _l, t, *_ in made} | {t for some in found.values() for x in some.values() for _n, t, *_ in x} | {t for *_x, t, _limit in runes} | {t for *_x, t in enchants} | {_levels(l)[1] for w in worn.values() for l in w.get("lines") or [] if _levels(l)})
     out = {"level": None, "gem": None, "left": None, "one": (None, None), "rows": [], "counts": []}
     if not places or not kinds:
         return out
@@ -246,9 +246,13 @@ def level_sources(ask, worn, pool, names, level, corrupted=lambda cls, base: [],
         some = [write(t, n) for n, t in some if n == some[0][0]]
         if some:
             rows.append({"kind": "corrupted", "slot": slot, "what": merged(some), "lines": some, "has": 0, "more": TR.line_value(some[0]), "cls": of[worn[slot]["base"]]})
-    for slot, name, n, t in runes:
-        if t in counts:
-            rows.append({"kind": "rune", "slot": slot, "what": f"{name}: {write(t, n)}", "lines": [], "has": 0, "more": n, "price": name})
+    inside = [x for s in sockets.values() for x in s["runes"]]
+    gives = {(slot, name): n for slot, name, n, t, _limit in runes if t in counts}
+    for slot, name, n, t, limit in runes:                              # it takes the place of the rune that gives least: one with a level of its own is lost for it
+        old = [x for x in sockets[slot]["runes"] if x != name]
+        more = n - min((gives.get((slot, x), 0) for x in old), default=n)
+        if t in counts and more > 0 and not (limit and inside.count(name) >= limit):
+            rows.append({"kind": "rune", "slot": slot, "what": f"{name}: {write(t, n)}", "lines": [], "has": n - more, "more": more, "price": name, "free": "None" in old})
     for slot in [s for s in ("Amulet", "Ring 1", "Ring 2") if has((worn.get(s) or {}).get("lines"))]:
         q = ask("quality", {"slot": slot})
         for step in (q.get("steps") or [])[:3]:

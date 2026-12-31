@@ -234,11 +234,36 @@ local function waits(mods)                     -- a modifier that needs somethin
   end
   return false
 end
+local function ward_once()                     -- Path of Building 0.27: with part of the Life loss prevented, a hit takes only 1 Runic Ward for each of its damage types, and Ward lasts for ever. Here it takes what is left of the hit
+  local calcs = build.calcsTab.calcs
+  if calcs.wardOnce then return end
+  calcs.wardOnce = true
+  local was = calcs.reducePoolsByDamage
+  calcs.reducePoolsByDamage = function(pool, damage, actor)
+    local out = actor.output
+    local ward = pool and pool.Ward or out.Ward or 0
+    if ward <= 0 or (out.preventedLifeLossTotal or 0) <= 0 or actor.modDB:Sum("BASE", nil, "WardBypass") ~= 0 then return was(pool, damage, actor) end
+    local without = {}
+    for k, v in pairs(pool or {}) do without[k] = v end
+    without.Ward = 0
+    local r = was(without, damage, actor)
+    local takes = math.min(r.OverkillDamage, ward)
+    if takes > 0 then
+      r.OverkillDamage = r.OverkillDamage - takes
+      if r.OverkillDamage < 1e-9 then r.OverkillDamage = 0; r.Life = math.max(r.Life, 1) end
+    end
+    r.Ward = ward - takes
+    r.hitPoolRemaining = r.hitPoolRemaining + math.floor(r.Ward)
+    return r
+  end
+  if (build.calcsTab.mainOutput.Ward or 0) > 0 then again() end
+end
 local do_ = {}
 function do_.gear() return { slots = gear(true) } end
 function do_.load(q)
   loadBuildFromXML(q.xml, "build"); settle()
   if __mainObject__.promptMsg then local m = __mainObject__.promptMsg; __mainObject__.promptMsg = nil; error(m) end
+  ward_once()
   if q.changed then                            -- something else was put into the build: a two-handed weapon empties the other hand, in every weapon set
     local tab, off = build.itemsTab, false
     for set = 1, 3 do
