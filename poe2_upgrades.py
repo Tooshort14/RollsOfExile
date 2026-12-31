@@ -108,6 +108,8 @@ def read_file(path):
         root = EN.tree(text)
     except ET.ParseError:
         raise ValueError(f"{os.path.basename(path)} can't be read (it may just be being saved).") from None
+    except ValueError:
+        raise ValueError(f"{os.path.basename(path)} isn't a Path of Building 2 file.") from None
     if root.tag != "PathOfBuilding2" or root.find("Build") is None:
         raise ValueError(f"{os.path.basename(path)} isn't a Path of Building 2 file.")
     return text

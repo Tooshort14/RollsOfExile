@@ -45,6 +45,13 @@ def decode(code):
     return unpack(base64.b64decode(raw)).decode("utf-8", errors="replace")
 
 
+def xml_tree(xml):
+    """XML from outside as a tree. A list of words of its own (DOCTYPE) is refused: with one, a few letters can stand for gigabytes. Path of Building never writes one."""
+    if "<!DOCTYPE" in xml:
+        raise ValueError("it isn't a Path of Building build")
+    return ET.fromstring(xml)
+
+
 def encode(xml):
     return base64.b64encode(zlib.compress(xml.encode("utf-8"))).decode().replace("+", "-").replace("/", "_")
 
@@ -67,7 +74,7 @@ def mod_lines(item_text):
 
 class Build:
     def __init__(self, code):
-        root = ET.fromstring(decode(code))
+        root = xml_tree(decode(code))
         b = root.find("Build")
         self.level = int((b.get("level") if b is not None else 0) or 0)
         names = [b.get("ascendClassName"), b.get("className")] if b is not None else []

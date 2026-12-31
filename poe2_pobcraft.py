@@ -13,10 +13,9 @@ import os
 import re
 import urllib.request
 import zipfile
-import xml.etree.ElementTree as ET
 
 from poe2_affixes import data_slots, template, ladders, req_text
-from poe2_build import MOST, decode
+from poe2_build import MOST, decode, xml_tree
 import poe2_choice as CH
 
 UA = "RollsOfExile/{ver} (+https://github.com/Tooshort14/RollsOfExile)"
@@ -190,7 +189,7 @@ class PobBuild:
     """The build's class, level and stages (one per item set), each with its equipped items in slot order."""
 
     def __init__(self, code):
-        root = ET.fromstring(decode(code))
+        root = xml_tree(decode(code))
         b = root.find("Build")
         self.level = int(float((b.get("level") if b is not None else 0) or 0))
         self.cls = (b.get("ascendClassName") or b.get("className") or "") if b is not None else ""
