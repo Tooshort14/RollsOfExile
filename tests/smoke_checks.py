@@ -38,6 +38,10 @@ for _ in range(40000):
         if q >= 25: won += 1; break
         if random.random() < 0.05 * (was - 20): break
 check(abs(won / 40000 - chance) < 0.01 and abs(used / 40000 - uses) < 0.03, ("played 40,000 times", won / 40000, used / 40000))
+mean, items, most, many = C.infuse_all(25); check(abs(mean - uses / chance) < 1e-9 and 5 < mean < 5.4 and most > mean and many == 2 and C.infuse_all(20) is None, (mean, items, most, many))
+check(C.merged(["+1 to Level of all Fire Spell Skills", "+1 to Level of all Cold Spell Skills"]) == "+1 to Level of all Cold or Fire Spell Skills" and C.merged(["a", "b"]) == "a or b", C.merged(["+1 to Level of all Fire Spell Skills", "+1 to Level of all Cold Spell Skills"]))
+check(C._write("+# to level of all fire spell skills", 2) == "+2 to Level of all Fire Spell Skills" and C._write("+# to level of all skills", 1) == "+1 to Level of all Skills", C._write("+# to level of all fire spell skills", 2))
+check(C.passive_names(["Attribute", "Bleeding Damage", "Attribute"], 2) == "Bleeding Damage and 2 attribute passives", C.passive_names(["Attribute", "Bleeding Damage", "Attribute"], 2))
 # ---- before and after
 day = 86400; n = {"CombinedDPS": 100.0, "TotalEHP": 50.0, "FireResistTotal": 76}
 log = C.mark([], C.snapshot(n, 90, 10 * day + 5, "k")); log = C.mark(log, C.snapshot(dict(n, CombinedDPS=120), 90, 10 * day + 90, "k")); log = C.mark(log, C.snapshot(dict(n, CombinedDPS=150), 90, 10 * day + 900, "k", 3.456))
@@ -132,4 +136,12 @@ IX = TR.StatIndex({"entries": [{"id": "explicit.spells", "text": "# to Level of 
 q = C.line_search("Amulets", ["+5 to Level of all Spell Skills"], IX, 90, {"Str": 10}); check(q["query"]["stats"][0]["filters"] == [{"id": "explicit.spells", "disabled": False, "value": {"min": 5}}] and q["query"]["filters"]["type_filters"]["filters"]["category"]["option"] == "accessory.amulet" and any(f["id"] == "pseudo.pseudo_total_strength" for g in q["query"]["stats"] for f in g["filters"]), q)
 check(C.line_search("Amulets", ["+5 to Level of all Frogs"], IX, 90) is None and C.line_search("Helmets", ["+1 to Level of all Spell Skills"], IX, 90, unique="The Vertex")["query"]["name"] == "The Vertex", "a stat the site doesn't have; a unique")
 e.close()
-print(f"smoke_checks: {checks} checks OK")
+
+# ---- the card in the real window, in both editions, the second time with Windows' largest usual text (Linux with Xvfb, GitHub's Windows machine)
+import subprocess, tempfile, own_screen
+screen = own_screen.before("1300x1100"); left = "no screen for it" if screen is None else ""
+for edition, text in (("safe", "1"), ("full", "1.5")) if not left else ():
+    r = subprocess.run(screen + [sys.executable, os.path.join(ROOT, "tests", "window_checks.py"), tempfile.mkdtemp()], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900,
+                       env=dict(os.environ, POE2ROLLER_EDITION=edition, TEXT_SIZE=text))
+    check(r.returncode == 0, ("the window", edition, text, (r.stdout + r.stderr)[-2500:])); left = left or ("" if "window ok" in r.stdout else r.stdout.strip())
+print(f"smoke_checks: {checks} checks OK" + (f" (without the window: {left})" if left else ""))

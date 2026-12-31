@@ -15,6 +15,7 @@
 
 ask(what, with): the engine's answer (poe2_engine). Every gain is an estimate by Path of Building's engine. A price is never worked out here: the page looks it up and shows "unknown" when
 there is none."""
+import random
 import re
 
 import poe2_engine as EN
@@ -132,31 +133,44 @@ def _levels(line):
     return (TR.line_value(line) or 0, t) if LEVEL in t else None
 
 
+def _write(t, n):
+    """"+# to level of all fire spell skills" with 2: "+2 to Level of all Fire Spell Skills", the way the game writes it."""
+    head, tail = t.replace("#", f"{n:g}", 1).split(LEVEL)
+    return f"{head}to Level of all{re.sub(r'[a-z]+', lambda m: m[0].capitalize() if m[0] not in ('of', 'and', 'with') else m[0], tail)}"
+
+
 def level_sources(ask, worn, pool, names, level, corrupted=lambda cls, base: [], tell=lambda text: None):
     """Every place one more level of the skill he casts can come from. worn: {place: {"base", "lines", "own", "name"}} ("slots" of the engine), pool: {class: {base: mods}}, corrupted: (class,
     base) -> the enchantments a Vaal Orb can add. {"level", "gem", "one": (damage, survivability) for one more level, "rows": [{"kind": "item" | "corrupted" | "rune" | "quality" | "gem",
     "slot", "what", "has", "more", "damage", "survivability", "line", "cls", "price": the name to look a price up for}], "counts": the lines that count}. rows None: nothing raises it."""
     of, ilvl = {b: c for c, bs in pool.items() for b in bs}, UG.item_level(level)
     places = [s for s in UG.SLOTS if (worn.get(s) or {}).get("base") in of]
-    found = {}                                                         # place -> [(levels, line, side, groups)]
-    for slot in places:
+    found, known = {}, {}                                              # place -> {base: [(levels, line, side, groups)]}
+
+    def of_base(cls, base):
+        if (cls, base) not in known:
+            some = known[cls, base] = []
+            for fam in PC.families(pool[cls][base], names):
+                for tier in UG.tiers_for(fam, ilvl)[:1]:
+                    text = names[fam.tiers[tier - 1][0]][1]
+                    got = _levels(EN.middle(text).split("\n")[0])
+                    if got:
+                        some.append((max(UG.rolls(text)) or got[0], got[1], fam.side, fam.groups))
+        return known[cls, base]
+    for slot in places:                                                # another wand can have levels that his kind of wand can't
         cls, base = of[worn[slot]["base"]], worn[slot]["base"]
-        for fam in PC.families(pool[cls][base], names):
-            for tier in UG.tiers_for(fam, ilvl)[:1]:
-                text = names[fam.tiers[tier - 1][0]][1]
-                got = _levels(EN.middle(text).split("\n")[0])
-                if got:
-                    high = max(UG.rolls(text)) or got[0]
-                    found.setdefault(slot, []).append((high, got[1], fam.side, fam.groups))
+        some = {b: of_base(cls, b) for b in ([base] + [b for b in pool[cls] if b != base] if slot.startswith("Weapon") else [base])}
+        if any(some.values()):
+            found[slot] = some
     sockets = {x["slot"]: x for x in ask("sockets", {})["items"]}
     runes = [(slot, r["name"], *got) for slot, x in sockets.items() for r in x["can"] for l in r["lines"] for got in [_levels(l)] if got and r["level"] <= level]
     enchants = [(slot, *got) for slot in places for l in corrupted(of[worn[slot]["base"]], worn[slot]["base"]) for got in [_levels(l)] if got]
-    kinds = sorted({t for x in found.values() for _n, t, *_ in x} | {t for *_x, t in runes} | {t for *_x, t in enchants} | {_levels(l)[1] for w in worn.values() for l in w.get("lines") or [] if _levels(l)})
+    kinds = sorted({t for some in found.values() for x in some.values() for _n, t, *_ in x} | {t for *_x, t in runes} | {t for *_x, t in enchants} | {_levels(l)[1] for w in worn.values() for l in w.get("lines") or [] if _levels(l)})
     out = {"level": None, "gem": None, "one": (None, None), "rows": [], "counts": []}
     if not places or not kinds:
         return out
     tell("Trying which levels count for your skill...")
-    write = lambda t, n: t.replace("#", f"{n:g}", 1)
+    write = _write
     r = ask("plus", {"slot": places[0], "lines": [write(t, 1) for t in kinds]})
     now, start = r["now"], r.get("level")
     out.update(level=start, gem=(ask("level", {}) or {}).get("gem"))
@@ -166,19 +180,27 @@ def level_sources(ask, worn, pool, names, level, corrupted=lambda cls, base: [],
     out["counts"] = counts
     has = lambda lines: sum(n for l in lines or [] for n, t in [_levels(l) or (0, "")] if t in counts)
     rows = []
-    for slot, some in found.items():
-        best, taken = 0, set()
-        lines = []
-        for n, t, _side, groups in sorted((x for x in some if x[1] in counts), key=lambda x: -x[0]):
-            if not taken & set(groups):                                # two that share a group can't be on one item
-                best, taken = best + n, taken | set(groups)
-                lines.append(write(t, n))
+    for slot, bases in found.items():
+        top = None
+        for base, some in bases.items():
+            best, taken, lines = 0, set(), []
+            for n, t, _side, groups in sorted((x for x in some if x[1] in counts), key=lambda x: -x[0]):
+                if not taken & set(groups):                            # two that share a group can't be on one item
+                    best, taken = best + n, taken | set(groups)
+                    lines.append(write(t, n))
+            if best and (top is None or best > top[0]):
+                top = [best, lines, base, []]
+            if best and best == top[0] and len(lines) == 1 == len(top[1]) and lines[0] not in top[3]:
+                top[3].append(lines[0])                                # as much on another base, of another element
         mine = has(worn[slot].get("lines"))
-        if best > mine:
-            rows.append({"kind": "item", "slot": slot, "what": " and ".join(lines), "lines": lines, "has": mine, "more": best - mine, "cls": of[worn[slot]["base"]]})
-    for slot, n, t in enchants:
-        if t in counts:
-            rows.append({"kind": "corrupted", "slot": slot, "what": write(t, n), "lines": [write(t, n)], "has": 0, "more": n, "cls": of[worn[slot]["base"]]})
+        if top and top[0] > mine:
+            rows.append({"kind": "item", "slot": slot, "what": merged(top[3]) if top[3][1:] else " and ".join(top[1]), "lines": top[3] or top[1], "either": bool(top[3][1:]), "has": mine, "more": top[0] - mine, "cls": of[worn[slot]["base"]],
+                         "other": worn[slot]["base"] if top[2] != worn[slot]["base"] else ""})
+    for slot in places:
+        some = sorted({(n, t) for s, n, t in enchants if s == slot and t in counts}, reverse=True)
+        some = [write(t, n) for n, t in some if n == some[0][0]]
+        if some:
+            rows.append({"kind": "corrupted", "slot": slot, "what": merged(some), "lines": some, "has": 0, "more": TR.line_value(some[0]), "cls": of[worn[slot]["base"]]})
     for slot, name, n, t in runes:
         if t in counts:
             rows.append({"kind": "rune", "slot": slot, "what": f"{name}: {write(t, n)}", "lines": [], "has": 0, "more": n, "price": name})
@@ -200,16 +222,21 @@ def level_sources(ask, worn, pool, names, level, corrupted=lambda cls, base: [],
     return out
 
 
-def line_search(cls, lines, index, level, needs=None, least=None, unique=""):
+def line_search(cls, lines, index, level, needs=None, least=None, unique="", either=False):
     """The trade site's question for items of this class with these lines (at least so much of each), cheapest first, and with what the build needs from the place. None: the site doesn't
-    have one of them. least: {line: the lowest number}."""
+    have one of them. least: {line: the lowest number}. either: one of the lines is enough."""
     local, some = TR.own_lines(cls), []
     for line in lines:
         ids = index.find_all(line, "explicit", local) or index.find_all(line, "enchant", local)
         if not ids:
+            if either:
+                continue
             return None
         v = (least or {}).get(line, TR.line_value(line))
         some.append([{"id": i, "disabled": False, **({"value": {"min": UG._least(v)}} if v else {})} for i in ids[:2]])
+    if not some:
+        return None
+    some = [[f for x in some for f in x]] if either else some
     one = [x[0] for x in some if len(x) == 1]
     stats = ([{"type": "and", "filters": one}] if one else []) + [{"type": "count", "value": {"min": 1}, "filters": x} for x in some if len(x) > 1]
     stats += UG._need_groups(needs or {}, index, (), local, lean=0) if needs else []
@@ -242,6 +269,40 @@ def infuse(goal, start=20, two=1 / 6):
     return reach, uses
 
 
+def infuse_all(goal, start=20, two=1 / 6, plays=20000):
+    """Until it worked, with a new item after every one that got corrupted too early: (infusers on average, items on average, infusers and items that are enough in 9 of 10 cases). Played, always
+    with the same dice."""
+    chance, uses = infuse(goal, start, two)
+    if goal <= start or chance <= 0.001:
+        return None
+    dice, used, items = random.Random(7), [], []
+    for _ in range(plays):
+        n, k = 0, 0
+        while True:
+            q, k, there = start, k + 1, False
+            while not there:
+                was, n = q, n + 1
+                q += 2 if dice.random() < two else 1
+                there = q >= goal
+                if not there and dice.random() < 0.05 * max(0, was - 20):
+                    break
+            if there:
+                break
+        used.append(n)
+        items.append(k)
+    at = int(0.9 * plays)
+    return uses / chance, 1 / chance, sorted(used)[at], sorted(items)[at]
+
+
+def merged(lines):
+    """"+1 to Level of all Cold, Fire or Lightning Spell Skills": several lines that only differ in one word, any of which will do."""
+    got = [re.fullmatch(r"(.* of all )(\w+)( Spell Skills)", l) for l in lines]
+    if len(lines) > 1 and all(got) and len({(m[1], m[3]) for m in got}) == 1:
+        some = sorted(m[2] for m in got)
+        return f"{got[0][1]}{', '.join(some[:-1])} or {some[-1]}{got[0][3]}"
+    return " or ".join(lines)
+
+
 # ---------------------------------------------------------------------------------------------------------------
 # runes
 # ---------------------------------------------------------------------------------------------------------------
@@ -258,10 +319,10 @@ def gaps(now, goals=None):
     return out
 
 
-def rune_plan(ask, now, goals=None, weight="both", level=100, tell=lambda text: None):
+def rune_plan(ask, now, goals=None, weight="both", level=100, tell=lambda text: None, cost=lambda name: None):
     """Other runes for what he wears. {"items": the engine's sockets, "gaps": what is missing now, "close": [swap] that together close them, "left": what is still missing then, "after": the
     numbers with those, "best": [swap] that bring most, one at a time}. A swap: {"slot", "name": the item, "at": which socket, "old", "new", "lines", "damage", "survivability", "score",
-    "bad": what gets worse}."""
+    "bad": what gets worse}. cost(name): a rune's price or None; of two that close the same gap the cheaper one is taken."""
     items, value, swaps = ask("sockets", {})["items"], UG.valuer(now, goals, weight), []
     worn = [r for x in items for r in x["runes"] if r != "None"]
     miss = gaps(now, goals)
@@ -288,7 +349,9 @@ def rune_plan(ask, now, goals=None, weight="both", level=100, tell=lambda text: 
         some = [w for w in swaps if (w["slot"], w["at"]) not in taken and closes(w) > 0 and not (w["limit"] and sum(c["new"] == w["new"] for c in close) >= w["limit"])]
         if not some:
             break
-        best = max(some, key=lambda w: (closes(w), w["score"]))
+        most = max(closes(w) for w in some)
+        price = lambda w: cost(w["new"]) if cost(w["new"]) is not None else 1e9
+        best = min((w for w in some if closes(w) >= most - 0.5), key=lambda w: (price(w), -w["score"]))
         close.append(best)
         # the next free socket with the same rune in it is a place of its own
         taken.add((best["slot"], best["at"]))
@@ -426,6 +489,13 @@ def half_made(jewel, emotions):
 # ---------------------------------------------------------------------------------------------------------------
 # what does nothing
 # ---------------------------------------------------------------------------------------------------------------
+def passive_names(names, plain, first_plain=False):
+    """"Staggering Wounds, Bleeding Damage and 5 attribute passives": a group of passives that hang on one. plain: how many of them only give an attribute."""
+    some = [n for n in dict.fromkeys(names) if n not in ("Attribute", "Strength", "Dexterity", "Intelligence")]
+    more = len(some) - 4
+    return and_list(some[:4] + ([f"{more} more"] if more > 0 else []) + ([plural(plain, "attribute passive")] if plain else []))
+
+
 def idle(ask, slots, now, weight="both", goals=None, tell=lambda text: None, small=0.5):
     """What he could give away. {"mods": [{"slot", "name", "line", "why": "extra" | "other" | "none", "moves": [names]}] modifiers that change neither damage nor survivability,
     "passives": [{"name", "with", "points", "damage", "survivability", "odd": Path of Building can't read a line of it, "moves"}] groups of passives whose loss costs less than `small` percent a
@@ -449,7 +519,7 @@ def idle(ask, slots, now, weight="both", goals=None, tell=lambda text: None, sma
         loss = value(r["now"]) - value(p["new"])
         if 100 * loss / p["points"] < small and not EN.warnings(r["now"], p["new"], goals):
             d, s = EN.verdict(r["now"], p["new"])
-            rows.append({"name": p["name"], "with": p["with"], "points": p["points"], "damage": d, "survivability": s, "odd": bool(p.get("odd")), "moves": EN.elsewhere(r["now"], p["new"]),
+            rows.append({"name": p["name"], "title": passive_names([p["name"]] + p["with"], p.get("plain") or 0, p["attribute"]), "all": list(dict.fromkeys(p.get("all") or p["lines"])), "with": p["with"], "points": p["points"], "damage": d, "survivability": s, "odd": bool(p.get("odd")), "moves": EN.elsewhere(r["now"], p["new"]),
                          "loss": loss, "ids": p["ids"], "set": p.get("set") or 0, "lines": p["lines"]})
     taken = set()
     for p in sorted(rows, key=lambda p: (round(100 * p["loss"] / p["points"], 2), -p["points"])):

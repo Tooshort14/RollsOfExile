@@ -562,18 +562,19 @@ function do_.passives()
   local _, base = build.calcsTab:GetMiscCalculator()
   for _, node in pairs(build.spec.allocNodes) do
     if (node.type == "Normal" or node.type == "Notable" or node.type == "Keystone" or node.type == "Socket") and not node.isQuestReward and not node.isFreeAllocate then
-      local out, names, ids, n, odd = {}, {}, { node.id }, 0, false
+      local out, names, ids, n, odd, plain, lines = {}, {}, { node.id }, 0, false, 0, {}
       for _, d in ipairs(node.depends or { node }) do
         if d.alloc and not out[d] then
           out[d] = true; n = n + 1
           if d ~= node then names[#names + 1] = d.dn; ids[#ids + 1] = d.id end
           for _, m in ipairs(d.mods or {}) do odd = odd or m.extra and true or false end
+          if d.isAttribute then plain = plain + 1 else for _, l in ipairs(d.sd or {}) do lines[#lines + 1] = l end end
         end
       end
       out[node] = true; fresh()
       local ok, o = pcall(calc, { removeNodes = out }, parts ~= nil)
       if ok then
-        r[#r + 1] = { id = node.id, name = node.dn, type = node.type, lines = node.sd, attribute = node.isAttribute and true or false, points = math.max(1, n), with = names, ids = ids, odd = odd,
+        r[#r + 1] = { id = node.id, name = node.dn, type = node.type, lines = node.sd, attribute = node.isAttribute and true or false, points = math.max(1, n), with = names, ids = ids, odd = odd, plain = plain, all = lines,
           set = node.allocMode or 0, ascendancy = node.ascendancyName, new = numbers(o) }
       end
     end
@@ -623,7 +624,12 @@ function do_.plus(q)
   end
   return { now = base, level = level, each = r }
 end
-function do_.level() fresh(); return { level = levels(), gem = (function() local s = main_skill(); return s and s.activeEffect.srcInstance and s.activeEffect.srcInstance.level end)() } end
+function do_.level()                           -- the level of the skill he casts, and of its gem
+  fresh()
+  local one = GlobalCache.cachedData.MAIN[source or cacheSkillUUID(main_skill(), build.calcsTab.mainEnv)]
+  local gem = one and one.ActiveSkill.activeEffect.srcInstance
+  return { level = levels(), gem = gem and not gem.fromItem and gem.gemData and gem.level or nil }
+end
 function do_.quality(q)
   -- jewellery: from which quality on a line about levels of skills gives one more, for the catalyst that makes it stronger
   local calc, old, r = build.calcsTab:GetMiscCalculator(), worn(q.slot), {}
@@ -1010,7 +1016,7 @@ class Engine:
             i = next((s["index"] for s in all_ if s["label"] == want), None) if want != main else None
             if i is not None:
                 r.update(self._one(n, "skill", {"index": i}))
-            r.update(skills=[s["label"] for s in all_], label=main if i is None else want, worn=self._one(n, "gear", {})["slots"])
+            r.update(skills=[s["label"] for s in all_], label=main if i is None else want, worn=self._one(n, "gear", {})["slots"], spirit=self._one(n, "spirit", {}))
             return r
         finally:
             self.build, self.skill = mine, skill
@@ -1190,7 +1196,7 @@ def elsewhere(now, new):
         a, b = now.get(k) or 0, new.get(k) or 0
         if abs(a - b) > 1e-6 * max(1, abs(a)) and name not in out and not (k.endswith("ResistTotal") and any(k[:-11] in (x or "").title() for x in out)):
             out.append(name)
-    return out
+    return [x for x in out if x != "free Spirit" or "Spirit" not in out]
 
 
 def notes(now, new):
