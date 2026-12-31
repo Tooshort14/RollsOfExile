@@ -1,7 +1,7 @@
 # Safety review of Rolls of Exile 0.32.0
 
 - **Commits:** [v0.31.1...v0.32.0](https://github.com/Tooshort14/RollsOfExile/compare/v0.31.1...v0.32.0)
-- **Reviewed commit:** `eece2d9c009e2be9820c57d011f3214fc8ae2274`
+- **Reviewed commit:** `35b5c368adef00551a1ba7054e8caa67e1ff7e67`
 - **Date:** December 31, 2026
 - **Who did it:** an AI agent (Claude) that didn't write the changes. It read every change to the program since the last version before it came out. This is not an independent audit by a person,
   and the changes were written with the same kind of AI, so both can miss the same thing. It says what was looked at, not that nothing bad can happen.
@@ -20,6 +20,8 @@
   can't publish, and the one that publishes builds nothing. A change that a stranger suggests gets no secret and can't publish anything.
 - **Private things:** all changes and their messages were searched for keys, mail addresses, folders with a user's name and the names of players who don't want to be named. Nothing found. The two new pictures show
   made-up items.
+- **After the first look:** two more commits (92c3529 and 35b5c36) changed only tests and our own working notes. They were read, too: nothing in the app changed, and one test now uses a stand-in for a slow
+  calculation that other tests still run.
 
 ## Found and fixed
 
@@ -40,7 +42,8 @@ Found and left as it is:
 
 ## What couldn't be checked
 
-- Nothing was tried in the game or on a real Windows PC. The tests ran on Linux with stand-ins for the game, the mouse and the websites. That includes how Full tells empty cells apart.
+- Nothing was tried in the game, and for this review the tests ran on Linux with stand-ins for the game, the mouse and the websites. That includes how Full tells empty cells apart. We also ran the tests on one of
+  GitHub's Windows machines. That isn't part of this review.
 - By our notes, the new way to build and publish runs on GitHub for the first time with this version. Here the virus scan, the signed record and what "Check my copy" says about one were only read and tried with
   made-up answers.
 - Whether the GitHub tools' fixed commits really are the versions written beside them. They weren't looked up.
