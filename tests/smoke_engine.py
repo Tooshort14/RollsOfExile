@@ -22,7 +22,7 @@ check(EN.damage({"CombinedDPS": 50, "TotalDPS": 40}) == 50 and EN.damage({"Total
 check(EN.verdict({"TotalEHP": 100}, {"TotalEHP": 110}) == (None, EN.change(110, 100)), "a build without damage has none to compare: unknown, never 0")
 now = {"Life": 1000, "FireResist": 75, "MissingFireResist": 0, "ColdResist": 80, "MissingColdResist": 0, "Str": 100, "ReqStr": 90, "SpiritUnreserved": 5, "EffectiveMovementSpeedMod": 1.2}
 new = dict(now, Life=1050.4, FireResist=61, MissingFireResist=14, ColdResist=79, MissingColdResist=1, Str=80, SpiritUnreserved=-25, EffectiveMovementSpeedMod=1.25)
-check(EN.rows(now, new) == [("Life", 1000, 1050, ""), ("Fire resistance", 75, 61, "%"), ("Cold resistance", 80, 79, "%"), ("Strength", 100, 80, ""), ("Movement speed", 20, 25, "%")], EN.rows(now, new))
+check(EN.rows(now, new) == [("Life", 1000, 1050, ""), ("Fire resistance", 75, 61, "%"), ("Cold resistance", 80, 79, "%"), ("Strength", 100, 80, ""), ("Free Spirit", 5, -25, ""), ("Movement speed", 20, 25, "%")], EN.rows(now, new))
 w = EN.warnings(now, new)
 check(len(w) == 4 and "61% (14% under the cap)" in w[0] and "79% (1% under the cap)" in w[1] and "10 Strength short" in w[2] and "25 Spirit short" in w[3], w)
 check(EN.warnings(now, now) == [] and EN.warnings(dict(now, FireResist=20), dict(now, FireResist=40)) == [], "nothing lost, or getting better: no warning")

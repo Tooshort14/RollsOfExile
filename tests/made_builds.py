@@ -24,9 +24,9 @@ def build(*groups, xml=SPARK, main=1, level=90, custom=()):
     return xml.replace('<CustomModifierBlock enabled="true" title="Default">', '<CustomModifierBlock enabled="true" title="Default">\n' + "\n".join(custom), 1)
 
 
-def item(base, *lines, name="Made Thing", own=()):
-    """A rare the way Path of Building writes it. own: the base's own lines."""
-    return "\n".join(["Rarity: RARE", name, base, "Item Level: 82", f"Implicits: {len(own)}", *own, *lines])
+def item(base, *lines, name="Made Thing", own=(), runes=()):
+    """A rare the way Path of Building writes it. own: the base's own lines. runes: what is in its sockets, "None" for an empty one."""
+    return "\n".join(["Rarity: RARE", name, base, "Item Level: 82", *(["Sockets: " + " ".join("S" * len(runes))] if runes else []), *(f"Rune: {r}" for r in runes), f"Implicits: {len(own)}", *own, *lines])
 
 
 WEAKNESS = gem("Elemental Weakness", "SkillGemElementalWeakness", "ElementalWeaknessPlayer")

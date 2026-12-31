@@ -100,7 +100,8 @@ local KEEP = { "Life", "Spirit", "EnergyShield", "Mana", "SpiritUnreserved", "Li
   "FireResistTotal", "ColdResistTotal", "LightningResistTotal", "ChaosResistTotal",
   "TotalEHP", "PhysicalMaximumHitTaken", "FireMaximumHitTaken", "ColdMaximumHitTaken", "LightningMaximumHitTaken", "ChaosMaximumHitTaken", "EffectiveMovementSpeedMod",
   "TotalDPS", "CombinedDPS", "AverageDamage", "AverageHit", "Speed", "CritChance", "Str", "Dex", "Int", "ReqStr", "ReqDex", "ReqInt", "EffectiveBlockChance", "LifeRegenRecovery", "EnergyShieldRecharge",
-  "LifeOnKill", "ManaOnKill", "ManaRegenRecovery" }
+  "LifeOnKill", "ManaOnKill", "ManaRegenRecovery", "StunThreshold", "AilmentThreshold", "EffectiveLootRarityMod", "AreaOfEffectRadiusMetres", "Duration", "LifeLeechGainRate", "ManaLeechGainRate",
+  "EnergyShieldRechargeDelay", "PresenceRadiusMetres", "ActionSpeedMod", "LifeRecoveryRateMod", "LightRadiusMod" }
 local COSTS = { "LifeCost", "ManaCost" }
 
 local parts, source = nil, nil                 -- the skills of the main group whose damage is added up (nil: only one deals any), and the skill he casts himself, when the main one is set off by it
@@ -115,6 +116,7 @@ local function numbers(o)
   local cast = source and GlobalCache.cachedData[(o == base or o == build.calcsTab.mainOutput) and "MAIN" or "CALCULATOR"][source]           -- what a cast costs: an explosion costs nothing, the curse before it does
   local from = cast or o                       -- its own numbers, not those of its Env: that one is used again for the next skill
   for _, k in ipairs(COSTS) do if whole(from[k]) then r[k] = from[k] end end
+  if cast and whole(cast.Speed) then r.CastSpeed = cast.Speed end
   r.Level = build.characterLevel
   return r
 end
@@ -489,6 +491,251 @@ function do_.raw(q)                            -- a copied item the way Path of 
   local it = item_of(q.text)
   return it and { raw = it:BuildRaw(), name = it.name, base = it.baseName, type = it.type } or {}
 end
+-- ---- more ways to get better (poe2_checks)
+local function main_skill() return build.calcsTab.mainEnv.player.mainSkill end
+local function levels()                        -- the level the skill he casts has in the calculator's last answer, or in the build itself
+  local n = nil
+  for _, kind in ipairs({ "CALCULATOR", "MAIN" }) do
+    local one = GlobalCache.cachedData[kind][source or cacheSkillUUID(main_skill(), build.calcsTab.mainEnv)]
+    n = n or one and one.ActiveSkill.activeEffect.level
+  end
+  return n
+end
+function do_.points()
+  -- passive points he hasn't spent, as if every one of the campaign was earned: normal ones, and how many more a weapon set could have
+  local used, asc, _, _, one, two, three = build.spec:CountAllocNodes()
+  local all, most = build.calcsTab.mainOutput, math.max(one, two, three)
+  local quests = build.maxWeaponSets or 24
+  local free = build.characterLevel - 1 + quests + (all.ExtraPoints or 0) - (used - (one + two + three - most))
+  local top = quests + (all.PassivePointsToWeaponSetPoints or 0)
+  local function set(n) return math.max(0, math.min(top - n, math.max(0, free) + most - n)) end
+  return { free = free, ascendancy = 8 - asc, sets = { set(one), set(two) }, used = { one, two }, campaign = quests }
+end
+function do_.sets()
+  -- the main skill cast from each weapon set it may be used in. Empty: it is only for one
+  local g, r, n = build.skillsTab.socketGroupList[build.mainSocketGroup], {}, build.itemsTab:GetWeaponSetCount()
+  local was, may = { g.set1, g.set2, g.set3 }, 0
+  for i = 1, n do if was[i] ~= false then may = may + 1 end end
+  if may < 2 then return { sets = r } end
+  local flags = {}
+  for _, x in ipairs(build.skillsTab.socketGroupList) do flags[x] = { x.set1, x.set2, x.set3 } end
+  for i = 1, n do
+    if was[i] ~= false then
+      for k = 1, 3 do g["set" .. k] = k == i end
+      again()
+      local one = build.itemsTab.items[build.itemsTab.slots[weaponSetSlotName("Weapon 1", i)].selItemId]
+      if g["set" .. i] and weapons() == i then r[#r + 1] = { set = i, now = numbers(build.calcsTab.mainOutput), weapon = one and (one.title or one.name) or nil } end
+      for x, f in pairs(flags) do x.set1, x.set2, x.set3 = f[1], f[2], f[3] end
+    end
+  end
+  again(); source = main_skill().skillData.triggerSourceUUID
+  return { sets = r }
+end
+function do_.spirit()
+  -- what each skill he keeps up takes of his Spirit, and what those that are switched off in the build would take
+  local list = build.skillsTab.socketGroupList
+  local function taken_(want)
+    local r, at = {}, {}
+    for _, skill in ipairs(build.calcsTab.mainEnv.player.activeSkillList) do
+      local g, n = skill.socketGroup, skill.skillData.SpiritReservedBase
+      if g and want(g) and whole(n) and n > 0 then
+        if not at[g] then at[g] = { name = StripEscapes(g.displayLabel or skill.activeEffect.grantedEffect.name), spirit = 0 }; r[#r + 1] = at[g] end
+        at[g].spirit = at[g].spirit + n
+      end
+    end
+    return r
+  end
+  local now, on, off, more = build.calcsTab.mainOutput, taken_(function() return true end), {}, {}
+  for _, g in ipairs(list) do if not g.enabled and #(g.gemList or {}) > 0 then off[#off + 1] = g; off[g] = true; g.enabled = true end end
+  local r = { total = now.Spirit or 0, free = now.SpiritUnreserved or 0, on = on }
+  if #off > 0 then
+    again(); more = taken_(function(g) return off[g] end)
+    for _, g in ipairs(off) do g.enabled = false end
+    again()
+  end
+  r.off = more
+  return r
+end
+function do_.passives()
+  -- each passive with everything that hangs on it taken out once. moves: another number than damage and survivability changes
+  local calc, r = build.calcsTab:GetMiscCalculator(), {}
+  local _, base = build.calcsTab:GetMiscCalculator()
+  for _, node in pairs(build.spec.allocNodes) do
+    if (node.type == "Normal" or node.type == "Notable" or node.type == "Keystone" or node.type == "Socket") and not node.isQuestReward and not node.isFreeAllocate then
+      local out, names, ids, n, odd = {}, {}, { node.id }, 0, false
+      for _, d in ipairs(node.depends or { node }) do
+        if d.alloc and not out[d] then
+          out[d] = true; n = n + 1
+          if d ~= node then names[#names + 1] = d.dn; ids[#ids + 1] = d.id end
+          for _, m in ipairs(d.mods or {}) do odd = odd or m.extra and true or false end
+        end
+      end
+      out[node] = true; fresh()
+      local ok, o = pcall(calc, { removeNodes = out }, parts ~= nil)
+      if ok then
+        r[#r + 1] = { id = node.id, name = node.dn, type = node.type, lines = node.sd, attribute = node.isAttribute and true or false, points = math.max(1, n), with = names, ids = ids, odd = odd,
+          set = node.allocMode or 0, ascendancy = node.ascendancyName, new = numbers(o) }
+      end
+    end
+  end
+  return { now = numbers(base), each = r }
+end
+function do_.anoints(q)
+  -- the notables an amulet can be anointed with, q.n of them from number q.from on: the numbers with his amulet and that one in place of the one it has
+  local all = {}
+  for _, node in pairs(build.spec.nodes) do if node.recipe and #node.recipe > 0 and node.type == "Notable" and not node.ascendancyName then all[#all + 1] = node end end
+  table.sort(all, function(a, b) return a.id < b.id end)
+  local old = worn("Amulet")
+  if not old then return { of = #all, each = {}, none = true } end
+  local bare_, had = item_of(old:BuildRaw()), anointed(old.enchantModLines)
+  for i = #bare_.enchantModLines, 1, -1 do if bare_.enchantModLines[i].line:find("^Allocates ") then table.remove(bare_.enchantModLines, i) end end
+  bare_:BuildAndParseRaw()
+  local calc, r = build.calcsTab:GetMiscCalculator(), {}
+  fresh()
+  local without = numbers(calc({ repSlotName = "Amulet", repItem = bare_ }, parts ~= nil))
+  for i = q.from, math.min(#all, q.from + q.n - 1) do
+    local node = all[i]
+    local mine = false
+    for _, l in ipairs(had) do mine = mine or l.line:find("Allocates " .. node.dn, 1, true) and #l.line == #("Allocates " .. node.dn) end
+    local one = { name = node.dn, lines = node.sd, emotions = node.recipe, mine = mine or nil, has = node.alloc and not mine or nil }
+    if not one.has then
+      fresh()
+      local ok, o = pcall(calc, { repSlotName = "Amulet", repItem = bare_, addNodes = { [node] = true } }, parts ~= nil)
+      if ok then one.new = numbers(o) end
+    end
+    r[#r + 1] = one
+  end
+  local _, base = build.calcsTab:GetMiscCalculator()
+  return { now = numbers(base), without = without, of = #all, each = r, corrupted = old.corrupted and true or false, has = had[1] and said(had[1]) or nil }
+end
+function do_.plus(q)
+  -- his own item in this place (nothing there: a bare one of q.base) with each of q.lines on top, and the level the skill he casts has then
+  local calc, old, r = build.calcsTab:GetMiscCalculator(), worn(q.slot), {}
+  local raw = old and old:BuildRaw() or q.base and bare(q.base, true)
+  if not raw then return { each = r, none = true } end
+  local base = tried(calc, q.slot, item_of(raw))
+  local level = levels()
+  for i, line in ipairs(q.lines) do
+    local it = item_of(raw)
+    for l in line:gmatch("[^\n]+") do local list, extra = modLib.parseMod(l); it.explicitModLines[#it.explicitModLines + 1] = { line = l, modList = list or {}, extra = extra } end
+    it:BuildModList()
+    r[i] = { new = tried(calc, q.slot, it), level = levels() }
+  end
+  return { now = base, level = level, each = r }
+end
+function do_.level() fresh(); return { level = levels(), gem = (function() local s = main_skill(); return s and s.activeEffect.srcInstance and s.activeEffect.srcInstance.level end)() } end
+function do_.quality(q)
+  -- jewellery: from which quality on a line about levels of skills gives one more, for the catalyst that makes it stronger
+  local calc, old, r = build.calcsTab:GetMiscCalculator(), worn(q.slot), {}
+  if not old or not (old.type == "Amulet" or old.type == "Ring") then return { steps = r } end
+  local function number(it) local n = 0; for _, l in ipairs(it.explicitModLines) do local t = itemLib.applyRange(l.line, l.range or 1, l.valueScalar) or l.line; if t:find(" to Level of ") then n = n + (tonumber(t:match("%+(%d+)")) or 0) end end return n end
+  local kinds = { "Flesh", "Neural", "Carapace", "Uul-Netol's", "Xoph's", "Tul's", "Esh's", "Chayula's", "Reaver", "Sibilant", "Skittering", "Adaptive", "Necrotic" }
+  local function plain(l) return (l:gsub("%(.-%)", "#"):gsub("%d+", "#"):gsub("^%+", "")) end
+  local tags = {}                              -- a copied item doesn't say which catalyst its lines go with: Path of Building's list of modifiers does
+  for _, m in pairs(data.itemMods.Item) do
+    if #(m.modTags or {}) > 0 and #m == 1 and m[1]:find(" to Level of ") then tags[plain(m[1])] = tags[plain(m[1])] or m.modTags end         -- a modifier with Mana as well goes with another one
+  end
+  local function with(kind, quality)
+    local it = item_of(old:BuildRaw())
+    for _, l in ipairs(it.explicitModLines) do if #(l.modTags or {}) == 0 then l.modTags = tags[plain(l.line)] or l.modTags end end
+    it.catalyst, it.catalystQuality = kind, quality; it:BuildAndParseRaw(); return it
+  end
+  for i, name in ipairs(kinds) do
+    local was = number(with(i, 0))
+    if was > 0 then
+      for quality = 1, 40 do
+        local it = with(i, quality)
+        if number(it) > was then
+          r[#r + 1] = { catalyst = name .. " Catalyst", quality = quality, from = was, to = number(it), new = tried(calc, q.slot, it) }; was = number(it)
+        end
+      end
+    end
+  end
+  local _, base = build.calcsTab:GetMiscCalculator()
+  return { now = numbers(base), steps = r, corrupted = old.corrupted and true or false, quality = old.catalystQuality or 0, kind = old.catalyst and kinds[old.catalyst] or nil, name = old.title or old.name }
+end
+function do_.sockets()
+  -- the runes in what he wears, and what else could go there
+  local r = {}
+  for _, name in ipairs(GEAR) do
+    local it = worn(name)
+    if it and (it.itemSocketCount or 0) > 0 then
+      local can, runes = {}, {}
+      for _, x in ipairs(build.itemsTab:GetValidRunesForItem(it)) do if x.name ~= "None" and not x.isSocketBound then can[#can + 1] = { name = x.name, lines = x.lines, level = x.req or 0, limit = x.limit, type = x.type } end end
+      for i = 1, it.itemSocketCount do runes[i] = it.runes[i] or "None" end
+      r[#r + 1] = { slot = name, name = it.title or it.name, base = it.baseName, type = it.type, runes = runes, can = can, corrupted = it.corrupted and true or false }
+    end
+  end
+  return { items = r }
+end
+local function runed(it, runes)                -- a copy of an item with these runes in it
+  local x = item_of(it:BuildRaw())
+  for i = 1, x.itemSocketCount do x.runes[i] = runes[i] or "None" end
+  x:UpdateRunes(); x:BuildModList()
+  return x
+end
+function do_.runes(q)
+  -- his item in this place with each of these sets of runes
+  local calc, it, r = build.calcsTab:GetMiscCalculator(), worn(q.slot), {}
+  if not it then return { each = r } end
+  for i, some in ipairs(q.sets) do r[i] = tried(calc, q.slot, runed(it, some)) end
+  local _, base = build.calcsTab:GetMiscCalculator()
+  return { now = numbers(base), each = r, raw = q.raw and runed(it, q.sets[1]):BuildRaw() or nil }
+end
+function do_.jewels()
+  -- the jewel sockets of his passive tree and what is in them
+  local r = {}
+  for id, slot in pairs(build.itemsTab.sockets or {}) do
+    if build.spec.allocNodes[id] then
+      local it = build.itemsTab.items[slot.selItemId or 0]
+      r[#r + 1] = { slot = slot.slotName, name = it and (it.title or it.name) or nil, base = it and it.baseName or nil, rarity = it and it.rarity or nil }
+    end
+  end
+  table.sort(r, function(a, b) return a.slot < b.slot end)
+  return { sockets = r }
+end
+function do_.emotions()
+  -- what each Liquid Emotion puts on a jewel: {name, base, side, line}
+  local r = {}
+  for _, e in pairs(data.emotions) do
+    for base, sides in pairs(e.mods or {}) do
+      for side, id in pairs(sides) do
+        local m = data.itemMods.Jewel[id]
+        if m and not e.radiusJewel then r[#r + 1] = { name = e.name, base = base, side = side:lower(), line = table.concat(m, "\n"), group = m.group } end
+      end
+    end
+  end
+  table.sort(r, function(a, b) return a.name .. a.base .. a.side < b.name .. b.base .. b.side end)
+  return { each = r }
+end
+function do_.unique(q)
+  -- a unique by its name, the version of today, its lowest rolls. q.slot: with each random line at its lowest and its highest there, and each corruption it can have
+  local found = nil
+  for _, it in pairs(main.uniqueDB.list) do if it.title == q.name and (not q.base or it.baseName == q.base or not found) then found = it end end
+  if not found then return { unknown = true } end
+  local it = item_of(found:BuildRaw())
+  local function to(x, at) for _, kind in ipairs({ "implicitModLines", "explicitModLines" }) do for _, l in ipairs(x[kind]) do if l.range then l.range = at end end end x:BuildAndParseRaw(); return x end
+  to(it, 0)
+  local r = { name = it.title, base = it.baseName, raw = it:BuildRaw(), random = {}, corruptions = {}, variants = it.variantList }
+  if not q.slot or not valid(it, q.slot) then return r end
+  local calc = build.calcsTab:GetMiscCalculator()
+  r.low = tried(calc, q.slot, it)
+  for _, kind in ipairs({ "implicitModLines", "explicitModLines" }) do
+    for i, l in ipairs(it[kind]) do
+      if l.range and l.line:find("%(%-?[%d.]+%-%-?[%d.]+%)") and it:CheckModLineVariant(l) then
+        local x = item_of(it:BuildRaw()); x[kind][i].range = 1; x:BuildAndParseRaw()
+        r.random[#r.random + 1] = { line = StripEscapes(l.line), low = said(l), high = said(x[kind][i]), new = tried(calc, q.slot, x) }
+      end
+    end
+  end
+  for i, line in ipairs(q.add or {}) do                            -- what a Vaal Orb can put on it
+    local x = item_of(it:BuildRaw())
+    for l in line:gmatch("[^\n]+") do local list, extra = modLib.parseMod(l); x.enchantModLines[#x.enchantModLines + 1] = { line = l, modList = list or {}, extra = extra } end
+    x:BuildModList()
+    r.corruptions[i] = tried(calc, q.slot, x)
+  end
+  return r
+end
 local on, hand, charms, limit, sets = {}, nil, nil, nil, nil
 local function wear(want)                      -- what a budget plan has bought so far, place -> text: on for this question, off again for the next one without it
   local tab, other = build.itemsTab, false
@@ -653,11 +900,12 @@ class Engine:
         self.skill = None
         threading.Thread(target=self._run, daemon=True).start()
 
-    def load(self, xml, then, saved=None, change=None, skill=""):
+    def load(self, xml, then, saved=None, change=None, skill="", rewards=()):
         """saved: the numbers that came with the code (poe2_build.Build.stats). change(xml): the build is calculated with what this makes of it (the
         guide's enemy and charges, poe2_upgrades.same_fight); the answer's "own" then has the numbers without the change. skill: the one the player picked
-        last, by name. If he has it and it isn't the build's main one, the answer's "picked" has its numbers, and every question from then on is for it."""
-        self.q.put(("load", {"xml": xml, "saved": saved or {}, "change": change, "skill": skill}, then, True))
+        last, by name. If he has it and it isn't the build's main one, the answer's "picked" has its numbers, and every question from then on is for it.
+        rewards: names of rewards from the Logbooks he says he has. They only count for a code that says nothing about the campaign's rewards: then the answer's "asks" lists them all."""
+        self.q.put(("load", {"xml": xml, "saved": saved or {}, "change": change, "skill": skill, "rewards": list(rewards)}, then, True))
 
     def look(self, xml, then, saved=None, skill="", mine=()):
         """Another build's numbers, once (the guide's): then the player's own is loaded again. skill: whose damage; mine: the player's skills, his main one
@@ -713,9 +961,9 @@ class Engine:
             answer["slots"] = answer["slots"] or {}        # Lua has one kind of table: an empty one arrives as a list
         return answer
 
-    def _load(self, n, xml, saved):
+    def _load(self, n, xml, saved, mine=None):
         """The build as it is, or with the campaign's rewards when that comes closer to the numbers it brought along. Without any numbers: with them
-        from level 60, when the campaign is over."""
+        from level 60, when the campaign is over. mine: the names of rewards from the Logbooks the player has (None: another one's build)."""
         self.build, self.skill = ("load", {"xml": xml}), None
         first = self._one(n, *self.build)
         apart = check(saved, first["now"])
@@ -724,7 +972,12 @@ class Engine:
         self.build = ("load", {"xml": carry_over(xml, quests())})
         second = self._one(n, *self.build)
         if len(check(saved, second["now"])[1]) <= len(apart[1]):
-            return second
+            asks = first.get("rewards") or [] if mine is not None else []
+            have = [["", l] for r in asks if r["name"] in mine for l in r["lines"]]
+            if have:
+                self.build = ("load", {"xml": carry_over(xml, quests() + have)})
+                second = dict(self._one(n, *self.build), own=second["now"])
+            return dict(second, asks=asks)
         self.build = ("load", {"xml": xml})
         return self._one(n, *self.build)
 
@@ -733,10 +986,10 @@ class Engine:
         plain = self.build
         try:
             self.build = ("load", {"xml": change(plain[1]["xml"]), "changed": True})
-            return dict(self._one(n, *self.build), own=answer["now"])
+            return dict(self._one(n, *self.build), own=answer.get("own") or answer["now"], asks=answer.get("asks") or [])
         except ValueError:
             self.build = plain
-            return dict(self._one(n, *plain), own=answer["now"])
+            return dict(self._one(n, *plain), own=answer.get("own") or answer["now"], asks=answer.get("asks") or [])
 
     def _picked(self, n, answer, label):
         """The skill he picked, in one go with the load: nothing that's already waiting is answered for the build's main one."""
@@ -798,7 +1051,7 @@ class Engine:
                                 self._one(n, *self.skill)
                     n += 1
                     if is_build:
-                        answer = self._load(n, with_["xml"], with_["saved"])
+                        answer = self._load(n, with_["xml"], with_["saved"], with_.get("rewards") or [])
                         if with_.get("change"):
                             answer = self._changed(n, answer, with_["change"])
                         answer = self._picked(n, answer, with_.get("skill"))
@@ -917,7 +1170,38 @@ def verdict(now, new):
 
 ROWS = (("Life", "Life", ""), ("EnergyShield", "Energy shield", ""), ("Mana", "Mana", ""), ("Armour", "Armour", ""), ("Evasion", "Evasion", ""),
         ("FireResist", "Fire resistance", "%"), ("ColdResist", "Cold resistance", "%"), ("LightningResist", "Lightning resistance", "%"), ("ChaosResist", "Chaos resistance", "%"),
-        ("Str", "Strength", ""), ("Dex", "Dexterity", ""), ("Int", "Intelligence", ""))
+        ("Str", "Strength", ""), ("Dex", "Dexterity", ""), ("Int", "Intelligence", ""), ("SpiritUnreserved", "Free Spirit", ""),
+        ("LifeCost", "Life a cast costs", ""), ("ManaCost", "Mana a cast costs", ""), ("LifeOnKill", "Life on kill", ""), ("ManaOnKill", "Mana on kill", ""))
+# what else of the engine's numbers a stat can move: none of it is in damage or survivability
+ELSE = tuple((k, name[:1].lower() + name[1:] if not name.startswith(("Str", "Dex", "Int", "Life", "Mana")) else name) for k, name, _unit in ROWS) + (
+    ("EffectiveMovementSpeedMod", "movement speed"), ("CastSpeed", "casts a second"), ("Speed", "how often the skill is used"), ("Spirit", "Spirit"), ("ManaRegenRecovery", "Mana regeneration"),
+    ("LifeRegenRecovery", "Life regeneration"), ("StunThreshold", "stun threshold"), ("AilmentThreshold", "ailment threshold"), ("EffectiveLootRarityMod", "rarity of items found"),
+    ("AreaOfEffectRadiusMetres", "area of effect"), ("Duration", "how long the skill lasts"), ("LifeLeechGainRate", "Life leech"), ("ManaLeechGainRate", "Mana leech"),
+    ("EnergyShieldRechargeDelay", "when energy shield starts to recharge"), ("EnergyShieldRecharge", "energy shield recharge"), ("PresenceRadiusMetres", "presence"), ("ActionSpeedMod", "action speed"),
+    ("LifeRecoveryRateMod", "Life recovery"), ("LightRadiusMod", "light radius"), ("CritChance", "critical hit chance"), ("FireResistTotal", "fire resistance over the cap"),
+    ("ColdResistTotal", "cold resistance over the cap"), ("LightningResistTotal", "lightning resistance over the cap"), ("ChaosResistTotal", "chaos resistance over the cap"))
+
+
+def elsewhere(now, new):
+    """What a stat that changes neither damage nor survivability does change, in words: ["movement speed"]. []: no number of the engine moves. That can be because it does nothing for this
+    build, or because Path of Building doesn't know that it does."""
+    out = []
+    for k, name in ELSE:
+        a, b = now.get(k) or 0, new.get(k) or 0
+        if abs(a - b) > 1e-6 * max(1, abs(a)) and name not in out and not (k.endswith("ResistTotal") and any(k[:-11] in (x or "").title() for x in out)):
+            out.append(name)
+    return out
+
+
+def notes(now, new):
+    """What gets worse without a percentage saying so, and that doesn't break the build: a cast that takes much more Life, or more mana than there is."""
+    out, a, b, life = [], now.get("LifeCost") or 0, new.get("LifeCost") or 0, new.get("Life") or 0
+    if b > a * 1.1 and b > 0.15 * life:
+        out.append(f"A cast would cost {b:,.0f} of your {life:,.0f} Life" + (f", {a:,.0f} before." if a else ". Now it costs none."))
+    a, b, mana = now.get("ManaCost") or 0, new.get("ManaCost") or 0, new.get("ManaUnreserved", new.get("Mana")) or 0
+    if b > mana and not (a > (now.get("ManaUnreserved", now.get("Mana")) or 0)):
+        out.append(f"A cast would cost {b:,.0f} mana, and you'd have only {mana:,.0f}.")
+    return out
 
 
 def rows(now, new):

@@ -101,7 +101,7 @@ def answer(ask, with_):
     """ask: the engine. with_: {"slot", "text": the new item, "dress": whether it gets his runes and quality first, "goals": his own goals}. None for an item the engine can't read or that can't
     be worn there. {"damage", "survivability": all of it in percent, "new", "changed", "gone": [[text, damage, survivability, his line, to keep it]] with what does the most
     first, "numbers": EN.rows, "now", "with"}. A percentage is what the stat brings on its own, against what he has today: of a new item what it is less without it, of his own what
-    he loses with it. 0.0: it changes neither. Two times None: Path of Building can't count it."""
+    he loses with it. 0.0: it changes neither, and "other" has what else it moves: {text: ["movement speed"]}, [] for nothing. Two times None: Path of Building can't count it."""
     p = ask("parts", with_)
     if not p.get("new"):
         return None
@@ -110,13 +110,15 @@ def answer(ask, with_):
     now, whole = p["now"], EN.verdict(p["now"], p["with"])
     at = lambda i: EN.verdict(now, got[i]) if i is not None and got[i] else (None, None)
     less = lambda x, y: [None if a is None or b is None else a - b for a, b in zip(x, y)]
-    out = {"damage": whole[0], "survivability": whole[1], "new": [], "changed": [], "gone": [], "numbers": EN.rows(now, p["with"]), "now": now, "with": p["with"]}
+    out = {"damage": whole[0], "survivability": whole[1], "new": [], "changed": [], "gone": [], "numbers": EN.rows(now, p["with"]), "now": now, "with": p["with"], "other": {}}
     for row in rows:
         alone = row["group"] == "gone" or row.get("base") and row["group"] == "new"          # measured against today, not against the whole new item
         brings = list(at(row["ask"])) if alone else less(whole, at(row["ask"]))
         brings = [x if x is None or abs(x) >= SMALL else 0.0 for x in brings]
         if not row.get("base") or any(brings):                                               # a base that does the same isn't worth a line
             full = brings == [0.0, 0.0] and enough(row["text"], now, p["with"], goals=with_.get("goals"))
+            if brings == [0.0, 0.0] and not full and got[row["ask"]]:
+                out["other"][row["text"]] = EN.elsewhere(now if alone else p["with"], got[row["ask"]])
             out[row["group"]].append([row["text"] + " (you have enough)" * full, *brings, row["keep"]])
     return _sorted(out)
 
