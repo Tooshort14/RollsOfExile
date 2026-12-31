@@ -2,11 +2,9 @@
 
 **This is the template for every announcement** (the owner, 23 Dec 2026, after seeing it posted: "It's beautiful. This definitely needs to be the template going forward"). Keep its layout.
 
-The owner's fixed text for every announcement (23 Dec 2026; the line for Linux and Mac testers at the very top is his wish, too). "Both completely free" is his wish from 26 Dec 2026: "Full" alone sounds like a paid version. Only the part between "Full" and "Download" changes: the patch notes.
+The owner's fixed text for every announcement (23 Dec 2026; the line for Linux and Mac testers at the very top was his wish, too; it's left out while those versions are on hold, 30 Dec 2026). "Both completely free" is his wish from 26 Dec 2026: "Full" alone sounds like a paid version. Only the part between "Full" and "Download" changes: the patch notes.
 
 ```
-:penguin: :apple: **On Linux or Mac? Please DM me!** I'm looking for testers for a Linux and Mac version.
-
 :game_die: Rolls of Exile (formerly PoE2 Roller) – your crafting buddy for PoE2. Same app, new name: just click Update.
 :free: **Free to download and free to use, the whole time.**
 
