@@ -36,6 +36,8 @@ def review_problem(version, text=None):
         return f"docs/safety-review.md isn't about {version}: it starts with {text.split(chr(10))[0]!r}. The safety-checker has to look at this version first."
     if GAP in text:
         return "docs/safety-review.md isn't finished: " + "; ".join(re.findall(re.escape(GAP) + r"[^\]]*\]?", text)[:3])
+    if "empty form" in text:
+        return "docs/safety-review.md still says on top that it is the empty form"
     missing = [p for p in PARTS + WORDS if p not in text]
     return f"docs/safety-review.md lacks {missing}" if missing else ""
 

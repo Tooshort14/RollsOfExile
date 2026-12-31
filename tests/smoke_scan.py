@@ -172,6 +172,8 @@ check(ready(gone("release.md")), "no text")
 form = open(os.path.join(ROOT, "docs", "safety-review.md"), encoding="utf-8").read()
 check(RT.review_problem("0.32.0", form) and "form" in form.split("\n## ")[0], "the empty form is no review, and says so")
 done = re.sub(re.escape(RT.GAP) + r"[^\]]*\]", "words", form.replace("# Safety review of Rolls of Exile " + re.search(re.escape(RT.GAP) + r"[^\]]*\]", form).group(0), "# Safety review of Rolls of Exile 0.32.0"))
+check("empty form" in RT.review_problem("0.32.0", done), "filled in, but it still says that it is the empty form")
+done = re.sub(r"\n\*\*This is the empty form.*?\n\n", "\n", done, flags=re.S)
 check(RT.review_problem("0.32.0", done) == "" == RT.review_problem("0.32.0", done.replace("\n", "\r\n")), RT.review_problem("0.32.0", done))
 check("0.32.1" in RT.review_problem("0.32.1", done) and RT.review_problem("0.32", done), "it is about one version")
 for part in RT.PARTS + ("**Commits:**", "**Date:**", "**Who did it:**", "AI agent", "not an independent audit by a person"):
