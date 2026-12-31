@@ -75,7 +75,7 @@ a.vars["up_keep"].trace_add("write", lambda *x: told.append(("up_keep", a.vars["
 site = a.trade_client = Site(); a._trade_index = TR.StatIndex(STATS); a._league_now = lambda: "Test"
 def route(goal, pool, cls, **k):
     goals_asked.append([(n, len(w)) for n, w in goal.groups]); k["progress"](1, 2); time.sleep(0.4); return {"cheapest": Route()}
-m.GD.best_routes = route
+m.GD.best_routes, m.SV.route = route, lambda *x, **k: None                 # working it out item by item has tests of its own (smoke_solver.py) and takes 15 seconds each time
 done = lambda: until(lambda: a.up_state in ("done", "failed")) and a.up_state == "done"
 v = a.vars
 

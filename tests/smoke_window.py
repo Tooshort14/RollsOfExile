@@ -119,7 +119,7 @@ for SCALE[0] in SCALES:
     sp.place(x=0, y=0)
     wait(app)
     for arrow in ("uparrow", "downarrow"):
-        at = [(x, y) for x in range(sp.winfo_width()) for y in range(sp.winfo_height()) if sp.identify(x, y) == arrow]
+        at = [(x, y) for x in range(sp.winfo_width()) for y in range(sp.winfo_height()) if sp.identify(x, y).endswith(arrow)]     # "Spinbox.uparrow" on Windows
         wide, high = (max(q[i] for q in at) - min(q[i] for q in at) + 1 for i in (0, 1))
         ck(wide >= 20 * SCALE[0] and high >= 20 * SCALE[0], ("small arrow", SCALE[0], arrow, wide, high))
     sp.destroy()

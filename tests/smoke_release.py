@@ -99,7 +99,7 @@ check(r.returncode == 1 and "can't be checked" in r.stdout, ("a file that isn't 
 check(subprocess.run([sys.executable, os.path.join(ROOT, "tools", "check_build.py")], capture_output=True).returncode == 1, "no file at all")
 
 # ---- every way to build uses it, before anything is published
-flow = read(".github", "workflows", "build-exe.yml")
+flow = read(".github", "workflows", "build-exe.yml").replace("\r\n", "\n")        # Windows gets it with its own line ends
 steps = re.split(r"\n      - ", flow)
 at = lambda word: [i for i, s in enumerate(steps) if word in s]
 look, = at("tools/check_build.py")
