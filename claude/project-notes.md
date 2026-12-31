@@ -1471,9 +1471,9 @@ gives one answer on top ("Craft it, then sell it", "Sell it now, or gamble", "Se
 - *Proof of origin*: build-exe.yml has two jobs. `build` may only read and leaves no key in the folder; `publish` runs on Linux, builds nothing, looks once more (`release_text.py ready`), signs with actions/attest and publishes. Four records are
   enough: the PoE2Roller-named copies have the same SHA-256, and a record is about that. Only main publishes. action-gh-release 2.6.2 makes a draft, uploads and publishes last (read in its code), as immutable releases need it. It keeps the
   text of a draft that a broken try left, with the old SHA-256 numbers, so that draft is deleted first. GitHub not answering used to count as "new version": now it stops the job.
-- *CodeQL* (codeql.yml, python and the workflows): GitHub's own "default setup" has to stay off. *bandit* over the app and tools: 14 of medium, one real one. XML can have a list of words of its own (DOCTYPE): 8,000 pasted letters of a build
-  took 520 MB, gigabytes were possible. `BD.xml_tree` refuses it, and is the one place that reads XML. The others are false alarms: eight times "urlopen could open file:" (the addresses are ours, GitHub's or checked), twice "755" for a
-  program that has to start and once in a tool.
+- *CodeQL* (codeql.yml, python and the workflows): GitHub's own "default setup" has to stay off. *bandit* over the app and tools: 14 of medium. Four are one real mistake: XML can have a list of words of its own (DOCTYPE), and
+  8,000 pasted letters of a build took 520 MB; gigabytes were possible. `BD.xml_tree` refuses it, and is the one place that reads XML. The other ten are false alarms: seven times "urlopen could open file:" (the addresses are ours, or
+  from GitHub's, the trade site's or VirusTotal's answer, or checked like the webhook), three times "755" for a program that has to start.
 - *A second look, published* (`docs/safety-review.md`): the safety-checker writes it for each version, the build refuses to start without it, the release's text links to it (`tools/release_text.py`). It is the empty form until the next version.
 
 **Open after 0.24.0** (small things seen while testing, none of them decided):
