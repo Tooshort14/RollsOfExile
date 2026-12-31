@@ -47,3 +47,4 @@ One line each, with the date.
   (3) "What can I get for 2 to 4 Divine?" for one item: which stats to keep, which to let go. (4) The whole stage as one shopping list, the pieces with fixed stats first, every next search only for what is
   still missing; a unique with a rune or corruption that closes a gap counts as better. Needs new trade site searches: ask first. (5) The guide's own text: which stats can stand in for each other ("Fire, Cold or
   Lightning, any"), quality and runes. (6) "Respec with the gold you have": which old passives go first, which of the build's come first.
+- (31 Dec 2026, not decided) My shop reads the player's items from the game instead of the trade site: Safe by copying each one, Full with one click. Needs to know first whether Ctrl+C on an item in Ange's shop has its price in the text.
