@@ -19205,7 +19205,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 if n == len(order):                       # the last one so far: what was passed over, then what is copied to be sure. _each goes on with what is added here
                     try:
                         for cell in look.passed if not look.stage else ():
-                            k.skip = spot(cell)
+                            k.skip = tuple(spot(cell))
                             yield cell
                     finally:
                         k.skip = None
