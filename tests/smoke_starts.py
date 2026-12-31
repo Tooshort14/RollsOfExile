@@ -132,7 +132,14 @@ for x in r["starts"]:
 dear_ = dict(best, listing={"price": {"amount": 390, "currency": "exalted"}, "account": {"name": "a"}}); r, s = find({RES: (1, [dear_])}); check(r["starts"] == [], "asks as much as it saves")
 done_ = item(*RING, [(*LIFE, 1), (*FIRE, 1), (*COLD, 1)], cost=(300, "exalted")); r, s = find({RES: (1, [done_])}); check([(x["have"], x["mean"], x["lo"], x["hi"]) for x in r["starts"]] == [(3, 300, 300, 300)], ("finished: costs what it asks", r["starts"]))
 r, s = find({RES: (2, [res(1), res(1)])}); check(r["kinds"] == [], "two of them aren't, either")
-r, s = find({RES: (3000, [done_] + [res(1 + i / 10) for i in range(9)])}); check(len(r["kinds"]) == 1 and not any(goal.met(i["mods"]) for i in r["kinds"][0]["items"]), "a finished one among them doesn't make the others look cheap")
+r, s = find({BLUE: (3000, [blue(1), blue(1)] + [blue(1, corrupted=True)] * 8)}); check(r["kinds"] == [], "3,000 for sale, but only two of those read are any good")
+cheap_ = dict(done_, listing={"price": {"amount": .5, "currency": "exalted"}, "account": {"name": "b"}})
+r, s = find({RES: (3000, [cheap_] + [res(1 + i / 10) for i in range(9)])}); check(len(r["kinds"]) == 1 and not any(goal.met(i["mods"]) for i in r["kinds"][0]["items"]), "a finished one among them doesn't make the others look cheap")
+# a single one that goes wrong goes on with the best kind, and that is in its cost
+r, s = find({RES: (3000, [res(20 + i / 10) for i in range(9)])}); k = r["kinds"][0]; e = item(*RING, [(*FIRE, 1), (*COLD, 1)], cost=(2, "exalted")); it_, ls_ = R.read(e["item"])
+on = ST._play(k["res"].policy, price, k["each"], item=it_, then=k["items"]).mean_cost()
+one_ = ST._singles([{"entry": e, "item": it_, "lines": ls_, "price": 2, "seller": "a", "query": {}}], k["res"].policy, 10 ** 6, k["each"], k["items"], goal, price, "Rings", lambda: False)
+check(len(one_) == 1 and one_[0]["mean"] == on + 2 and on < 1000, (on, one_))
 # the same item found by two searches is shown once
 r, s = find({RES: (1, [best]), ("rare", ("ColdResistance", "IncreasedLife")): (1, [best])}); check(len(r["starts"]) == 1, r["starts"])
 # the site is busy: at once, or in the middle
