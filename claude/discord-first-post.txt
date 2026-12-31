@@ -3,9 +3,9 @@
 # :green_circle: SAFE
 **Never clicks, presses keys or moves your mouse**
 - **Upgrades:** paste your guide's PoB code and load your own character! It says what to replace next and tries real items for sale on YOUR build.
-- **Build:** copy any item and see the damage and survivability you'd gain or lose.
+- **Build:** copy an item: the damage and survivability you'd gain or lose.
 - **Craft planner:** craft it, or just buy it? It finds half-done items on sale to start from, then shows every step with odds and cost.
-- **My build:** does your guide's whole set fit? It adds up resistances, attributes and Spirit.
+- **My build:** does your guide's whole set fit? Resistances, attributes, Spirit.
 - **Live helper:** crafts along with you and tells you the next orb. *Only in Safe:* it says the result OUT LOUD and warns you before you use the wrong orb.
 - **Appraise:** found something good? It says: sell it now, or add this stat first.
 - **Stash sweep:** *Only in Safe:* copy your items, paste one search, and the keepers light up.
