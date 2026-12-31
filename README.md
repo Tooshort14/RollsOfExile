@@ -126,7 +126,7 @@ themselves; they are identical (same SHA-256). New downloads: take the RollsOfEx
   are worth more than the three that go in (estimates).
 - **Net worth** (full edition): add your Stash scanner scans and track your wealth over the league.
 - **Sales**: everyone who whispers to buy from you, with replies (Safe edition: copied for you to paste).
-- **My shop**: watches what you sell with Ange: undercut, not selling, sold. It only reads the trade site.
+- **My shop**: watches what you sell with Ange: undercut, not selling, sold. It only reads the trade site. (Not working since the end of December 2026: the site now shows a seller's shop only to people who are logged in, and the app never logs in.)
 - **Map tracker**: times every map from the game's log: how long, how many deaths, maps per hour.
 - **Hotkeys**: chat keys (hideout, invite, trade, thanks...), one chat command per key press (full edition), and
   the craft odds key in both editions.

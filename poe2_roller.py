@@ -7827,6 +7827,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                    ).grid(row=3, column=0, sticky="w", pady=(12, 0))
         self.sh_note = ttk.Label(f1, text="", style="Muted.TLabel", wraplength=grown(380), justify="left")
         self.sh_note.grid(row=4, column=0, columnspan=3, sticky="w", pady=(10, 0))
+        self.sh_open = ttk.Button(f1, text="Open my shop in the browser", command=self._shop_open)
+        self.sh_open.grid(row=5, column=0, columnspan=3, sticky="w", pady=(10, 0))
+        self.sh_open.grid_remove()                                             # only when the app can't read it (_shop_shut)
 
         c2, f2 = self._card(root, "ALERTS")
         c2.grid(row=1, column=1, sticky="nsew", padx=(6, 0), pady=(0, 12))
@@ -7946,7 +7949,11 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             try:
                 index, client = self._market()
                 league = league0 or self._league_now()
-                total, raw = SH.listings(client, SH.my_query(acct), league, n=100, told=lambda k, n: self.q.put(("shop_read", k, n)))
+                try:
+                    total, raw = SH.listings(client, SH.my_query(acct), league, n=100, told=lambda k, n: self.q.put(("shop_read", k, n)))
+                except TR.TooComplex:                                          # no search is smaller than this one: the site wants a login for it
+                    self.q.put(("shop_shut",))
+                    return
                 rows = [SH.row_of(r) for r in raw]
                 gone = state.update(rows, acct, league)
                 todo = state.due(rows, 8 if manual else 5, time.time(), every * 0.9)
@@ -8053,10 +8060,23 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
     def _shop_list(self, rows, gone, total, league, todo):
         """His listings are there; the ones in todo get compared now."""
         self._shop_todo, self._shop_where = todo, f"{len(rows)} listed in {league}"
+        self.sh_open.grid_remove()                                   # the site lets the app look again
         self._shop_done = {i for i in self._shop_done if any(r["id"] == i for r in rows)}
         self._shop_rows_from(rows)
         self.sh_note.config(text=self._shop_where, foreground=MUTED)
         self._shop_tell(gone, False)
+
+    def _shop_shut(self):
+        """The trade site didn't let the app see his listings: since the end of December 2026 it shows a seller's shop only to people who are logged in."""
+        self._shop_busy, self._shop_todo = False, set()
+        if self.shop_rows:
+            self._shop_rows_from(self.shop_raw)
+        self.sh_note.config(text="The trade site now shows a seller's shop only to people who are logged in, and this app never logs in. So it can't check your shop or send you alerts "
+                                 "about it. Your listings are fine: log in on the trade site to see them there.", foreground=ORANGE)
+        self.sh_open.grid()
+
+    def _shop_open(self):
+        self._open_url(TR.search_url(SH.my_query(self.vars["shop_account"].get() or ""), self.book.league or (self.vars["league"].get() or "").strip()))
 
     def _shop_step(self, k, n):
         self._shop_rows_from(self.shop_raw)                          # the one before is compared
@@ -21310,6 +21330,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                     self._shop_list(*msg[1:])
                 elif kind == "shop_step":
                     self._shop_step(*msg[1:])
+                elif kind == "shop_shut":
+                    self._shop_shut()
                 elif kind == "shop_error":
                     self._shop_busy, self._shop_todo = False, set()
                     if self.shop_rows:

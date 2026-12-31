@@ -324,6 +324,17 @@ class Odd(Strict):
 keep_s, Strict = Strict, Odd; s7, msgs = whole([six, plain_], [ring_(f"e{i}", f"E#{i}", 60 + i, (0,)) for i in range(5)])
 check(msgs[-1][0] == "shop_result" and a.shop_state.markets["mine6"].get("hard") and (a.shop_state.markets["easy"]["mk"] or {}).get("n", 0) >= 3, (msgs[-1], a.shop_state.markets))
 Odd.code = 503; s7, msgs = whole([six, plain_], []); check(msgs[-1][0] == "shop_error" and "mine6" not in a.shop_state.markets, ("the site is down: that says nothing about the item", msgs[-1])); Strict = keep_s
+# the site shows a seller's shop only to people who are logged in (a player, 31 Dec 2026, on 0.31.1; tried without a login: refused for every name, however small the search is)
+class Shut(Strict):
+    def __call__(s, req, timeout=0):
+        if req.data and '"account"' in req.data.decode(): s.asked.append("shop"); raise urllib.error.HTTPError(req.full_url, 400, "no", {}, _io3.BytesIO(b'{"error":{"code":2,"message":"Query is too complex. Please reduce the amount of filters used.\\nLogging in will increase this limit."}}'))
+        return super().__call__(req, timeout)
+Strict = Shut; s8, msgs = whole([six, plain_], []); Strict = keep_s
+check(msgs == [("shop_shut",)] and s8.asked == ["shop"] and not a.shop_state.markets, ("asked once, and it says what it is: neither \"too complex\" nor an empty shop", msgs, s8.asked))
+a._shop_busy, opened_ = True, []; a.vars["shop_account"].set("Me#1234"); a._shop_shut(); said_ = a.sh_note.config.call_args_list[-1][1]["text"]
+check(not a._shop_busy and all(x in said_ for x in ("logged in", "never logs in", "alerts")) and "too complex" not in said_ and "failed" not in said_, said_)
+a._open_url = lambda u, *x: opened_.append(u); a._shop_open(); check(len(opened_) == 1 and "/trade2/search/poe2/" in opened_[0] and "Me%231234" in opened_[0], opened_)
+a._market = lambda: (None, strict_([six, plain_], [])[1]); a._shop_busy = False; s9, msgs = whole([six, plain_], []); check(msgs[-1][0] == "shop_result", ("the site lets the app look again: it works again by itself", msgs[-1]))
 dh = tempfile.mkdtemp(); sh_ = SH.ShopState(dh); sh_.markets = {"a": {"ts": 1, "mk": None, "odd": 0, "own": None, "hard": True}, "b": {"ts": 1, "mk": None, "odd": 0, "own": None}, "c": {"ts": 1, "mk": None, "odd": 0, "own": "divine", "hard": True}}; sh_.save()
 file_ = json.load(open(os.path.join(dh, "shop.json"))); check(list(file_["markets"]) == ["b"] and not file_["markets_own"] and SH.ShopState(dh).markets == sh_.markets, file_)
 a.shop_state.markets["old7"] = {"ts": 1, "mk": None, "odd": 2, "own": None}; a._shop_rows_from([dict(SH.row_of(plain_), id="old7", indexed="2026-12-01T10:00:00Z")]); got = a.shop_rows[0]

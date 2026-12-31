@@ -11,6 +11,9 @@
 - **New in Safe:** the Tablets page. Look up what tablets with each affix ask for, mark the ones you want, copy a tablet, and it says: keep it, or 3 to 1.
 - **Faster in Full:** Tablets, Orb of Chance and "Find my orbs" skip empty cells. When the app isn't sure, it reads every cell as before.
 
+**My shop can't check your shop at the moment**
+- **Why:** the trade site now shows a seller's shop only to people who are logged in, and this app never logs in. The page says so now and opens your shop in your browser. We're looking for another way.
+
 **Check every download yourself**
 - **Signed record:** each exe and zip now has one on GitHub that says where it was built. "Is it safe?" shows you how to check your copy, also without the app.
 - **No clean scan, no release:** nothing goes out unless Windows Defender calls every file clean.

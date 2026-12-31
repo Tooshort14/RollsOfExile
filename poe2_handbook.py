@@ -134,6 +134,8 @@ def _sell(full, copy):
         careful("Some sellers put up items far too cheap and never answer, so that you sell yours to them for the same price. If the cheapest one or two are far below the rest, ignore them. "
                 "The app can't see this for you, so always look yourself."),
         head("Keep an eye on your shop"),
+        careful("Since the end of December 2026 the trade site shows a seller's shop only to people who are logged in, and this app never logs in. So My shop can't check yours at the moment. "
+                "It says so when you try, and starts working again by itself if the site changes that. Until then, search for your account name on the trade site."),
         step("Open My shop, type your account name with the # and the number, and check it.", "My shop", "Check now"),
         step("Want it to watch by itself? Tick \"Check my shop every\". The app has to stay open for that.", "My shop", "Check my shop every"),
         step("Choose what it tells you: somebody undercuts you, something doesn't sell, something sold.", "My shop", "Someone undercuts me"),

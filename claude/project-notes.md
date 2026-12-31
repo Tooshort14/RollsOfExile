@@ -385,6 +385,11 @@ More than 30 requests in 10 minutes, searches and fetches together, counted per 
 - `trade_at` in the settings: the times of the last 20 minutes, because the site doesn't forget when the app is started again.
 - Requests are the scarce thing: `prices`, `listings` and `items` remember their answers for ten minutes (`Brake.known`, for all pages); searches for something to buy
   (`entries`, `search`) are always asked. A price takes 2 requests, Net worth 2 for each unique (it was 4), Appraise 9, My shop 1 for each ten listings plus 2 for each comparison.
+- **The trade site refuses every search for a seller without a login** (31 Dec 2026, a player on 0.31.1: "Shop check failed: Query is too complex"; tried in the owner's Chrome with `credentials: "omit"`). With the
+  `account` filter it's a 400 "Query is too complex ... Logging in will increase this limit", with or without sort and status, for a made-up and a real name, with and without the #number. The same search went through
+  logged in, and searches without a seller went through at a cost of 45 and 95 at the same minute. It worked without a login on 17 Dec. So My shop can't read a shop: `_shop_shut` says so and offers the browser
+  (0.32.0), and it works again by itself if the site changes back. The app never takes a login or a session cookie. 0.31.1 only fixed the comparing after that. Lesson: try the first request on the real site, too.
+  Seen there: searches are limited to 5 in 10 seconds, 15 a minute, 30 in 5 minutes (then 30 minutes shut out) and 300 in 6 hours.
 - My shop and the size limit (a player, 30 Dec 2026: "Shop check failed: Query is too complex"; 0.31.1): it asked past `_find`, so one rare stopped the whole check. Now `SH.market` asks through
   `entries` like every page. "Any 5 of these 6" can't be made smaller, so then it asks for 5 fixed ones (`TR.rarest`: all but the commonest). When nobody knows what one like his costs, a worse one's
   price isn't used, and no lower price is suggested ("hard" in shop.json). Seeing only a part of what fits is no reason to look at worse ones

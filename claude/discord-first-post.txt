@@ -14,7 +14,7 @@
 - **Vaal:** every corruption your item can get, with chances.
 - **Search regex:** click the mods you hate, paste, and bad waystones stand out.
 - **Tablets:** what each affix asks for, and if yours is worth keeping.
-- **My shop and maps:** says when you're undercut, and times every map.
+- **Map tracker:** how long each map took, deaths, maps per hour.
 
 # :red_circle: FULL
 **The rest of those tools, plus it can click for you (ban risk)**
