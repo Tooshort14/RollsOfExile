@@ -32,6 +32,11 @@ Every gain below is an estimate by the build engine for this one character.
 | Two new boots searches with a resistance at 35% and more are a good filter | The new body armour took 37% lightning away afterwards. The order matters: the big item first, the one that closes the gaps last | Adding up again after each purchase |
 | The Vertex lifts attribute requirements of everything worn | In 1.0 the line is about the helmet itself | The text in the game |
 
+| The wand can't give more levels: +4 is the top | One more comes from a second modifier, "+142 to 188 maximum Mana, +1 to Level of all Spell Skills" (Celestial Alloy), next to the +4. 626 such wands with 28% crit or more, from 10 Divine | Reading what's really for sale, by the stat and not by the item |
+| Every further level is worth +17% | Only up to skill level 40. He is at 39. After one more, a helmet (37 Divine), amulet (75), jewel (77) or Dialla's Desire (150) with another level add nothing | A wand with two more levels was no better than one with one more |
+| The engine counts what is always true in play | "Critical Hit Recently" and "Triggered a Skill Recently" were off: two of his notables showed 0 | Taking out every passive once |
+| Both jewel sockets fit the tree | The second one's neighbour is a weapon set 1 passive. "Requirements not met" | The game |
+
 Still open: does 100% faster Curse Activation mean no delay (the game's data stores it as a cut) or half of it (Path of Building divides)? Players say both.
 
 ## Ideas for the app, the most useful first
@@ -68,6 +73,16 @@ From buying and crafting it in the game (31 Dec 2026):
 22. **Prices of today for the small things.** Chaos: 18.2 for a Divine, our list from the day before said 15.8. Concentrated Liquid Fear 0.5 Divine, ours 0.41.
 23. **Before and after on one page.** This morning, now, the guide's Mid and High set side by side, with what it cost. That's the picture players want to share.
 
+From the passive tree and the "per 10 Divine" list (31 Dec 2026):
+
+24. **Upgrades per 10 Divine.** One list in order of price with what each step adds on top of the ones before, damage and survivability apart, and where it stops being worth it. Here: first 10 Divine +17% damage, second +8%, then under 2% for each 10.
+25. **Where a stat stops counting.** Skill level 40, resistances at their maximum, Spirit steps. Say "adds nothing" before somebody pays 75 Divine for it.
+26. **Weakest hit.** Largest hit survived: physical 6,200, all others 24,000 to 26,000. One line that says what kills him first.
+27. **A socket that opens another.** A ring with chaos resistance frees the helmet's socket for "Enemies you Curse take 6% increased Damage" (0.1 Divine, +6%). Look for such chains, not only at one item at a time.
+
+Weapon set points, tried in the game: they can't take jewel sockets or keystones; a socket or normal point needs a normal passive beside it; points of one set are free up to what the other set uses (18 and 22 used: four more for the
+first set cost nothing). A refund cost 5,509 gold a point at level 91.
+
 ## Bugs found, not fixed
 
 - The engine remembers the hit rate of an earlier item: the second explosion was up to 9% off on some items after an item without cast speed. A fresh engine is right. Upgrades tries many items in one engine.
@@ -101,3 +116,4 @@ The elemental resistances are 5 too low in the engine, before and after the chan
 - 31 Dec 2026, afternoon: done in the game, the owner away. New: The Vertex on, boots, body armour with 59 Spirit, three jewels, a soul core and a rune. All resistances at 75 or more, Spirit 173. Cost 20 Divine, 54 Exalted, 15 Chaos and
   157,117 gold, with The Vertex and the amulet he had bought himself not counted. Engine: 1,543k with Elemental Weakness alone, 795k this morning (with both curses 937k); survivability +4.5%. The guide's Mid set on his character: 622k, High: 1,032k.
   Not tried in a map. Open: two more jewel sockets (five passives), another Vertex with 29 Spirit (25 Divine), cheaper casts (Idol of Eeshta 0.2 Divine, Tecrod's Gaze 33 Divine).
+- 31 Dec 2026, 14:20: six passives refunded (33,054 gold), Ruin and one jewel socket taken, the curse passives moved to weapon set 1. Engine with both conditions on: 853k this morning, 1,646k after the gear, 1,907k now.
