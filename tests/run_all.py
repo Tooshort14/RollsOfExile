@@ -12,6 +12,7 @@ import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 
+LIMIT = 1500                                                       # seconds for one test. Not 600: smoke_fast takes 6 minutes alone and more than 10 on GitHub's Windows machine (31 Dec 2026)
 HERE = os.path.dirname(os.path.abspath(__file__))
 SLOW = ("smoke_guide.py", "smoke_transaug.py", "smoke_chaos.py", "smoke_lang.py", "smoke_search.py")      # 80% of the total time
 LONG = ("smoke_upgrades.py", "smoke_myregex.py", "smoke_engine.py", "smoke_fast.py", "smoke_tools.py")      # in the quick run, too: started first, so none is left over at the end
@@ -23,13 +24,13 @@ def run(path):
     with tempfile.TemporaryFile() as said:                          # a file, not a pipe: a program the test left running would keep a pipe open, and this would wait for it
         p = subprocess.Popen([sys.executable, path], env=env, stdout=said, stderr=subprocess.STDOUT)
         try:
-            late = p.wait(timeout=600) is None
+            late = p.wait(timeout=LIMIT) is None
         except subprocess.TimeoutExpired:
             late = True
             p.kill()
             p.wait()
         said.seek(0)
-        out = said.read().decode("utf-8", "replace") + ("\ntook longer than 10 minutes" if late else "")
+        out = said.read().decode("utf-8", "replace") + (f"\ntook longer than {LIMIT // 60} minutes" if late else "")
     ok = p.returncode == 0 and not late
     if os.environ.get("GITHUB_ACTIONS"):                           # far away: if the machine is stopped before the end, this is all there is to see
         print("ok  " if ok else "FAIL", os.path.basename(path), f"{time.time() - start:.0f}s", flush=True)

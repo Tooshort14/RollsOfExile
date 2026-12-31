@@ -57,7 +57,7 @@ def _start(full, copy):
         text("It reads the text of an item you copy in the game and works with it: which tiers its stats have, what it could sell for, what crafting on it costs, and which "
              "orb to use next. It never reads the game's memory and there is no login."),
         *_only(full, text("You have the Full edition. Most pages only read. A few click in the game for you: Chaos spam, Transmute & Augment, Waystone roller, Tablets, Orb of Chance, Custom route and "
-                          "Forgemaster's Bench. The chat keys and the reprice key type for you. The Stash scanner moves the mouse, but doesn't click."),
+                          "Forgemaster's Bench. The chat keys type for you. The Stash scanner moves the mouse, but doesn't click."),
                careful("Clicking for you goes against GGG's rules and can get your account banned. That's your own risk. If you don't want it, take the Safe edition: it has "
                        "the tools that only read.")),
         *_only(not full, text("You have the Safe edition. It never clicks, presses keys or moves your mouse. You copy, it reads. That's the lowest-risk way to use it, but GGG never "
