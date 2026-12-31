@@ -29,7 +29,7 @@ OWN = dress(TREE, {"Weapon 1": MB.item("Withered Wand", "+3 to Level of all Spel
                    "Weapon 1 Swap": MB.item("Withered Wand", "10% increased Spell Damage", name="Spare Stick"),
                    "Amulet": MB.item("Gold Amulet", "+4 to Level of all Spell Skills", "+30 to Intelligence", "20% increased Rarity of Items found", name="Dire Charm", own=["{enchant}Allocates Staggering Wounds"]),
                    "Boots": MB.item("Rawhide Boots", "30% increased Movement Speed", "+60 to maximum Life", "Gain 20 Mana per enemy killed", name="Quick Trail", runes=("Iron Rune", "None")),
-                   "Ring 1": MB.item("Ruby Ring", "+80 to maximum Life", "25% increased Damage with Bows", "+20% to Lightning Resistance", name="Odd Loop", own=["+25% to Fire Resistance"]),
+                   "Ring 1": MB.item("Ruby Ring", "+80 to maximum Life", "25% increased Damage with Bows", "30% increased Spell Damage if you've dealt a Critical Hit Recently", "+20% to Lightning Resistance", name="Odd Loop", own=["+25% to Fire Resistance"]),
                    "Helmet": "Rarity: UNIQUE\nThe Vertex\nTribal Mask\nItem Level: 80\nImplicits: 0\n120% increased Evasion and Energy Shield\n25% increased Critical Hit Chance\n+15% to Chaos Resistance"})
 MID = dress(TREE, {"Weapon 1": MB.item("Withered Wand", "20% increased Spell Damage"), "Boots": MB.item("Rawhide Boots", "+80 to maximum Life", "+30% to Cold Resistance")})
 B = lambda n, d: (n, json.dumps(d))
@@ -56,7 +56,7 @@ done = lambda: until(lambda: a.up_state in ("done", "failed")) and a.up_state ==
 check(done(), (a.up_state, a.up_status.cget("text"))); check(until(lambda: "spirit" in a.ck_notes and "sets" in a.ck_notes), a.ck_notes); a.update()
 # ---- what the page says by itself
 hint = a.up_parts.cget("text") + a.up_hint.cget("text"); check("Doom Blast" in hint and "Dark Consequences" in hint and "added up" in hint and "less from set 2" in hint, hint)
-check("Archmage takes" in a.up_spirit_note.cget("text"), a.up_spirit_note.cget("text"))
+check("Archmage takes" in a.up_spirit_note.cget("text") and "You are short of" in a.up_spirit_note.cget("text") and "click Runes" in a.up_spirit_note.cget("text"), a.up_spirit_note.cget("text"))
 check(a.ck_card.winfo_ismapped() and a.ck_go.cget("text") == "Check it" and not a.ck and "Takes a few seconds" in a.ck_note.cget("text"), "nothing runs before a click"); shot(a, "page")
 # ---- rewards an older code can't mention
 check(a.up_reward_row.winfo_ismapped() and "Vorana's Boon\n+5% to all Elemental Resistances" in words(a.up_reward_row) and not cut_off(a.up_reward_row), words(a.up_reward_row)); was = a.up_all["now"]
@@ -72,11 +72,11 @@ def run(key):
     a.update(); a.update(); shot(a, "check " + key, a.ck_card); cut = [x for x in cut_off(a.ck_card) if x]; check(not cut, (key, "cut off", cut)); return words(a.ck_box) + "\n" + a.ck_foot.cget("text")
 t = run("levels"); check("Your gem is level 18: raise it to 20" in t and "+1 to Level of all Cold, Fire or Lightning Spell Skills, from a Vaal Orb" in t and "level of all" not in t and "Weapon 1: up to +" in t and "Not on a Withered Wand" in t, t); check("One more level: damage +" in t and "Amulet: Sibilant Catalyst: +4 becomes +5 at 25% quality" in t and "78 of 100 tries" in t and "9 in 10 get there with 2 items or fewer" in t and "unlucky" in t and "0.02" not in t.split("Sibilant")[0], t)
 button = lambda name: next(b for b in every(a.ck_box) if b.winfo_class() == "TButton" and b.cget("text") == name)
-button("Search").invoke(); a.update(); check(len(opened) == 1 and "trade2" in opened[0], (opened, a.ck_foot.cget("text"), t))
+button("Search").invoke(); until(lambda: opened, 10); check(len(opened) == 1 and "trade2" in opened[0], (opened, a.ck_foot.cget("text"), t))
 t = run("runes"); check("price unknown" in t or "≈" in t, t); check("Boots:" in t and "in the empty socket" in t and "swaps together close part of the gap" in t and "Bonded" not in t and "≈ ≈" not in t, t)
 t = run("anoints"); check("Yours, Staggering Wounds" in t and "price unknown" in t and "The best of" in t, t)
 t = run("jewels"); check("The best three together" in t and "One at a time on a" in t and "Middle rolls" in t, t)
-t = run("idle"); check("Ring 1: 25% increased Damage with Bows" in t and "Boots: 30% increased Movement Speed  (only movement speed)" in t and "refunding passives costs Gold" in t and "attribute passives" in t and "+5 to Dexterity" not in t, t)
+t = run("idle"); check("Ring 1: 25% increased Damage with Bows" in t and "Boots: 30% increased Movement Speed  (only movement speed)" in t and "Refunding a passive costs about 5,952 Gold at your level" in t and "THEY NEED SOMETHING THAT IS OFF" in t and 'needs "if you\'ve dealt a Critical Hit Recently"' in t and "attribute passives" in t and "+5 to Dexterity" not in t, t)
 t = run("uniques"); check("The Vertex (yours, Helmet)" in t and "Only from a Vaal Orb" in t and "(20-30)% increased Critical Hit Chance" in t, t)
 t = run("spirit"); check("Archmage takes" in t and "You have" in t, t)
 t = run("marks"); check("Now" in t and "Your guide" in t and "Survivability" in t and "+" in t, t)
@@ -93,5 +93,8 @@ check(not [x for x in cut_off(a.up_card) if x], cut_off(a.up_card))
 a._clip_get = lambda: "Item Class: Rings\nRarity: Rare\nPlanned Loop\nSapphire Ring\n--------\nItem Level: 80\n--------\n+30% to Cold Resistance (implicit)\n--------\n+45% to Cold Resistance\n+40% to Lightning Resistance\n"
 a._up_plan_copied("Ring 1", a.up_rows["Ring 1"]["at"]); check(until(lambda: a._own_got(), 10), a.up_plan_note.cget("text")); check(done() and a.up_rows["Boots"]["needs"].get("Cold", 0) < row["needs"]["Cold"], (a.up_rows["Boots"]["needs"], row["needs"]))
 check("Look for a finished one first" in words(a.up_craft_box) or not a.up_craft_card.winfo_ismapped(), words(a.up_craft_box))
+a.tabs.select(next(i for i in range(a.tabs.index("end")) if a.tabs.tab(i, "text") == "Craft planner")); a.update(); shot(a, "planner"); check(a.g_first_btn.winfo_ismapped() and not cut_off(a.g_first_btn.master), "make or buy")
+a.tabs.select(next(i for i in range(a.tabs.index("end")) if a.tabs.tab(i, "text") == "Build")); until(lambda: a.en_slot.cget("values"), 30); a.en_slot.current(next(i for i, t in enumerate(a.en_slot.cget("values")) if str(t).startswith("Boots"))); a._en_slot_show()
+check(until(lambda: "(changes movement speed)" in words(a.en_lines), 60), words(a.en_lines)); check("Damage counted:" in a.en_note.cget("text"), a.en_note.cget("text")); shot(a, "build lines", a.en_lines)
 check(not os.path.exists(m.ERROR_LOG), open(m.ERROR_LOG).read()[-900:] if os.path.exists(m.ERROR_LOG) else "")
 a._close(); print(f"window ok ({ok})", flush=True); os._exit(0)

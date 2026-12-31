@@ -109,4 +109,19 @@ STATS["entries"] = STATS["entries"][1:]; del site.asked[:]; a._g_buy_check(); bi
 # no Exalted or Chaos rate: a price in them is unknown, never 0
 STATS["entries"][:0] = entry("#% increased Attack Speed (Local)", "explicit"); plan((speed, 2, "Must have")); V["chaos_per_div"].set("0"); site.rows = [({"amount": 5, "currency": "chaos"}, f"s{i}") for i in range(4)]; a._g_buy_check(); check(a._g_buy_info(None)[0] == "unknown", a._g_buy_info(None))
 check(TR.looked_for("Bows", "Fanatic Bow") == "Fanatic Bow" and "another base" in TR.looked_for("Rings", next(iter(P.data["Rings"]))), "a ring is any ring, a bow only its own base: the card says so")
+# ---- make or buy: what a finished one costs stands beside Find routes, before the ways to craft it (31 Dec 2026)
+told = lambda w: w.config.call_args.kwargs.get("text", "")
+V["chaos_per_div"].set("20"); V["ex_per_chaos"].set("10"); a.__dict__["_g_bought"] = {}; a._g_first_say(); check("often cheaper" in told(a.g_first), told(a.g_first))
+site.rows = [({"amount": 2, "currency": "divine"}, f"s{i}") for i in range(4)]; a._g_buy_check(); a._g_first_say(); check("A finished one costs about 2" in told(a.g_first) and "4 sellers" in told(a.g_first), told(a.g_first))
+# two stats that are never on one item: said before a minute of work, not as a route nobody can follow
+wand = next(b for b in P.data["Wands"] if len([f for f in D.families("Wands", essence=False) if "to Level of all" in f.label()]) > 1)
+lv = [f for f in D.families("Wands") if "to Level of all" in f.label()][:2]; V["g_class"].set("Wands"); V["g_base"].set("Attuned Wand"); V["g_start"].set("white")
+rows = [{"affix": f.affix, "family": f.family, "depth": 9, "group": "Must have"} for f in lv]; V["g_targets"].set(json.dumps(rows)); a._g_changed() if hasattr(a, "_g_changed") else None
+load, found = a._g_load_prices, []; V["orb_prices"].set(json.dumps({"chaos orb": 0.05, "divine orb": 1, "exalted orb": 0.005, "sovereign iron": 0.1})); import time as T_; V["prices_when"].set(str(T_.time()))
+said = lambda: told(a.g_status); a._g_find(); check("never on one item" in said() and "same group of modifiers" in said(), (said(), [f.label() for f in lv]))
+rows[1]["group"] = rows[0]["group"] = "Any of"; V["g_targets"].set(json.dumps(rows))
+# prices from an hour ago or more are fetched again before a craft is worked out, once; no answer: it goes on with the ones there are
+a._g_load_prices = lambda then=None: found.append(then); V["prices_when"].set(str(T_.time() - 7200)); a.g_status.config(text=""); a._g_find(); check(len(found) == 1 and "never on one item" not in said(), (len(found), said()))
+work = a._g_start_item; a._g_essences_ = None; a._g_load_prices = lambda then=None: found.append("again"); m.threading.Thread, real = (lambda **k: NS(start=lambda: None)), m.threading.Thread; found[0]("no answer"); m.threading.Thread = real
+check(found[1:] == [] and "Working out routes" in said(), (found, said())); a._g_load_prices = load
 print("OK smoke_plan_extras:", ok, "checks passed")

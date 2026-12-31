@@ -283,7 +283,7 @@ def why(key, n, now, bare, goals=None):
         want = (EN.highest(now, key) if aim is None else aim) + spare
         what = f"{'the ' if aim is None else 'your goal of '}{want - spare:.0f}%{' that count' if aim is None else ''}" + (f" and {spare}% to spare" if spare else "")
         if total < want and goals.get("close"):
-            return f"Without this item you have {total - gives:.0f}% {key} Resistance, less than {what}: this one has to close the gap."
+            return f"You have {total - gives:.0f}% {key} Resistance without this item, less than {what}: this one has to close the gap."
         if total < want:
             return f"You have {total:.0f}% {key} Resistance, less than {what}: {gives:.0f}% of it comes from this item, so it has to come back."
         return f"You have {total:.0f}% {key} Resistance altogether for {what}, and {gives:.0f}% comes from this item."

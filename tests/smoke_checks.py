@@ -101,6 +101,26 @@ kinds = {(x["kind"], x["slot"]) for x in L["rows"]}; check({("corrupted", "Amule
 q = next(x for x in L["rows"] if x["kind"] == "quality"); check(q["quality"] == 25 and q["price"] == "Sibilant Catalyst" and q["more"] == 1 and abs(q["damage"] - L["one"][0]) < 1e-6, q)
 check(all(x["damage"] > 0 for x in L["rows"]) and [x["more"] for x in L["rows"]] == sorted((x["more"] for x in L["rows"]), reverse=True), [(x["what"], x["more"], x["damage"]) for x in L["rows"]])
 none = C.level_sources(ask, {}, P.data, X.names, 90); check(none["rows"] == [], "nothing worn")
+# a skill has a table of levels: what's above it adds nothing, and the page says how many still count (the owner's own build stopped at 40)
+top = lambda n: loaded(HIM.replace("70% reduced Skill Effect Duration", f"70% reduced Skill Effect Duration\n+{n} to Level of all Spell Skills"))
+top(0); start = ask("level", {}); check(start["left"] == 40 - start["level"] and start["gem"] == 18, start)
+top(start["left"] - 1); near = ask("level", {}); check(near["left"] == 1, near); r = ask("plus", {"slot": "Ring 1", "lines": ["+1 to Level of all Spell Skills", "+2 to Level of all Spell Skills"]}); one_, two_ = (EN.damage(x["new"]) for x in r["each"])
+check(one_ > EN.damage(r["now"]) * 1.05 and abs(two_ - one_) < 1e-6 * one_, ("the last level counts, a second one on top adds nothing", EN.damage(r["now"]), one_, two_))
+L = C.level_sources(ask, slots(), P.data, X.names, 90); check(L["left"] == 1 and L["rows"] and all(x["counts"] == 1 for x in L["rows"]) and all(abs(x["damage"] - L["one"][0]) < 1e-6 for x in L["rows"]), [(x["what"], x["more"], x["counts"], x["damage"]) for x in L["rows"]])
+top(start["left"]); L = C.level_sources(ask, slots(), P.data, X.names, 90); check(L["left"] == 0 and L["rows"] == [], ("as high as it goes", L["left"], L["rows"]))
+# a wand: a modifier of its own, one from an alloy, one from a Vaal Orb and one from a rune add up
+import poe2_guide as G
+ESS = G.load_essences(); al = [x for x in C.crafted_levels(ESS, "Wands") if x[0] == "Celestial Alloy"]; check(al and al[0][1] == "+1 to Level of all Spell Skills" and "maximum Mana, +1" in al[0][3], al)
+r = loaded(U.wear(HIM, "Weapon 1", MB.item("Attuned Wand", "+4 to Level of all Fire Spell Skills"))); L = C.level_sources(ask, slots(), P.data, X.names, 90, lambda c, b: ["+1 to Level of all Cold Spell Skills"] if c == "Wands" else [], essences=ESS)
+got = {x["kind"]: x for x in L["rows"] if x["slot"] == "Weapon 1"}; check({"crafted", "corrupted"} <= set(got) and got["crafted"]["price"] == "Celestial Alloy" and got["crafted"]["more"] == 1 and not any("Sorcery" in str(x.get("price")) for x in L["rows"]), {k: v["what"] for k, v in got.items()})
+# ---- a modifier that needs something which is off in the build isn't "nothing"
+cond = U.wear(HIM, "Ring 1", MB.item("Ruby Ring", "30% increased Spell Damage if you've dealt a Critical Hit Recently", "25% increased Damage with Bows", "10% increased Spell Damage per Power Charge")); r = loaded(cond)
+m = {x["line"]: (x["why"], x["needs"]) for x in C.idle(ask, ["Ring 1"], r["now"])["mods"]}
+check(m["30% increased Spell Damage if you've dealt a Critical Hit Recently"] == ("needs", 'needs "if you\'ve dealt a Critical Hit Recently"') and m["25% increased Damage with Bows"] == ("none", ""), m)
+check(m.get("10% increased Spell Damage per Power Charge", ("needs", 'needs "per Power Charge"')) == ("needs", 'needs "per Power Charge"'), m)
+w = why("Ring 1", MB.item("Ruby Ring", "40% increased Spell Damage if you've dealt a Critical Hit Recently")); check(any("Critical Hit Recently" in x for x in w["needs"]) and not any("Critical Hit Recently" in x for x in w["other"]), (w["needs"], w["other"]))
+on_ = loaded(cond.replace("</ConfigSet>", '<Input name="conditionCritRecently" boolean="true"/></ConfigSet>', 1)); check(EN.damage(on_["now"]) > EN.damage(r["now"]) and not any("Critical" in x["line"] for x in C.idle(ask, ["Ring 1"], on_["now"])["mods"]), "ticked in Path of Building: it counts")
+r = loaded(HIM); now = r["now"]
 # ---- runes
 R = C.rune_plan(ask, now, {}, "both", 90); check(set(R["gaps"]) == {"Fire", "Cold", "Lightning"} and [x["slot"] for x in R["items"]] == ["Boots"], (R["gaps"], len(R["items"])))
 check(R["close"] and all(w["slot"] == "Boots" for w in R["close"]) and len({w["at"] for w in R["close"]}) == len(R["close"]) and sum(R["after"][k + "ResistTotal"] - now[k + "ResistTotal"] for k in R["gaps"]) > 10 and R["left"], [(w["at"], w["old"], w["new"]) for w in R["close"]])
@@ -135,6 +155,19 @@ H = C.on_him(ask, gear, now); check(H["damage"] is not None and H["now"]["ChaosR
 IX = TR.StatIndex({"entries": [{"id": "explicit.spells", "text": "# to Level of all Spell Skills", "type": "explicit"}, {"id": "explicit.crit", "text": "#% increased Critical Damage Bonus", "type": "explicit"}]})
 q = C.line_search("Amulets", ["+5 to Level of all Spell Skills"], IX, 90, {"Str": 10}); check(q["query"]["stats"][0]["filters"] == [{"id": "explicit.spells", "disabled": False, "value": {"min": 5}}] and q["query"]["filters"]["type_filters"]["filters"]["category"]["option"] == "accessory.amulet" and any(f["id"] == "pseudo.pseudo_total_strength" for g in q["query"]["stats"] for f in g["filters"]), q)
 check(C.line_search("Amulets", ["+5 to Level of all Frogs"], IX, 90) is None and C.line_search("Helmets", ["+1 to Level of all Spell Skills"], IX, 90, unique="The Vertex")["query"]["name"] == "The Vertex", "a stat the site doesn't have; a unique")
+IX = TR.StatIndex({"entries": [{"id": f"{k}.sp", "text": "# to Spirit", "type": k} for k in ("explicit", "enchant")] + [{"id": "explicit.crit", "text": "#% increased Critical Damage Bonus", "type": "explicit"}]})
+ids = lambda q: [f["id"] for g in q["query"]["stats"] for f in g["filters"]]
+check(ids(C.line_search("Helmets", ["+25 to Spirit"], IX, 90, unique="The Vertex", corrupted=True)) == ["enchant.sp"] and ids(C.line_search("Helmets", ["+25 to Spirit"], IX, 90)) == ["explicit.sp"], "what a Vaal Orb puts on is a stat of its own on the site")
+q = C.line_search("Jewels", ["15% increased Critical Damage Bonus"], IX, 90, base="Sapphire")["query"]; check(q["type"] == "Sapphire" and q["filters"]["type_filters"]["filters"]["category"]["option"] == "jewel", q)
+q = C.line_search("Helmets", ["+25 to Spirit", "+1 to Nothing"], IX, 90, either=True); check(ids(q) == ["explicit.sp"] and C.line_search("Helmets", ["+1 to Nothing"], IX, 90, either=True) is None, "one of them is enough")
+short = {"FireResist": 41, "MissingFireResist": 34, "FireResistTotal": 41, "ReqStr": 20, "Str": 16}; check(C.gap_words(short) == "34% Fire Resistance and 4 Strength" and C.gap_words({"FireResist": 75, "FireResistTotal": 90}) == "", C.gap_words(short))
+# the gold fee of a listing, when the site's answer has one
+L = lambda **k: U.listing({"item": {"name": "", "typeLine": "Ruby Ring", "baseType": "Ruby Ring"}, "listing": {"price": {"amount": 1, "currency": "divine"}, **k}}, lambda p: 1.0)
+check(L(fee=17000)["fee"] == 17000 and L()["fee"] == 0 and L(fee="x")["fee"] == 0, "a fee only when it's there")
+# the last item closes every gap; another one only gives what the old one gave
+now_, bare_ = {"FireResist": 60, "MissingFireResist": 15, "FireResistTotal": 60, "Str": 10, "ReqStr": 30}, {"FireResist": 50, "MissingFireResist": 25, "FireResistTotal": 50, "Str": 5, "ReqStr": 30}
+check(U.needs(now_, bare_) == {"Str": 5, "Fire": 10} and U.needs(now_, bare_, {"close": True}) == {"Str": 25, "Fire": 25}, (U.needs(now_, bare_), U.needs(now_, bare_, {"close": True})))
+check("close the gap" in U.why("Fire", 25, now_, bare_, {"close": True}) and "come back" in U.why("Fire", 10, now_, bare_), U.why("Fire", 25, now_, bare_, {"close": True}))
 e.close()
 
 # ---- the card in the real window, in both editions, the second time with Windows' largest usual text (Linux with Xvfb, GitHub's Windows machine)

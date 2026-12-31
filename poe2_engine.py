@@ -219,6 +219,21 @@ local function tried(calc, name, it)           -- the numbers with this item in 
   if not ok then error(r) end
   return numbers(r)
 end
+local function waits(mods)                     -- a modifier that needs something which is off in the build ("if you've dealt a Critical Hit Recently"), or counts per something there is none of
+  local env = build.calcsTab.mainEnv
+  local cfg = env.player.mainSkill and env.player.mainSkill.skillCfg
+  for _, m in ipairs(mods or {}) do
+    for _, tag in ipairs(m) do
+      if type(tag) == "table" and (tag.type == "Condition" or tag.type == "ActorCondition") and not tag.neg then
+        local db, on = env.modDB, false
+        if tag.type == "ActorCondition" then db = tag.actor == "enemy" and env.enemyDB or nil end
+        for _, var in ipairs(tag.varList or { tag.var }) do on = on or db and (db:GetCondition(var, cfg) or cfg and tag.type == "Condition" and cfg.skillCond and cfg.skillCond[var]) and true or false end
+        if db and not on then return true end
+      elseif type(tag) == "table" and tag.type == "Multiplier" and tag.var and not tag.actor and env.modDB:GetMultiplier(tag.var, cfg) == 0 then return true end
+    end
+  end
+  return false
+end
 local do_ = {}
 function do_.gear() return { slots = gear(true) } end
 function do_.load(q)
@@ -289,7 +304,7 @@ function do_.lines(q)
   for i, l in ipairs(whole.explicitModLines) do
     local less = item_of(raw)
     table.remove(less.explicitModLines, i); less:BuildAndParseRaw()
-    r[#r + 1] = { line = said(l), new = tried(calc, q.slot, less), extra = l.extra and true or false }
+    r[#r + 1] = { line = said(l), new = tried(calc, q.slot, less), extra = l.extra and true or false, off = waits(l.modList) }
   end
   return { now = now, lines = r, name = it.name, base = it.baseName }
 end
@@ -402,7 +417,7 @@ local function by_line(it)                     -- its lines, where each stands, 
   it = item_of(it:BuildRaw()) or it            -- read once more, as do_.without does: that can put a unique's lines in another order
   for _, kind in ipairs(LINES) do
     for i, l in ipairs(it[kind] or {}) do
-      if not l.disabled and it:CheckModLineVariant(l) then r[#r + 1] = { kind = kind, at = i, line = said(l), extra = l.extra and true or false } end
+      if not l.disabled and it:CheckModLineVariant(l) then r[#r + 1] = { kind = kind, at = i, line = said(l), extra = l.extra and true or false, off = waits(l.modList) } end
     end
   end
   return { base = it.baseName, lines = r }
@@ -562,19 +577,22 @@ function do_.passives()
   local _, base = build.calcsTab:GetMiscCalculator()
   for _, node in pairs(build.spec.allocNodes) do
     if (node.type == "Normal" or node.type == "Notable" or node.type == "Keystone" or node.type == "Socket") and not node.isQuestReward and not node.isFreeAllocate then
-      local out, names, ids, n, odd, plain, lines = {}, {}, { node.id }, 0, false, 0, {}
+      local out, names, ids, n, odd, plain, lines, off = {}, {}, { node.id }, 0, false, 0, {}, {}
       for _, d in ipairs(node.depends or { node }) do
         if d.alloc and not out[d] then
           out[d] = true; n = n + 1
           if d ~= node then names[#names + 1] = d.dn; ids[#ids + 1] = d.id end
-          for _, m in ipairs(d.mods or {}) do odd = odd or m.extra and true or false end
+          for i, m in ipairs(d.mods or {}) do
+            odd = odd or m.extra and true or false
+            if waits(m.list) then off[#off + 1] = d.sd and d.sd[i] or d.dn end
+          end
           if d.isAttribute then plain = plain + 1 else for _, l in ipairs(d.sd or {}) do lines[#lines + 1] = l end end
         end
       end
       out[node] = true; fresh()
       local ok, o = pcall(calc, { removeNodes = out }, parts ~= nil)
       if ok then
-        r[#r + 1] = { id = node.id, name = node.dn, type = node.type, lines = node.sd, attribute = node.isAttribute and true or false, points = math.max(1, n), with = names, ids = ids, odd = odd, plain = plain, all = lines,
+        r[#r + 1] = { id = node.id, name = node.dn, type = node.type, lines = node.sd, attribute = node.isAttribute and true or false, points = math.max(1, n), with = names, ids = ids, odd = odd, plain = plain, all = lines, off = off,
           set = node.allocMode or 0, ascendancy = node.ascendancyName, new = numbers(o) }
       end
     end
@@ -624,11 +642,15 @@ function do_.plus(q)
   end
   return { now = base, level = level, each = r }
 end
-function do_.level()                           -- the level of the skill he casts, and of its gem
+function do_.level()                           -- the level of the skill he casts, of its gem, and how many more still count: each skill has a table of levels, and what's above it adds nothing
   fresh()
-  local one = GlobalCache.cachedData.MAIN[source or cacheSkillUUID(main_skill(), build.calcsTab.mainEnv)]
+  local one, left = GlobalCache.cachedData.MAIN[source or cacheSkillUUID(main_skill(), build.calcsTab.mainEnv)], nil
   local gem = one and one.ActiveSkill.activeEffect.srcInstance
-  return { level = levels(), gem = gem and not gem.fromItem and gem.gemData and gem.level or nil }
+  for _, skill in ipairs({ one and one.ActiveSkill, main_skill() }) do
+    local e = skill and skill.activeEffect
+    if e and e.level and #(e.grantedEffect.levels or {}) > 1 then left = math.min(left or 1000, math.max(0, #e.grantedEffect.levels - e.level)) end
+  end
+  return { level = levels(), left = left, gem = gem and not gem.fromItem and gem.gemData and gem.level or nil }
 end
 function do_.quality(q)
   -- jewellery: from which quality on a line about levels of skills gives one more, for the catalyst that makes it stronger

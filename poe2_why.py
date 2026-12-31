@@ -82,9 +82,10 @@ def plan(p):
         was, is_ = sorted(l["line"] for l in old), sorted(l["line"] for l in new)
         if was == is_:
             continue
+        off = any(l.get("off") for l in old + new)
         odd = any(l["extra"] or any(w in l["line"].lower() for w in UNCOUNTED) for l in old + new)
         row = {"group": "changed" if old and new else "new" if new else "gone", "keep": was[0] if len(old) == 1 and old[0]["kind"] == "explicitModLines" and _less(was, is_) else "", "ask": None,
-               "text": between(summed(was), summed(is_)) if old and new else summed(was or is_)}
+               "text": between(summed(was), summed(is_)) if old and new else summed(was or is_), "off": off}
         if not odd:
             row["ask"] = ask(bool(new), new or old, old if new else ())
         rows.append(row)
@@ -110,14 +111,16 @@ def answer(ask, with_):
     now, whole = p["now"], EN.verdict(p["now"], p["with"])
     at = lambda i: EN.verdict(now, got[i]) if i is not None and got[i] else (None, None)
     less = lambda x, y: [None if a is None or b is None else a - b for a, b in zip(x, y)]
-    out = {"damage": whole[0], "survivability": whole[1], "new": [], "changed": [], "gone": [], "numbers": EN.rows(now, p["with"]), "now": now, "with": p["with"], "other": {}}
+    out = {"damage": whole[0], "survivability": whole[1], "new": [], "changed": [], "gone": [], "numbers": EN.rows(now, p["with"]), "now": now, "with": p["with"], "other": {}, "needs": []}
     for row in rows:
         alone = row["group"] == "gone" or row.get("base") and row["group"] == "new"          # measured against today, not against the whole new item
         brings = list(at(row["ask"])) if alone else less(whole, at(row["ask"]))
         brings = [x if x is None or abs(x) >= SMALL else 0.0 for x in brings]
         if not row.get("base") or any(brings):                                               # a base that does the same isn't worth a line
             full = brings == [0.0, 0.0] and enough(row["text"], now, p["with"], goals=with_.get("goals"))
-            if brings == [0.0, 0.0] and not full and got[row["ask"]]:
+            if brings == [0.0, 0.0] and row.get("off"):                                      # not nothing: it needs something that is off in the build
+                out["needs"].append(row["text"])
+            elif brings == [0.0, 0.0] and not full and got[row["ask"]]:
                 out["other"][row["text"]] = EN.elsewhere(now if alone else p["with"], got[row["ask"]])
             out[row["group"]].append([row["text"] + " (you have enough)" * full, *brings, row["keep"]])
     return _sorted(out)

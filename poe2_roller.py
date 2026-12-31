@@ -4586,8 +4586,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 pairs.append(p)
         small, other = ("Segoe UI", 8), r.get("other") or {}
         moves = [f"{x[0]} ({CK.and_list(other[x[0]][:2])})" for x in none if other.get(x[0])]
-        rest = [x[0] for x in none if not other.get(x[0])]
-        for start, some in (("Changes something else than these two", moves), ("Changes no number here", rest), ("Not counted, because Path of Building can't read it", [x[0] for x in odd])):
+        waits = r.get("needs") or []
+        rest = [x[0] for x in none if not other.get(x[0]) and x[0] not in waits]
+        for start, some in (("Changes something else than these two", moves), ("Changes no number here", rest), ("Not counted, because it needs something that is off in Path of Building", waits), ("Not counted, because Path of Building can't read it", [x[0] for x in odd])):
             if some:
                 put(f"{start}: {'; '.join(some)}.", fg=MUTED, font=small, span=4, top=8 if at else 0)
                 at += 1
@@ -4658,10 +4659,11 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         for l in r["lines"]:
             d, s = EN.verdict(l["new"], r["now"])
             text, moves = " ".join(l["line"].split()), EN.elsewhere(l["new"], r["now"]) if not l["extra"] and abs(d or 0) < 0.05 and abs(s or 0) < 0.05 else []
-            cells = [("not counted", MUTED), ("", MUTED)] if l["extra"] else [("–", MUTED), ("–", MUTED)] if moves else [(EN.percent(v), self._en_color(v)) for v in (d, s)]
-            rows.append((text + (f"  (changes {CK.and_list(moves[:2])})" if moves else ""), MUTED if l["extra"] else TEXT, cells, -(abs(d or 0) + abs(s or 0))))
+            needs = "" if l["extra"] or moves or abs(d or 0) >= 0.05 or abs(s or 0) >= 0.05 else CK.not_counted(text, l.get("off"))
+            cells = [("not counted", MUTED), ("", MUTED)] if l["extra"] or needs else [("–", MUTED), ("–", MUTED)] if moves else [(EN.percent(v), self._en_color(v)) for v in (d, s)]
+            rows.append((text + (f"  (changes {CK.and_list(moves[:2])})" if moves else f"  ({needs})" if needs else ""), MUTED if l["extra"] or needs else TEXT, cells, -(abs(d or 0) + abs(s or 0))))
         self._en_table(self.en_lines, "What each line gives you", "Your item as it is, against the same item without that one line. The lines at the bottom do the least for this build: "
-                       "those are the ones to replace. \"Not counted\": Path of Building can't read the line, so what it does is unknown. A dash: it changes something else than these two.", ("Damage", "Survival"), [x[:3] for x in sorted(rows, key=lambda x: x[3])])
+                       "those are the ones to replace. \"Not counted\": Path of Building can't read the line, or it needs something that is off in your file, so what it does is unknown. A dash: it changes something else than these two.", ("Damage", "Survival"), [x[:3] for x in sorted(rows, key=lambda x: x[3])])
 
     def _en_show_look(self, r, err, stats, base):
         if err or not r["worth"]:
@@ -4828,6 +4830,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         self.up_pnote = self._up_text(f, 3, 5)
         self.up_parts = self._up_text(f, 4, 5)                                         # what the damage is made of
         self.up_hint = self._up_text(f, 5, 5)                                          # a weapon set that does less, points not spent
+        Tooltip(self.up_hint, "Points of a weapon set can't take keystones or jewel sockets, and a jewel socket needs a normal passive beside it. Points of one set cost nothing extra up to the number the other set uses.")
 
         c, f = self._card(root, "WHAT YOUR BUILD HAS TO HAVE")
         c.grid(row=3, column=0, sticky="ew", pady=(0, 12))
@@ -5755,8 +5758,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         b = tk.Frame(side, bg=CARD)
         b.pack(anchor="w", pady=(4, 0))
         ttk.Button(b, text="Change it again" if row["skip"] else "Don't change this one", command=lambda: self._up_toggle_slot(slot)).pack(side="left")
-        plan = ttk.Button(b, text="Plan with my copied item", command=lambda: self._up_plan_copied(slot, row["at"]))
-        plan.pack(side="left", padx=(6, 0))
+        plan = ttk.Button(side, text="Plan with my copied item", command=lambda: self._up_plan_copied(slot, row["at"]))
+        plan.pack(anchor="w", pady=(6, 0))
         Tooltip(plan, "Copy an item in the game or on the trade site, then click here: the page counts as if you wore it. So you can plan the big items first and see what the last one still has to bring.")
         if any(place == row["at"] for place, _raw in self._own_got()):
             undo = ttk.Button(b, text="Take it off again", command=lambda: self._up_wear([x for x in self._own_got() if x[0] != row["at"]]))
@@ -5764,7 +5767,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             Tooltip(undo, "You put this one on here with \"I got it\". This brings back what your Path of Building file has.")
         if not row["skip"] and not row["same"]:
             last = tk.BooleanVar(self, self.vars["up_last"].get() == slot)
-            c = ttk.Checkbutton(side, text="This is my last item: it has to close every gap", variable=last, command=lambda: (self.vars["up_last"].set(slot if last.get() else ""), self._up_again()))
+            c = ttk.Checkbutton(side, text="Last item: close every gap", variable=last, command=lambda: (self.vars["up_last"].set(slot if last.get() else ""), self._up_again()))
             c.pack(anchor="w", pady=(8, 0))
             c.last = last                                            # Tk forgets a variable nobody holds
             Tooltip(c, "On: what it has to keep, and every search, asks for all that is missing to your build's resistances, attributes and goals, with what you wear or plan everywhere else. "
@@ -6653,7 +6656,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         post = lambda **k: self.q.put(("engine", lambda: (one.update(k), self._ck_show()) if wanted() else None))
         now, goals, weight, worn = self.up_all["now"], self._up_goals(), self.vars["up_weight"].get(), {s: x["item"] for s, x in self.up_all["slots"].items() if x.get("item")}
         level, pb, st = self.en_level, getattr(self, "pb", None), self._up_stage()
-        vaal, pool, names = self.vaal, self.pool.data, self.extra.names
+        vaal, pool, names, essences = self.vaal, self.pool.data, self.extra.names, self._g_essences()
 
         def corrupted(cls, base):
             try:
@@ -6672,7 +6675,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                     except ValueError:
                         self._ck_prices = {}
                 if key == "levels":
-                    out["res"] = CK.level_sources(ask, worn, pool, names, level, corrupted, tell)
+                    out["res"] = CK.level_sources(ask, worn, pool, names, level, corrupted, tell, essences)
                 elif key == "runes":
                     prices = self._ck_prices
                     out["res"] = CK.rune_plan(ask, now, goals, weight, level, tell, lambda name: self._g_price(name, prices))
@@ -6785,23 +6788,37 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         old = self._price_note(*[n for n in names if self._g_price(n) is not None])
         return f" The costs use {old}: press Load prices on the Craft planner for today's." if old else ""
 
-    def _ck_search(self, cls, lines, slot=None, least=None, unique="", either=False):
+    def _ck_search(self, cls, lines, slot=None, least=None, unique="", either=False, base="", corrupted=False):
         """The trade site in his browser with these stats filled in, and with what his build needs from that place."""
-        index, _client = self._market()
-        row = self.up_rows.get(slot) or {}
+        row, level, league = self.up_rows.get(slot) or {}, self.en_level, self._league_now()
         needs = {k: n for k, n in (row.get("needs") or {}).items() if k not in (row.get("cant") or ())}
-        q = CK.line_search(cls, lines, index, self.en_level, needs, least, unique, either)
-        if q is None:
-            self._up_say(self.ck_foot, "The trade site has no filter for that stat.", ORANGE)
-            return
-        self._open_url(TR.search_url(q, self._league_now()))
+
+        def then(q, error=""):
+            if q is None:
+                self._up_say(self.ck_foot, error or "The trade site has no filter for that stat.", ORANGE)
+            else:
+                self._open_url(TR.search_url(q, league))
+
+        def work():                                                      # the site's list of stats is fetched once a week: not in the window's own loop
+            try:
+                index, _client = self._market()
+                q, error = CK.line_search(cls, lines, index, level, needs, least, unique, either, base, corrupted), ""
+            except Exception as e:
+                q, error = None, f"The trade site didn't answer ({type(e).__name__})."
+            self.q.put(("engine", lambda: then(q, error)))
+        threading.Thread(target=work, daemon=True).start()
 
     def _ck_show_levels(self, box, r, one):
+        if r.get("left") == 0:
+            self._ck_text(box, f"Your skill is level {r['level']}, the highest that still counts: more levels add nothing. Look for other stats.", 0, GREEN)
+            return
         if not r["rows"]:
             self._ck_text(box, "Nothing you can wear gives your main skill another level." if r["level"] else "Path of Building doesn't say which levels this skill has.", 0, ORANGE)
             return
         d, s = r["one"]
-        self._ck_text(box, f"Your skill is level {r['level']}. One more level: damage {EN.percent(d)}, survivability {EN.percent(s)}. An estimate, and the same wherever the level comes from.", 0, TEXT, pad=(2, 4))
+        left = r.get("left")
+        most = f" Only {CK.plural(left, 'more level')} {'counts' if left == 1 else 'count'}: from level {r['level'] + left} on, more add nothing." if left is not None and left < max(x["more"] for x in r["rows"]) + 3 else ""
+        self._ck_text(box, f"Your skill is level {r['level']}. One more level: damage {EN.percent(d)}, survivability {EN.percent(s)}. An estimate, and the same wherever the level comes from.{most}", 0, TEXT, pad=(2, 4))
         rows, rare = [], self.up_found
         for x in r["rows"]:
             notes, buttons = [], []
@@ -6819,17 +6836,22 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             elif x["kind"] == "corrupted":
                 what = f"{x['slot']}: {x['what']}, from a Vaal Orb"
                 notes.append("Only a corrupted one has it: never on an item you still want to change.")
-                buttons.append(("Search", lambda x=x: self._ck_search(x["cls"], x["lines"], x["slot"], either=True)))
+                buttons.append(("Search", lambda x=x: self._ck_search(x["cls"], x["lines"], x["slot"], either=True, corrupted=True)))
             elif x["kind"] == "quality":
                 what = f"{x['slot']}: {x['what']}"
                 notes += self._ck_quality(x)
+            elif x["kind"] == "crafted":
+                what = f"{x['slot']}: {x['what']}"
+                notes.append(f"Costs: {self._ck_price(x['price'])}. It takes one modifier out at random and adds {x['text']}. An item can have one such modifier.")
             elif x["kind"] == "rune":
                 what, _x = f"{x['slot']}: {x['what']}", notes.append(f"Costs: {self._ck_price(x['price'])}. The rune that is there now is lost.")
             else:
                 what, _x = x["what"], notes.append(f"{x['price']}: {self._ck_price(x['price'])}.")
+            if x["counts"] < x["more"]:
+                notes.append((f"Only {x['counts']:g} of these {x['more']:g} still count.", ORANGE))
             rows.append((what, notes, [(f"+{x['more']:g}", TEXT), *self._ck_gain(x["damage"], x["survivability"])], buttons, None))
         self._ck_table(box, ("Where", "Levels", "Damage", "Survivability"), rows[:12], 1)
-        self._up_say(self.ck_foot, "What an item has besides the levels isn't counted here. Search asks for what your build needs from that place, too. An amulet needs your anoint again: that costs extra, and a corrupted "
+        self._up_say(self.ck_foot, "They add up: one weapon can have a modifier of its own, one from an alloy, one from a Vaal Orb and a rune. What an item has besides the levels isn't counted here. Search asks for what your build needs from that place, too. An amulet needs your anoint again: that costs extra, and a corrupted "
                      "one can't get any." + self._ck_old(*[x["price"] for x in r["rows"] if x.get("price")]))
 
     def _ck_quality(self, x):
@@ -6894,7 +6916,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         self._ck_text(box, (f"Yours, {mine['name']}: damage {EN.percent(mine['damage'])}, survivability {EN.percent(mine['survivability'])}." if mine else "Your amulet has none yet.") +
                       (" It is corrupted and can't be anointed any more: this is for your next one." if r["corrupted"] else ""), 0, ORANGE if r["corrupted"] or not mine else TEXT)
         self._ck_table(box, (f"The best of {r['of']}", "Damage", "Survivability"), rows, 1)
-        self._up_say(self.ck_foot, "Each against your amulet without any. When you compare amulets for sale, compare them with their anoint: a corrupted one can't get another. Anoint before you use anything that can corrupt the "
+        self._up_say(self.ck_foot, "Each against your amulet without any. When you compare amulets for sale, compare them with their anoint: a corrupted one can't get another. A passive that needs something (\"if you've ... Recently\") only counts here when that is ticked in Path of Building. Anoint before you use anything that can corrupt the "
                      "amulet." + self._ck_old(*names))
 
     def _ck_show_jewels(self, box, r, one):
@@ -6907,14 +6929,14 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             if not x["three"]:
                 continue
             lines = [y["text"] for y in x["three"]]
-            half, notes, buttons = r["half"].get(x["base"]), [], [("Search", lambda x=x: self._ck_search("Jewels", [y["line"].split("\n")[0] for y in x["three"]], None, {y["line"].split("\n")[0]: y["low"] for y in x["three"]}))]
+            half, notes, buttons = r["half"].get(x["base"]), [], [("Search", lambda x=x: self._ck_search("Jewels", [y["line"].split("\n")[0] for y in x["three"]], None, {y["line"].split("\n")[0]: y["low"] for y in x["three"]}, base=x["base"]))]
             head = f"{x['base']}: {'; '.join(lines)}"
             if half:
                 names.append(half["emotion"])
                 look = " and ".join(y["text"] for y in half["look"])
                 notes.append(f"Or make one: a rare {x['base']} with {look} and any two {half['side']}es, then one {half['emotion']} ({self._ck_price(half['emotion'])}). It takes one {half['side']} out and adds {half['adds']['text']}. "
                              "What the half-made one costs is unknown here: search for it.")
-                buttons.append(("Search half-made", lambda x=x, half=half: self._ck_search("Jewels", [y["line"].split("\n")[0] for y in half["look"]], None, {y["line"].split("\n")[0]: y["low"] for y in half["look"]})))
+                buttons.append(("Search half-made", lambda x=x, half=half: self._ck_search("Jewels", [y["line"].split("\n")[0] for y in half["look"]], None, {y["line"].split("\n")[0]: y["low"] for y in half["look"]}, base=x["base"])))
             self._ck_table(box, ("The best three together", "Damage", "Survivability"), [(head, notes, self._ck_gain(x["damage"], x["survivability"]), buttons, None)], at)
             self._ck_table(box, (f"One at a time on a {x['base']}", "Damage", "Survivability"), [(y["text"].replace(" / ", "  /  "), [], self._ck_gain(y["damage"], y["survivability"]), [], PREFIX_C if y["side"] == "prefix" else SUFFIX_C)
                                                                                                      for y in x["stats"][:6]], at + 1)
@@ -6925,21 +6947,33 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                      "five jewels)." + self._ck_old(*names))
 
     def _ck_show_idle(self, box, r, one):
-        at = 0
-        for why, title in (("none", "MODIFIERS THAT CHANGE NO NUMBER"), ("other", "MODIFIERS THAT CHANGE SOMETHING ELSE"), ("extra", "NOT COUNTED: PATH OF BUILDING CAN'T READ THEM")):
+        at, gold = 0, FT.refund(self.en_level, self._ck_set_data())
+        for why, title in (("none", "MODIFIERS THAT CHANGE NO NUMBER"), ("other", "MODIFIERS THAT CHANGE SOMETHING ELSE"), ("needs", "NOT COUNTED: THEY NEED SOMETHING THAT IS OFF IN YOUR FILE"), ("extra", "NOT COUNTED: PATH OF BUILDING CAN'T READ THEM")):
             some = [x for x in r["mods"] if x["why"] == why]
             if some:
                 self._ck_text(box, title, at, ACCENT, ("Segoe UI Semibold", 8), pad=(6, 0))
-                self._ck_text(box, "\n".join(f"{x['slot']}: {x['line']}" + (f"  (only {CK.and_list(x['moves'][:3])})" if x["moves"] else "") for x in some), at + 1, TEXT if why == "none" else MUTED)
+                self._ck_text(box, "\n".join(f"{x['slot']}: {x['line']}" + (f"  (only {CK.and_list(x['moves'][:3])})" if x["moves"] and why == "other" else f"  ({x['needs']})" if x.get("needs") else "") for x in some), at + 1, TEXT if why == "none" else MUTED)
                 at += 2
         if r["passives"]:
             rows = [(p["title"], ["; ".join(p["all"][:6]) + ("; ..." if p["all"][6:] else "")] + ([("One of its lines isn't counted by Path of Building: it can do more than this.", ORANGE)] if p["odd"] else []) + ([f"Also changes {CK.and_list(p['moves'][:3])}."] if p["moves"] else []),
                      [(str(p["points"]), TEXT), *self._ck_gain(p["damage"], p["survivability"])], [], None) for p in r["passives"][:10]]
             self._ck_table(box, ("Passives you'd hardly miss", "Points", "Damage", "Survivability"), rows, at)
-        elif not r["mods"]:
+            at += 1
+        if r["waiting"]:
+            self._ck_text(box, "PASSIVES THAT AREN'T COUNTED: THEY NEED SOMETHING THAT IS OFF IN YOUR FILE", at, ACCENT, ("Segoe UI Semibold", 8), pad=(6, 0))
+            self._ck_text(box, "\n".join(f"{p['title']}: {'; '.join(p['lines'][:3])}" for p in r["waiting"][:8]), at + 1, MUTED)
+        elif not r["mods"] and not r["passives"]:
             self._ck_text(box, "Every modifier and every passive does something for your damage or survivability.", at, GREEN)
-        self._up_say(self.ck_foot, "Taken out one at a time, a passive with everything that hangs on it. \"Changes no number\" can also mean that Path of Building doesn't know the effect or counts it as off (a buff you didn't tick there). Look before you give it away: "
-                     "refunding passives costs Gold.")
+        self._up_say(self.ck_foot, "Taken out one at a time, a passive with everything that hangs on it. What needs something (\"if you've dealt a Critical Hit Recently\") only counts when it's ticked in Path of Building under Configuration: tick what is "
+                     "always true for you, save, and look again. " + (f"Refunding a passive costs about {gold:,.0f} Gold at your level." if gold else "Refunding passives costs Gold."))
+
+    def _ck_set_data(self):
+        if self.__dict__.get("_ck_sets") is None:
+            try:
+                self._ck_sets = FT.load()
+            except Exception:
+                self._ck_sets = {}
+        return self._ck_sets
 
     def _ck_show_uniques(self, box, r, one):
         if not r:
@@ -6959,7 +6993,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                     continue
                 moves = [f"Changes {CK.and_list(y['moves'][:2])}."] if y["moves"] and not (y["damage"] or y["survivability"]) else []
                 rows.append((y["line"].replace("\n", " / "), (["Only from a Vaal Orb."] if y["kind"] == "corrupted" else []) + moves, self._ck_gain(y["damage"], y["survivability"]),
-                             [("Search", lambda y=y, name=name, cls=cls: self._ck_search(cls, [y["high"].split("\n")[0] if y["kind"] == "corrupted" else EN.middle(y["line"]).split("\n")[0]], None, None, name))] if cls else [],
+                             [("Search", lambda y=y, name=name, cls=cls: self._ck_search(cls, [y["high"].split("\n")[0] if y["kind"] == "corrupted" else EN.middle(y["line"]).split("\n")[0]], None, None, name, corrupted=y["kind"] == "corrupted"))] if cls else [],
                              None if y["kind"] == "roll" else SUFFIX_C))
             self._ck_table(box, ("Random on it: lowest to highest roll", "Damage", "Survivability"), rows[:9], at)
             at += 1
@@ -6969,7 +7003,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         lines = CK.spirit_lines(x)
         for i, (text, bad) in enumerate(lines or [("You have no Spirit, and nothing here takes any.", False)]):
             self._ck_text(box, text, i, ORANGE if bad else TEXT, pad=(2, 2))
-        self._up_say(self.ck_foot, "What is switched off in your Path of Building file, and what your guide keeps up, counts as next. Everything between two steps is worth nothing: items on this page say which step they reach.")
+        self._up_say(self.ck_foot, "Support gems change what a skill takes: it's counted with the ones in your file. What is switched off there, and what your guide keeps up, counts as next. Everything between two steps is worth nothing: items on this page say which step they reach.")
 
     def _ck_show_stages(self, box, r, one):
         if not r:
@@ -7075,7 +7109,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         elif x and x["next"]:
             name, takes, more = x["next"][0]
             short = f"Next step in Spirit: {name} takes {takes:g}, " + (f"{more:g} more than you have free." if more else "and you have enough for it.")
-        self._up_say(self.up_spirit_note, short, ORANGE if x and x["short"] else MUTED)
+        gap = CK.gap_words(self.up_all["now"], self._up_goals()) if self.up_all else ""
+        gap = f"You are short of {gap}. Other runes are often the cheapest way to get it: click Runes under More ways to get better." if CK.gaps(self.up_all["now"] if self.up_all else {}, self._up_goals()) else ""
+        self._up_say(self.up_spirit_note, "\n".join(t for t in (gap, short) if t), ORANGE if gap or x and x["short"] else MUTED)
 
     # ---------- Market: prices ----------
     def _market(self):
@@ -14205,6 +14241,14 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         ttk.Button(self.g_need, text="White bases I buy", command=self._g_need_white).pack(side="left", padx=(6, 0))
         self.g_need.grid(row=1, column=1, sticky="w", padx=(14, 0), pady=(8, 0))
         self.g_need.grid_remove()
+        first = ttk.Frame(go, style="Card.TFrame")                     # make or buy: the finished price doesn't have to wait for the routes
+        first.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(10, 0))
+        first.columnconfigure(1, weight=1)
+        self.g_first_btn = ttk.Button(first, text="What does a finished one cost?", command=self._g_buy_check)
+        self.g_first_btn.grid(row=0, column=0, sticky="w")
+        self.g_first = tk.Label(first, text="", bg=CARD, fg=MUTED, font=("Segoe UI", 9), anchor="w", justify="left")
+        self.g_first.grid(row=0, column=1, sticky="ew", padx=(14, 0))
+        wraps_in(self.g_first)
 
         rh = tk.Frame(root, bg=BG)
         rh.grid(row=3, column=0, sticky="ew", pady=(4, 6))
@@ -15587,6 +15631,12 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 self.g_status.config(text=(f"More than {cap} must-have {side}es" if n_must > cap else
                                            f"Your stats need {n} {side}es") + f": a rare {base} holds {cap}.", fg=RED)
                 return
+        must = [w for nd, ws in goal.groups if nd == len(ws) for w in ws]
+        pair = next(((a, b) for i, a in enumerate(must) for b in must[i + 1:] if a.groups & b.groups), None)
+        if pair:
+            self.g_status.config(text=f"\"{pair[0].label}\" and \"{pair[1].label}\" are never on one item: they belong to the same group of modifiers, and an item gets only one of a group. Take one of them off, or put both "
+                                      "under Any of.", fg=RED)
+            return
         total, room = sum(nd for nd, _ws in goal.groups), sum(slots.values())
         if total > room:
             self.g_status.config(text=f"Your stats need {total} mods: a rare {base} holds {room}.", fg=RED)
@@ -15600,6 +15650,11 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 not getattr(self, "_g_price_refresh", False):
             self._g_price_refresh = True          # prices saved before the Forgemarks list was fetched: refresh once
             pr_ = {}
+        when, tried_ = self._prices_when(), self.__dict__.get("_g_fresh_try", 0.0)
+        if pr_ and 0 < when < time.time() - 3600 and time.time() - tried_ > 600 and not self.__dict__.get("_g_price_refresh"):
+            self._g_fresh_try = time.time()       # the prices of an hour ago or more: small orbs and the Chaos rate move by a fifth in a day
+            self._g_load_prices(lambda err: self._g_find())                       # no answer: with the ones there are, the cost says how old they are
+            return
         if not pr_:
             self.g_status.config(text="Loading prices first...", fg=MUTED)
             self._g_load_prices()
@@ -15917,7 +15972,23 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         two = CH.two(R or {})
         return two[0][1] if two else None
 
+    def _g_first_say(self):
+        """Beside Find routes: what a finished one costs, before the ways to craft it are worked out."""
+        if not hasattr(self, "g_first"):
+            return
+        busy, item = bool(self.__dict__.get("_g_buying")), self._pb_current_item()
+        self.g_first_btn.state(["disabled" if busy or item is not None or not self._g_rows() else "!disabled"])
+        if busy:
+            return self.g_first.config(text="Asking the trade site...", fg=MUTED)
+        if item is not None or not self._g_rows() or not self._g_buy_price(None):
+            return self.g_first.config(text="One search on the trade site. Worth it before every craft: a finished one is often cheaper." if item is None and self._g_rows() else "", fg=MUTED)
+        big, facts, summ, _cheaper = self._g_buy_info(None)
+        sellers = dict(facts).get("Sellers", "?")
+        self.g_first.config(text=f"A finished one costs {big.replace('≈ ', 'about ')}, {sellers} seller{'s' if sellers != '1' else ''}. Compare it with the routes below, the unlucky cost as well." if big not in ("unknown", "not checked") else summ,
+                            fg=GREEN if big not in ("unknown", "not checked") else ORANGE)
+
     def _g_show_routes(self):
+        self._g_first_say()
         if hasattr(self, "g_cards"):
             self._hold_page(self.g_cards, lambda: (self._g_draw_routes(), self._g_better_draw()), self.g_better, self.g_steps)
 
