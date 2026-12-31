@@ -213,9 +213,9 @@ GD.essence_routes, GD.loosen_tip = lambda *x, **k: [], lambda *x, **k: ""
 a.after = lambda ms, fn=None, *x: fn() if fn and ms == 0 else None
 m.threading.Thread, m.low_priority_thread = Now, lambda: None
 GD.best_routes = lambda *x, **k: (shown.update(k), {"cheapest": route(12.4), "part": None, "essence": []})[1]
-for found, free in (((None, None, "Couldn't check base prices on the trade site."), True),
-                    ((None, None, "No white Fanatic Bow (item level 60+) listed: its price is unknown."), True),
-                    ((50.0, None, ""), False)):
+for found, free in (((None, "Couldn't check base prices on the trade site."), True),
+                    ((None, "No white Fanatic Bow (item level 60+) listed: its price is unknown."), True),
+                    ((50.0, ""), False)):
     V["g_base_price"].set(""); V["g_base_auto"].set("")
     a._g_trade_bases, a._g_alt_base = lambda *x, **k: found, None
     a.g_find_btn = m.ttk.Button(); a._g_find()
@@ -224,8 +224,8 @@ for found, free in (((None, None, "Couldn't check base prices on the trade site.
     check(txt == ("At least 12.4 div" if free else "≈ 12.4 div"), (found, txt))
     check(("the least it takes" in last(a.g_status)) == free and "free" not in last(a.g_status), last(a.g_status))
 # another base was priced before: its price doesn't stay in the box, and never his own one goes
-a._g_trade_bases = lambda *x, **k: (90.0, None, ""); V["g_base_price"].set(""); a._g_find(); check((V["g_base_price"].get(), V["g_base_auto"].get()) == ("90", "90"), V["g_base_price"].get())
-a._g_trade_bases = lambda *x, **k: (None, None, "Trade site busy: what a white Fanatic Bow costs is unknown."); a._g_find(); check((V["g_base_price"].get(), V["g_base_auto"].get()) == ("", "") and a.g_routes["base_unknown"], ("the last base's price", V["g_base_price"].get()))
+a._g_trade_bases = lambda *x, **k: (90.0, ""); V["g_base_price"].set(""); a._g_find(); check((V["g_base_price"].get(), V["g_base_auto"].get()) == ("90", "90"), V["g_base_price"].get())
+a._g_trade_bases = lambda *x, **k: (None, "Trade site busy: what a white Fanatic Bow costs is unknown."); a._g_find(); check((V["g_base_price"].get(), V["g_base_auto"].get()) == ("", "") and a.g_routes["base_unknown"], ("the last base's price", V["g_base_price"].get()))
 V["g_base_price"].set("7"); a._g_find(); check(V["g_base_price"].get() == "7" and not a.g_routes["base_unknown"], "a price he typed is his")
 said_, plain_ = [], m.tk.Label
 m.tk.Label = lambda *x, **k: (said_.append(str(k.get("text"))), plain_(*x, **k))[1]
@@ -279,7 +279,7 @@ fam_ = next(f for f in a.affixes.families("Wands", True) if "inflict Corrupted B
 a._g_ess = GD.load_essences()
 a.guide_set("Wands", [(fam_, 1, "Must have")], base_, "", 1)
 GD.best_routes = lambda *x, **k: {"cheapest": None, "hard": []}
-GD.essence_routes, m.threading.Thread, a._g_trade_bases = lambda *x, **k: [], Now, lambda *x, **k: (50.0, None, "")
+GD.essence_routes, m.threading.Thread, a._g_trade_bases = lambda *x, **k: [], Now, lambda *x, **k: (50.0, "")
 for prices, said in (({"chaos orb": 0.04, "sovereign iron": 0.1}, "Essence of the Sanguar, and that has no price yet"),
                      ({"chaos orb": 0.04, "sovereign iron": 0.1, "essence of the sanguar": 5.0}, "may not fit together")):
     V["orb_prices"].set(json.dumps(prices)); V["g_base_price"].set("1")

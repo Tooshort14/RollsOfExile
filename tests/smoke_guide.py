@@ -686,14 +686,12 @@ check(not SC.apply(G.clone(ci_), {"use": "AbyssEssence"}), "Essence of the Abyss
 for head_, on_ in (("Crafted Prefix", True), ("Fractured Crafted Prefix", True), ("Prefix", False)):
     ct_ = f"Item Class: Rings\nRarity: Rare\nTest\n{rb}\n--------\nItem Level: 82\n--------\n{{ {head_} Modifier \"X\" }}\n+1 to Test\n"
     check(G.crafted_on(G.item_from_analysis(AX.analyze_item(ct_, D, Pm, EX), rpool)) == on_, ("crafted on a copied item", head_))
-# ---- live base prices: white base and a magic base with the hardest stat (fake trade site)
+# ---- live prices of white bases (fake trade site)
 class FakeTrade:
     def __init__(self): self.q = []
     def prices(self, query, league, n=10):
         self.q.append(query)
-        rar = query["query"]["filters"]["type_filters"]["filters"]["rarity"]["option"]
-        amt = 2 if rar == "normal" else 30
-        return 5, [{"amount": amt, "currency": "exalted"}] * 5
+        return 5, [{"amount": 2, "currency": "exalted"}] * 5
 a.vars["chaos_per_div"].set("100"); a.vars["ex_per_chaos"].set("10")
 a._g_trade = FakeTrade()
 _raw_stats = {"result": [{"id": "explicit", "entries": [
@@ -703,33 +701,22 @@ MOD.TR.load_stats = lambda *x, **k: MOD.TR.parse_stats(_raw_stats)
 c8, b8, gp8, il8 = None, None, None, None
 a.guide_set(cls, [(fam_ms, 2, "Must have"), (fam_life, 2, "Must have")], base, "", 1)
 c8, b8, gp8, il8 = a._g_pool()
-hard8 = G.Policy(a._g_goal(gp8), gp8, {"rtier": "Perfect"}, None, c8).hard
-bx8, px8, note8 = a._g_trade_bases(c8, b8, il8, gp8, hard8)
-check(bx8 == 2 and px8 == 30 and not note8, (bx8, px8, note8))
-check(any(q_["query"]["filters"]["type_filters"]["filters"]["rarity"]["option"] == "magic" for q_ in a._g_trade.q),
-      "magic base query")
+bx8, note8 = a._g_trade_bases(b8, il8, gp8)
+check(bx8 == 2 and not note8, (bx8, note8))
+check([q_["query"]["filters"]["type_filters"]["filters"]["rarity"]["option"] for q_ in a._g_trade.q] == ["normal"], "one question, for white ones: what already has some of the stats is asked for later (poe2_starts)")
 check(all(q_["query"]["status"]["option"] == "securable" for q_ in a._g_trade.q), "instant-buyout listings")
-check(all(q_["query"]["filters"]["misc_filters"]["filters"]["ilvl"]["min"] == il8 for q_ in a._g_trade.q),
-      "both lookups need the item level")
-# a stat with a line the site can't search for: a magic base without that line is another one, so there is no price for it, and no question
-class Hard8: ids, label = {"LocalArmourAndStunThreshold6"}, "armour and stun threshold"
-_raw_stats["result"][0]["entries"].append({"id": "explicit.stat_armour", "text": "#% increased Armour", "type": "explicit"})
-a._g_trade = FakeTrade(); bx8, px8, note8 = a._g_trade_bases(c8, b8, il8, gp8, Hard8); _raw_stats["result"][0]["entries"].pop()
-check(bx8 == 2 and px8 is None and len(a._g_trade.q) == 1 and "can't search for" in note8 and "Stun Threshold" in note8, (bx8, px8, len(a._g_trade.q), note8))
+check(all(q_["query"]["filters"]["misc_filters"]["filters"]["ilvl"]["min"] == il8 for q_ in a._g_trade.q), "at the item level that is set")
 # a lower item level that still rolls every accepted tier: its whites are checked too, the cheaper one wins
 class FakeTrade2(FakeTrade):
     def prices(self, query, league, n=10):
         self.q.append(query)
         lv = query["query"]["filters"].get("misc_filters", {}).get("filters", {}).get("ilvl", {}).get("min")
-        rar = query["query"]["filters"]["type_filters"]["filters"]["rarity"]["option"]
-        if rar == "normal":
-            return 5, [{"amount": 90 if lv == il8 else 3, "currency": "exalted"}] * 5
-        return 5, [{"amount": 30, "currency": "exalted"}] * 5
+        return 5, [{"amount": 90 if lv == il8 else 3, "currency": "exalted"}] * 5
 a._g_trade = FakeTrade2()
-bx9, px9, note9 = a._g_trade_bases(c8, b8, il8, gp8, hard8, need=40)
+bx9, note9 = a._g_trade_bases(b8, il8, gp8, need=40)
 check(bx9 == 3 and "Item level 40+ is enough" in note9 and "90.0 ex" in note9, (bx9, note9))
-check(a._g_trade.q[-1]["query"]["filters"]["misc_filters"]["filters"]["ilvl"]["min"] == 40, "magic base at 40+")
-check(all(q_["query"]["filters"]["misc_filters"]["filters"]["corrupted"] == {"option": "false"} for q_ in a._g_trade.q), "nothing can be crafted on a corrupted base, white or magic, and they are cheap")
+check(a._g_trade.q[-1]["query"]["filters"]["misc_filters"]["filters"]["ilvl"]["min"] == 40, "asked at 40+, too")
+check(all(q_["query"]["filters"]["misc_filters"]["filters"]["corrupted"] == {"option": "false"} for q_ in a._g_trade.q), "nothing can be crafted on a corrupted base, and they are cheap")
 # lower still (top tiers out of reach): a full route is worked out on those bases too (card L)
 g8 = a._g_goal(gp8)
 need8, lo8 = G.needed_ilvl(g8, gp8), G.lowest_ilvl(g8, gp8)
@@ -738,12 +725,9 @@ class FakeTrade3(FakeTrade):
     def prices(self, query, league, n=10):
         self.q.append(query)
         lv = query["query"]["filters"].get("misc_filters", {}).get("filters", {}).get("ilvl", {}).get("min")
-        rar = query["query"]["filters"]["type_filters"]["filters"]["rarity"]["option"]
-        if rar == "normal":
-            return 5, [{"amount": 1 if lv == lo8 else 200, "currency": "exalted"}] * 5
-        return 5, [{"amount": 3000, "currency": "exalted"}] * 5
+        return 5, [{"amount": 1 if lv == lo8 else 200, "currency": "exalted"}] * 5
 a._g_trade = FakeTrade3()
-a._g_trade_bases(c8, b8, il8, gp8, None, need=need8, goal=g8)
+a._g_trade_bases(b8, il8, gp8, need=need8, goal=g8)
 check(a._g_alt_base and a._g_alt_base[0] == lo8 and a._g_alt_base[1] == 1, a._g_alt_base)
 class FakeTrade4(FakeTrade):
     def prices(self, query, league, n=10):
@@ -751,38 +735,35 @@ class FakeTrade4(FakeTrade):
         return 2, [{"amount": 2, "currency": "exalted"}] * 2
 _ft = a._g_trade
 a._g_trade = FakeTrade4()
-bx10, px10, note10 = a._g_trade_bases(c8, b8, il8, gp8, None)
+bx10, note10 = a._g_trade_bases(b8, il8, gp8)
 check(bx10 == 2 and "only 2 sellers" in note10, ("a base price from 2 sellers is marked rough", note10))
 class FakeTrade5(FakeTrade):
-    """1 seller for the magic base with the hard stat, and for the cheaper lower item level whites"""
+    """1 seller for the cheaper white ones of a lower item level"""
     def prices(self, query, league, n=10):
         self.q.append(query)
         lv = query["query"]["filters"].get("misc_filters", {}).get("filters", {}).get("ilvl", {}).get("min")
-        rar = query["query"]["filters"]["type_filters"]["filters"]["rarity"]["option"]
-        if rar == "normal":
-            return (1, [{"amount": 1, "currency": "exalted"}]) if lv == lo8 else (5, [{"amount": 200, "currency": "exalted"}] * 5)
-        return 1, [{"amount": 3, "currency": "exalted"}]
+        return (1, [{"amount": 1, "currency": "exalted"}]) if lv == lo8 else (5, [{"amount": 200, "currency": "exalted"}] * 5)
 a._g_trade = FakeTrade5()
 a._g_alt_base = None
-bx11, px11, note11 = a._g_trade_bases(c8, b8, il8, gp8, hard8, need=need8, goal=g8)
+bx11, note11 = a._g_trade_bases(b8, il8, gp8, need=need8, goal=g8)
 check(a._g_alt_base is None, ("a cheaper base from 1 seller isn't offered", a._g_alt_base))
-check(px11 == 3 and "only 1 seller" in note11 and "magic" in note11.lower(), ("magic base from 1 seller: rough", note11))
 check("[" not in note11, ("plain text, not a list", note11))
 # no Exalted rate: base prices are unknown, never 0 (free)
 _epc = a.vars["ex_per_chaos"].get(); a.vars["ex_per_chaos"].set("")
 a._g_trade = FakeTrade()
 a._g_alt_base = (40, 1.0, [])          # left over from an earlier run
-bx12, px12, note12 = a._g_trade_bases(c8, b8, il8, gp8, hard8)
-check(bx12 is None and px12 is None and "rate" in note12.lower(), (bx12, px12, note12))
+bx12, note12 = a._g_trade_bases(b8, il8, gp8)
+check(bx12 is None and "rate" in note12.lower(), (bx12, note12))
 check(a._g_alt_base is None, "no rate: an older cheaper-base offer isn't reused")
 a.vars["ex_per_chaos"].set(_epc)
-class Small:                                                        # not logged in: the question about magic bases is too large, or already the one about white ones
-    def __init__(self, first): self.first = first
+class Small:                                                        # not logged in: the third question is too large, or already the first one
+    def __init__(self, first): self.first, self.n = first, 0
     def prices(self, q, lg, n=10):
-        if '"magic"' in json.dumps(q) or not self.first: raise __import__("poe2_trade").TooComplex("x")
-        return 40, [{"amount": 2, "currency": "exalted"}] * 6
-a._g_trade = Small(True); bx13, px13, note13 = a._g_trade_bases(c8, b8, il8, gp8, hard8); check(bx13 == 2 and px13 is None and "The trade site only takes small searches from an app that isn't logged in: only the white bases were checked." in note13 and "TooComplex" not in note13, note13)
-a._g_trade = Small(False); bx14, px14, note14 = a._g_trade_bases(c8, b8, il8, gp8, hard8); check(bx14 is None and note14 == f"The trade site only takes small searches from an app that isn't logged in: what a white {b8} costs is unknown.", note14)
+        self.n += 1
+        if self.n > 2 or not self.first: raise __import__("poe2_trade").TooComplex("x")
+        return 40, [{"amount": 200, "currency": "exalted"}] * 6
+a._g_trade = Small(True); bx13, note13 = a._g_trade_bases(b8, il8, gp8, need=need8, goal=g8); check(bx13 == 200 and "The trade site only takes small searches from an app that isn't logged in: bases of a lower item level weren't checked." in note13 and "TooComplex" not in note13, (bx13, note13))
+a._g_trade = Small(False); bx14, note14 = a._g_trade_bases(b8, il8, gp8); check(bx14 is None and note14 == f"The trade site only takes small searches from an app that isn't logged in: what a white {b8} costs is unknown.", note14)
 a._g_trade = _ft
 a.vars["g_base_price"].set(""); a.vars["g_part"].set(False)
 MOD.threading.Thread = SyncThread
@@ -800,13 +781,10 @@ found_, a.g_routes = a.g_routes, {}
 a.vars["g_base_price"].set("20"); a.vars["ex_per_chaos"].set(""); a._g_find()
 check(a.g_routes.get("base_unknown") and any("rate" in n_ for n_ in a.g_routes["notes"]), ("typed, but no rate", a.g_routes.get("base_unknown"), a.g_routes.get("notes"), a.g_status.kw.get("text")))
 a.vars["ex_per_chaos"].set(_epc); a.vars["g_base_price"].set(""); a.g_routes = found_; MOD.threading.Thread = real; MOD.GD.best_routes = orig; a.vars["g_route"].set("cheapest")
-st_p = G.guide(a.g_routes["part"], b8, il8, start_label="Life") if a.g_routes.get("part") else None
-check(st_p is None or any(x_["id"] == "buy" and "magic" in x_["title"] and "Life" in x_["title"] for x_ in st_p),
-      "part-done route buys magic bases with the stat")
 st_l = G.guide(a.g_routes["lowil"], b8, il8)
 check(any(f"item level {lo8} or higher" in x_["title"] for x_ in st_l), "card L's guide buys the lower level bases")
 a._g_trade = FakeTrade()
-a.vars["g_base_price"].set(""); a.vars["g_part"].set(False)
+a.vars["g_base_price"].set(""); a.vars["g_part"].set(True); a.vars["g_part_price"].set("30")
 MOD.threading.Thread = SyncThread
 MOD.GD.best_routes = lambda *x, **k: orig(*x, **dict(k, screen_runs=10, final_runs=30))
 a._g_find()
@@ -814,7 +792,8 @@ MOD.threading.Thread = real
 MOD.GD.best_routes = orig
 check(a.vars["g_base_price"].get() == "2", ("white base price filled in", a.vars["g_base_price"].get()))
 check(a.vars["g_base_auto"].get() == "2", "remembered as looked up (refreshed next time, kept after a restart)")
-check(a.g_routes and a.g_routes.get("part") and a.g_routes["part_label"] and a.g_routes["part_div"] > 0, ("a magic base that already has the stat is priced, too", a.g_status.kw.get("text")))
+check(a.g_routes and a.g_routes.get("part") and a.g_routes["part_label"] and a.g_routes["part_div"] > 0, ("a magic base that already has the hardest stat, at the price he typed", a.g_status.kw.get("text"))); a.vars["g_part"].set(False); a.vars["g_part_price"].set("")
+st_p = G.guide(a.g_routes["part"], b8, il8, start_label="Life"); check(any(x_["id"] == "buy" and "magic" in x_["title"] and "Life" in x_["title"] for x_ in st_p), ("that way buys magic bases with the stat", [x_["title"] for x_ in st_p]))
 # the work cap holds even before 30 runs (a 6-stat goal used to hang "Trying essence plans" for many minutes)
 import time as _time
 _ap = AX.ModPool(); _vb = next(b_ for b_ in _ap.data["Body Armours"] if "Vile Robe" in b_)

@@ -60,21 +60,21 @@ cls, base, pool, ilvl = a._g_pool()
 low_of = lambda q: q["filters"]["misc_filters"]["filters"]["ilvl"]["min"]
 bases = lambda q: [(500, "exalted", "rich")] if low_of(q) >= 82 else [(2, "exalted", f"s{i}") for i in range(10)]
 def ask_bases(used, answer=bases, **k):
-    a._g_trade = c = web(used, answer); return a._g_trade_bases(cls, base, ilvl, pool, None, need=75, **k), len(c.asked)
-(bx, px, note), n = ask_bases(0); check(bx == 2.0 and n == 2 and "Item level 75+ is enough" in note and "seller" not in note, ("both asked", bx, note))
-(bx, px, note), n = ask_bases(24); check(bx is None and n == 1 and "busy" in note and "unknown" in note and "500" not in note, ("only the first one answered: 500 ex isn't the price", bx, note))
+    a._g_trade = c = web(used, answer); return a._g_trade_bases(base, ilvl, pool, need=75, **k), len(c.asked)
+(bx, note), n = ask_bases(0); check(bx == 2.0 and n == 2 and "Item level 75+ is enough" in note and "seller" not in note, ("both asked", bx, note))
+(bx, note), n = ask_bases(24); check(bx is None and n == 1 and "busy" in note and "unknown" in note and "500" not in note, ("only the first one answered: 500 ex isn't the price", bx, note))
 def broken(q):
     if low_of(q) < 82: raise OSError("no answer")
     return bases(q)
-(bx, px, note), n = ask_bases(0, broken); check(bx is None and "unknown" in note, ("the same when the site doesn't answer", bx, note))
-(bx, px, note), n = ask_bases(24, lambda q: []); check(bx is None and "busy" not in note and "listed: its price is unknown" in note, ("asked, and nobody sells one", bx, note))
-(bx, px, note), n = ask_bases(25, lambda q: []); check(bx is None and "busy" in note and "listed: its price is unknown" not in note, ("not asked isn't nobody", bx, note))
+(bx, note), n = ask_bases(0, broken); check(bx is None and "unknown" in note, ("the same when the site doesn't answer", bx, note))
+(bx, note), n = ask_bases(24, lambda q: []); check(bx is None and "busy" not in note and "listed: its price is unknown" in note, ("asked, and nobody sells one", bx, note))
+(bx, note), n = ask_bases(25, lambda q: []); check(bx is None and "busy" in note and "listed: its price is unknown" not in note, ("not asked isn't nobody", bx, note))
 real, m.GD.lowest_ilvl = m.GD.lowest_ilvl, lambda goal, pool: 60                      # a question more, for bases that would do with worse odds
 few = lambda q: [(500, "exalted", "rich")] if low_of(q) >= 82 else [(2, "exalted", "s1"), (2, "exalted", "s2")]
-(bx, px, note), n = ask_bases(22, few, goal=object()); check(bx == 2.0 and a._g_base_few == 2 and "only 2 sellers" in note and "busy" in note and "price is unknown" not in note, ("the base is priced, only the other way isn't checked", bx, note)); m.GD.lowest_ilvl = real
-(bx, px, note), n = ask_bases(0); check(a._g_base_few == 0, "ten sellers")
-(bx, px, note), n = ask_bases(0, lambda q: [(3, "some-new-orb", f"s{i}") for i in range(9)]); check(bx is None and note == "White Sapphire Ring (item level 75+): nine are listed, but at no price that can be read. Its price is unknown.".replace("nine", "9"), ("listed in an orb without a rate isn't nobody", bx, note))
-a._g_trade = c = web(0, bases); a._g_trade_bases(cls, base, ilvl, pool, None, need=75); a._g_trade_bases(cls, base, ilvl, pool, None, need=75); check(len(c.asked) == 2, ("a second click asks nothing again", len(c.asked)))
+(bx, note), n = ask_bases(22, few, goal=object()); check(bx == 2.0 and a._g_base_few == 2 and "only 2 sellers" in note and "busy" in note and "price is unknown" not in note, ("the base is priced, only the other way isn't checked", bx, note)); m.GD.lowest_ilvl = real
+(bx, note), n = ask_bases(0); check(a._g_base_few == 0, "ten sellers")
+(bx, note), n = ask_bases(0, lambda q: [(3, "some-new-orb", f"s{i}") for i in range(9)]); check(bx is None and note == "White Sapphire Ring (item level 75+): nine are listed, but at no price that can be read. Its price is unknown.".replace("nine", "9"), ("listed in an orb without a rate isn't nobody", bx, note))
+a._g_trade = c = web(0, bases); a._g_trade_bases(base, ilvl, pool, need=75); a._g_trade_bases(base, ilvl, pool, need=75); check(len(c.asked) == 2, ("a second click asks nothing again", len(c.asked)))
 # ---- Net worth: every unique by name, two questions each. Nobody sells it: unknown, never 0
 said = lambda w: " | ".join(str(c[1].get("text")) for c in w.config.call_args_list)
 uni = lambda name, base="Utility Belt": {"text": f"Item Class: Belts\nRarity: Unique\n{name}\n{base}\n--------\nItem Level: 80\n--------\n+50 to maximum Life\n"}

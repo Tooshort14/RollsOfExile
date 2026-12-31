@@ -30,6 +30,7 @@ import poe2_tools as TL
 import poe2_guide as GD
 import poe2_solver as SV
 import poe2_choice as CH
+import poe2_starts as ST
 import poe2_update as UP
 import poe2_trade as TR
 import poe2_alerts as AL
@@ -12924,11 +12925,14 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                     missing = missing or fam.label()
         if not chosen:
             return None
-        local = cls in TR.LOCAL_CLASSES or any(r["Category"] == "Weapons" for f in self.affixes.classes.get(cls, {})
-                                               .values() for r in f.tiers.get("T1", [])[:1])
+        local = self._g_local(cls)
         return {"cls": cls, "base": base,
                 "ilvl": ilvl, "pool": pool, "goal": self._g_goal_from(pool, chosen, plan.get("need") or 10), "lines": lines, "groups": groups, "missing": missing,
                 "local": local, "sig": self._pb_sig(plan)}
+
+    def _g_local(self, cls):
+        """Whether an item of this type has lines that only count for itself: the trade site lists them apart."""
+        return cls in TR.LOCAL_CLASSES or any(r["Category"] == "Weapons" for f in self.affixes.classes.get(cls, {}).values() for r in f.tiers.get("T1", [])[:1])
 
     @staticmethod
     def _pb_sig(plan):
@@ -13158,7 +13162,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         if plan is None or not R.get("cheapest") or R.get("plan", self._pb_sig(plan)) != self._pb_sig(plan):
             return
         way, r = CH.two(R)[0]
-        base_name = f"{plan['base']} (magic, with {R.get('part_label')})" if way == "part" else f"{plan['base']} (white)"
+        base_name = f"{plan['base']} ({R.get('part_rarity', 'magic')}, with {R.get('part_label')})" if way == "part" else f"{plan['base']} (white)"
         listed, sellers = self._g_bases_of(R, way)
         allp = self._pb_json("pb_prices", {})
         key = self._pb_key(item)
@@ -13386,8 +13390,20 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         tk.Label(rh, text="CRAFT IT OR BUY IT", bg=BG, fg=ACCENT, font=("Segoe UI Semibold", 9)).pack(side="left")
         tk.Label(rh, text="   Estimates: costs from today's poe.ninja prices, odds from modifier weights that players worked out.",
                  bg=BG, fg=MUTED, font=("Segoe UI", 9)).pack(side="left")
-        self.g_cards = tk.Frame(root, bg=BG)
-        self.g_cards.grid(row=4, column=0, sticky="ew")
+        mid = tk.Frame(root, bg=BG)
+        mid.grid(row=4, column=0, sticky="ew")
+        mid.columnconfigure(0, weight=1)
+        self.g_cards = tk.Frame(mid, bg=BG)
+        self.g_cards.grid(row=0, column=0, sticky="ew")
+        self.g_better, fb = self._card(mid, "START FROM A BETTER ITEM")
+        self.g_better.grid(row=1, column=0, sticky="ew", pady=(12, 0))
+        fb.columnconfigure(0, weight=1)
+        lb = tk.Label(fb, text=self.G_BETTER, bg=CARD, fg=MUTED, font=("Segoe UI", 9), anchor="w", justify="left")
+        lb.grid(row=1, column=0, sticky="ew")
+        wraps_in(lb)
+        self.g_better_box = tk.Frame(fb, bg=CARD)
+        self.g_better_box.grid(row=2, column=0, sticky="ew", pady=(8, 0))
+        self.g_better_box.columnconfigure(0, weight=1)
         self.g_steps = tk.Frame(root, bg=BG)
         self.g_steps.grid(row=5, column=0, sticky="ew", pady=(14, 0))
         self.g_steps.columnconfigure(0, weight=1)
@@ -13888,7 +13904,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             low = p.get("near")
             if low and not low["unknown"]:
                 out.append((f"With every stat one tier lower: {self._pb_range(low, low['craft'])}", ACCENT))
-            if p.get("base_few") and any(x.endswith(" (white)") or " (magic, with " in x for x in p.get("uses") or ()):
+            if p.get("base_few") and any(x.endswith(" (white)") or " (magic, with " in x or " (rare, with " in x for x in p.get("uses") or ()):
                 out.append((f"The price of the base is from only {self._sellers(p['base_few'])}: rough", ORANGE))
         elif p.get("craft") is not None:
             out.append((f"Craft: at least {self._g_money(p['craft']).replace('≈ ', '')} (unknown: {', '.join(p['unknown'][:2])})", ORANGE))
@@ -14669,6 +14685,10 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             self.g_start_lbl.config(text=f"No item on the clipboard. Copy it in the game ({copy_name()}), then "
                                          "click again.", fg=RED)
             return
+        self._g_my_item(text, info)
+
+    def _g_my_item(self, text, info):
+        """This one is "My item" now: the routes start from it."""
         self.vars["g_item_text"].set(text)
         self.vars["g_start"].set("item")
         self._g_item_note(info)
@@ -14787,13 +14807,13 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             auto = float(self.vars["g_base_auto"].get() or -1)
         except ValueError:
             auto = -1.0
-        if bpx > 0 and bpx == auto:
+        paid = self.__dict__.get("_g_paid")                      # an item from "Start from a better item": (its text, the white base and level it was held against, what the seller asks)
+        paid = paid if own and paid and paid[:2] == (self.vars["g_item_text"].get(), (base, ilvl)) else None
+        if bpx > 0 and bpx == auto and not paid:                 # for that one the price is minutes old, and nobody looks it up again
             bpx = 0.0
         look_base = bpx <= 0 and start is None
         base_div = self._g_ex_to_div(bpx)
         no_rate = bpx > 0 and not base_div              # a price in Exalted Orbs, and nobody knows what one is worth: unknown, never free
-        hard0 = GD.Policy(goal, pool, {"rtier": "Perfect"}, None, cls).hard
-        look_part = start is None and not self.vars["g_part"].get() and hard0 is not None
         part = None
         if start is None and self.vars["g_part"].get():
             try:
@@ -14824,38 +14844,30 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 text=f"Trying routes... {int(100 * i / max(1, n))}%", fg=MUTED))
 
         def work():
-            nonlocal base_div, part
+            nonlocal base_div
             low_priority_thread()     # the search uses a whole CPU core: let the game and the PC go first
-            notes, base_unknown = [], no_rate
+            notes, base_unknown = [f"What you pay for the item ({paid[2]}) isn't in these costs."] if paid else [], no_rate
             if no_rate:
                 notes.append("No Exalted per Chaos rate yet (Load prices): what the bases cost isn't known.")
             self._g_base_listed = None
-            if look_base or look_part:
+            if look_base:
                 self.after(0, lambda: seq == self._g_seq and self.g_status.config(
                     text="Checking base prices on the trade site...", fg=MUTED))
                 # a base below the level that the later item needs could never become it: then only this level counts
-                bx, px, note = self._g_trade_bases(cls, base, ilvl, pool, hard0 if look_part else None,
-                                                   want_base=look_base, need=None if later else GD.needed_ilvl(goal, pool),
-                                                   goal=None if later else goal)
+                bx, note = self._g_trade_bases(base, ilvl, pool, need=None if later else GD.needed_ilvl(goal, pool), goal=None if later else goal)
                 if seq != self._g_seq:
                     return
                 if later:
                     notes.append(f"Item level {ilvl} or higher: the {later} is crafted on it.")
                 if note:
                     notes.append(note)
-                base_unknown = no_rate or look_base and bx is None
+                base_unknown = no_rate or bx is None
                 if base_unknown:                                 # not what the last base cost (never a price he typed: that one isn't looked up)
                     self.after(0, lambda: seq == self._g_seq and (self.vars["g_base_price"].set(""), self.vars["g_base_auto"].set("")))
-                if look_base and bx is not None:
+                if bx is not None:
                     base_div = self._g_ex_to_div(bx)
                     self.after(0, lambda: seq == self._g_seq and (self.vars["g_base_price"].set(f"{round(bx, 1):g}"),
                                                                   self.vars["g_base_auto"].set(f"{round(bx, 1):g}")))
-                if px is not None and hard0 is not None:
-                    ids = [i for i in hard0.ids if i in pool.by_id]
-                    m = pool.by_id.get(sorted(ids, key=lambda i: -pool.by_id[i][1][2])[0]) if ids else None
-                    if m:
-                        part = ({"rarity": "magic", "mods": [tuple(m[1]) + (m[0],)], "locked": set(),
-                                 "corrupted": False, "desmods": set()}, self._g_ex_to_div(px), hard0.label)
             try:
                 # the cheapest next step for every item (poe2_solver), from every base there is a price for, side by side: each is a sum of its own and takes a while.
                 # What it can't do is left to the fixed recipes (they cost 10 to 100 times as much where both can). When your own item goes wrong it goes on with white
@@ -14902,16 +14914,15 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                     notes.append(f"With your item it isn't worth going on: a new white {base} gets there cheaper.")
                 R = SV.join({} if calc else GD.best_routes(goal, pool, cls, price=price, base_price=base_div, essences=ess, start=start, allowed=allowed,
                                                            progress=lambda i, n: prog(n + i, 2 * n)), calc)
-                if part:                                         # the same from a magic base that already has the hardest stat
+                if part:                                         # the same from a magic base that already has the hardest stat, at the price he typed
                     R["part"] = ways.get("part") or GD.recheck(R, goal, pool, cls, price=price, base_price=part[1], essences=ess, start=part[0], start_repeat=True, allowed=allowed)
-                    R["part_label"], R["part_div"], R["part_q"] = part[2], part[1], self.__dict__.get("_g_part_q")
-                    R["part_n"] = self.__dict__.get("_g_part_n", (None, 0)) if look_part else (None, 0)
+                    R["part_label"], R["part_div"] = part[2], part[1]
                 if alt:                                          # and from white bases of a lower item level, when they are a lot cheaper
                     lo = ways.get("lowil") or GD.recheck(R, goal, pool_lo, cls, price=price, base_price=self._g_ex_to_div(alt[1]), essences=ess, allowed=allowed)
                     if lo:
                         R["lowil"], R["lowil_info"], R["lowil_n"] = lo, alt, self.__dict__.get("_g_alt_n", (None, 0))
                 R["goal"], R["pool"], R["cls"], R["base"], R["ilvl"], R["own"], R["plan"] = goal, pool, cls, base, ilvl, start is not None, plan_sig
-                R["asked"] = asked
+                R["asked"], R["sums"] = asked, dict(price=price, essences=ess, allowed=allowed, white=None if blank else base_div)            # sums: what _g_better_look goes on with
                 R["base_listed"] = listed
                 R["notes"], R["base_unknown"], R["base_div"], R["base_few"] = notes, base_unknown, base_div, self._g_base_few if look_base else 0
                 self.after(0, lambda: self._g_found(seq, R))
@@ -14919,9 +14930,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 self.after(0, lambda e=e: self._g_failed(seq, e))
         threading.Thread(target=work, daemon=True).start()
 
-    def _g_trade_bases(self, cls, base, ilvl, pool, hard, want_base=True, need=None, goal=None):
-        """Live trade prices in Exalted Orbs: (white base, magic base that already has `hard`, note). Reads the
-        trade site only (nothing is clicked). A part that fails stays None and the note says why.
+    def _g_trade_bases(self, base, ilvl, pool, need=None, goal=None):
+        """What a white base costs on the trade site now: (Exalted Orbs, note). It only reads the site (nothing is clicked). None: unknown, and the note says why.
         need: a lower item level that still rolls every accepted tier; its bases are checked too and the cheaper
         price wins (high item level whites can cost a hundred times more)."""
         def num(k):
@@ -14933,87 +14943,58 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         orb_prices = self._g_prices()
         league = (self.vars["league"].get() or "").strip() or "Standard"
         to_ex = lambda ps: [c * epc for c in (TR.to_chaos(p, cpd, epc, orb_prices) for p in ps) if c is not None]
-        bx = px = None
+        bx = None
         note, known, fail = "", False, ""          # known: every question that the white base's price needs was answered
-        self._g_part_q = None         # the search for magic bases with the hardest stat
         self._g_alt_base = None       # (item level, white price ex, [(stat, x rarer)]): cheaper lower-level bases
         self._g_base_few = 0          # the white base's price is from only one or two sellers: how many
         self._g_base_listed = None    # how many white bases like that are for sale now
-        self._g_part_n = (None, 0)    # the same for the magic ones that have the stat: (for sale, sellers when they're too few for a market price)
-        self._g_alt_n = (None, 0)     # and for the white ones of a lower level
+        self._g_alt_n = (None, 0)     # the same for the white ones of a lower level: (for sale, sellers when they're too few for a market price)
         if not epc:                    # without the rate every price would come out as 0 ex: free. Unknown instead.
-            return None, None, "No Exalted per Chaos rate yet (Load prices): base prices are unknown."
+            return None, "No Exalted per Chaos rate yet (Load prices): base prices are unknown."
         try:
             client = getattr(self, "_g_trade", None) or TR.TradeClient(APP_VERSION)
             self._g_trade = client
             low = need if need and need < ilvl else None
-            if want_base:
-                listed, ps = client.prices(TR.base_query(base, ilvl), league)
-                s_ = TR.price_summary(to_ex(ps))
-                bx = s_["low"] if s_ else None
-                few = s_["n"] if s_ and s_["n"] < TR.MIN_SELLERS else None
-                if low:
-                    lower, ps = client.prices(TR.base_query(base, low), league)
-                    s2 = TR.price_summary(to_ex(ps))
-                    if s2 and (bx is None or s2["low"] < bx):
-                        note = (f"Item level {low}+ is enough for these stats: white {base} there cost "
-                                f"{s2['low']:.1f} ex" + (f" (item level {ilvl}+: {bx:.1f} ex)." if bx is not None
-                                                          else f" (none listed at item level {ilvl}+)."))
-                        bx, listed = s2["low"], lower
-                        few = s2["n"] if s2["n"] < TR.MIN_SELLERS else None
-                known, self._g_base_few, self._g_base_listed = True, few or 0, listed
-                if bx is None:
-                    note = (f"White {base} (item level {low or ilvl}+): {len(ps)} {'are' if len(ps) != 1 else 'is'} listed, but at no price that can be read. Its price is unknown." if ps else
-                            f"No white {base} (item level {low or ilvl}+) listed: its price is unknown.")
-                elif few:
-                    note = (note + " " if note else "") + (f"White {base}: only {self._sellers(few)}, so its "
-                                                            "price is rough (not a market price yet).")
-                # lower still: every stat keeps a tier, but the top tiers can't roll (the odds change)
-                lo2 = GD.lowest_ilvl(goal, pool) if goal is not None else None
-                if bx is not None and lo2 and lo2 < (low or ilvl):
-                    many, ps = client.prices(TR.base_query(base, lo2), league)
-                    s3 = TR.price_summary(to_ex(ps))
-                    if s3 and s3["n"] >= TR.MIN_SELLERS and s3["low"] < bx / 2:
-                        hit = GD.ilvl_odds(goal, pool, lo2)
-                        if hit and all(r != float("inf") for _lb, r in hit):
-                            self._g_alt_base, self._g_alt_n = (lo2, s3["low"], hit), (many, 0)
-            if hard is not None:
-                ids = [i for i in hard.ids if i in pool.by_id]
-                mid = sorted(ids, key=lambda i: pool.by_id[i][1][2])[0] if ids else None
-                text = (self.extra.names.get(mid) or ["", ""])[1] if mid else ""
-                if text:
-                    local = cls in TR.LOCAL_CLASSES or any(
-                        r["Category"] == "Weapons" for f in self.affixes.classes.get(cls, {}).values()
-                        for r in f.tiers.get("T1", [])[:1])
-                    index = TR.StatIndex(TR.load_stats(os.path.join(DATA_DIR, "trade_stats.json")))
-                    q, _used, skipped = TR.finished_query(cls, base, ilvl, [TR.tier_line(text)], 1, index, local, own_base=True)
-                    if skipped:                      # one without that line is another one, and cheaper
-                        note = (note + " " if note else "") + f"The trade site can't search for {skipped[0]}, so magic bases that have it weren't priced."
-                    else:
-                        q["query"]["filters"]["type_filters"]["filters"]["rarity"] = {"option": "magic"}
-                        # the rest of the stats still need the item level for their tiers
-                        q["query"]["filters"]["misc_filters"] = {"filters": {"ilvl": {"min": low or ilvl}, **TR.CLEAN}}
-                        many, ps = client.prices(q, league)
-                        s_ = TR.price_summary(to_ex(ps))
-                        if s_:
-                            px, self._g_part_q = s_["low"], q
-                            self._g_part_n = many, s_["n"] if s_["n"] < TR.MIN_SELLERS else 0
-                            if s_["n"] < TR.MIN_SELLERS:
-                                note = (note + " " if note else "") + (
-                                    f"Magic {base} with {'; '.join(TR.tier_line(text))}: only "
-                                    f"{self._sellers(s_['n'])}, so its "
-                                    "price is rough (not a market price yet).")
+            listed, ps = client.prices(TR.base_query(base, ilvl), league)
+            s_ = TR.price_summary(to_ex(ps))
+            bx = s_["low"] if s_ else None
+            few = s_["n"] if s_ and s_["n"] < TR.MIN_SELLERS else None
+            if low:
+                lower, ps = client.prices(TR.base_query(base, low), league)
+                s2 = TR.price_summary(to_ex(ps))
+                if s2 and (bx is None or s2["low"] < bx):
+                    note = (f"Item level {low}+ is enough for these stats: white {base} there cost "
+                            f"{s2['low']:.1f} ex" + (f" (item level {ilvl}+: {bx:.1f} ex)." if bx is not None
+                                                      else f" (none listed at item level {ilvl}+)."))
+                    bx, listed = s2["low"], lower
+                    few = s2["n"] if s2["n"] < TR.MIN_SELLERS else None
+            known, self._g_base_few, self._g_base_listed = True, few or 0, listed
+            if bx is None:
+                note = (f"White {base} (item level {low or ilvl}+): {len(ps)} {'are' if len(ps) != 1 else 'is'} listed, but at no price that can be read. Its price is unknown." if ps else
+                        f"No white {base} (item level {low or ilvl}+) listed: its price is unknown.")
+            elif few:
+                note = (note + " " if note else "") + (f"White {base}: only {self._sellers(few)}, so its "
+                                                        "price is rough (not a market price yet).")
+            # lower still: every stat keeps a tier, but the top tiers can't roll (the odds change)
+            lo2 = GD.lowest_ilvl(goal, pool) if goal is not None else None
+            if bx is not None and lo2 and lo2 < (low or ilvl):
+                many, ps = client.prices(TR.base_query(base, lo2), league)
+                s3 = TR.price_summary(to_ex(ps))
+                if s3 and s3["n"] >= TR.MIN_SELLERS and s3["low"] < bx / 2:
+                    hit = GD.ilvl_odds(goal, pool, lo2)
+                    if hit and all(r != float("inf") for _lb, r in hit):
+                        self._g_alt_base, self._g_alt_n = (lo2, s3["low"], hit), (many, 0)
         except TR.RateLimited as e:
             fail = f"Trade site busy ({e})"
         except TR.TooComplex:
             fail = TR.SMALL[:1].upper() + TR.SMALL[1:]
         except Exception as e:
             fail = f"The trade site didn't answer ({type(e).__name__}: {str(e)[:60]})"
-        if fail and want_base and not known:       # 500 ex at this item level says nothing when the level below wasn't asked
+        if fail and not known:       # 500 ex at this item level says nothing when the level below wasn't asked
             bx, note = None, f"{fail}: what a white {base} costs is unknown."
         elif fail:
-            note = (note + " " if note else "") + f"{fail}: " + ("only the white bases were checked." if want_base else "magic bases weren't checked.")
-        return bx, px, note
+            note = (note + " " if note else "") + f"{fail}: bases of a lower item level weren't checked."
+        return bx, note
 
     def _g_essences(self):
         """The essence data (read once)."""
@@ -15099,6 +15080,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             self.vars["g_route"].set("cheapest")                     # a new search shows the cheapest route first
             self._g_open, self._g_anyway = set(), False
         self._g_show_routes()
+        self._g_better_look(R)
 
     @staticmethod
     def _g_best(R):
@@ -15108,22 +15090,30 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
 
     def _g_show_routes(self):
         if hasattr(self, "g_cards"):
-            self._hold_page(self.g_cards, self._g_draw_routes)
+            self._hold_page(self.g_cards, lambda: (self._g_draw_routes(), self._g_better_draw()), self.g_better, self.g_steps)
 
-    def _hold_page(self, w, draw):
-        """Draws something again and keeps it at the same height on the screen: taken away and put back, it's shorter for a moment, and the page would jump."""
-        page = w
+    @staticmethod
+    def _page_of(w):
+        """The scrolling page it is on, or None."""
         for _ in range(40):
-            if page is None or isinstance(page, ScrollFrame):
-                break
-            page = getattr(page, "master", None)
-        at = w.winfo_rooty() if isinstance(page, ScrollFrame) and page.winfo_ismapped() and page.canvas.canvasy(0) > 0 else None
+            if w is None or isinstance(w, ScrollFrame):
+                return w
+            w = getattr(w, "master", None)
+
+    def _hold_page(self, w, draw, *below):
+        """Draws something again and keeps it at the same height on the screen: taken away and put back, it's shorter for a moment, and the page would jump.
+        below: what comes after it. When he has scrolled past the top of one, the next one stays where it is instead."""
+        page = self._page_of(w)
+        for x in below:
+            if page is not None and x.winfo_ismapped() and w.winfo_rooty() < page.canvas.winfo_rooty():
+                w = x
+        at = w.winfo_rooty() if page is not None and page.winfo_ismapped() and page.canvas.canvasy(0) > 0 else None
         draw()
         if at is None:
             return
 
         def back(waits=(40, 120), top=None):
-            if not w.winfo_exists() or top is not None and page.canvas.canvasy(0) != top:              # he scrolled meanwhile
+            if not w.winfo_exists() or not w.winfo_ismapped() or top is not None and page.canvas.canvasy(0) != top:              # he scrolled meanwhile
                 return
             self.update_idletasks()
             off = w.winfo_rooty() - at
@@ -15170,6 +15160,191 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         else:
             self._g_show_steps(self._g_picked() or best)
 
+    # ---- "Start from a better item": what is for sale now and already has some of the stats (poe2_starts)
+    G_BETTER = "Items for sale now that already have some of your stats. Price and what is left to craft, together. Every cost is an estimate."
+    BLUE = {"magic": "Blue"}
+
+    def _g_better_look(self, R, click=False):
+        """Looks for them in a thread, once the routes are on the page: those never wait for it. By itself only when the trade site takes all of its questions right now, else there is a
+        button (click). R["better"] is what the box shows: "busy", "ask" (the button, and why), "none" (why not) or "done" ("got": what poe2_starts found, in Divine Orbs)."""
+        res, seq, sums = R.get("cheapest"), getattr(self, "_g_seq", 0), R.get("sums")
+        if self.g_routes is not R or not sums or R.get("own") or R.get("part") or not isinstance(getattr(res, "policy", None), SV.Best):
+            return
+
+        def num(k):
+            try:
+                return AX.number(self.vars[k].get())
+            except Exception:
+                return 0.0
+        cpd, epc, book, league = num("chaos_per_div"), num("ex_per_chaos"), self._g_prices(), (self.vars["league"].get() or "").strip() or "Standard"
+        client = self._g_trade = self.__dict__.get("_g_trade") or TR.TradeClient(APP_VERSION)
+
+        def show(**now):
+            R["better"] = now
+            self._hold_page(self.g_better, self._g_better_draw, self.g_steps)
+            self._refit_page(self.g_better)
+        if not (cpd and epc):
+            return show(state="none", say="No Exalted per Chaos rate yet (Load prices): what an item costs isn't known.")
+        if not click and hasattr(client, "brake") and client.brake.free(client.clock()) < ST.TRIPS:
+            return show(state="ask", say=f"Not looked yet: it asks the trade site up to {ST.TRIPS} times, and most of what the site allows in ten minutes is used.")
+        show(state="busy", say="Looking for a better start...")
+        cls, base, local = R["cls"], R["base"], self._g_local(R["cls"])
+
+        def to_div(p):
+            c = TR.to_chaos(p, cpd, epc, book)
+            return None if c is None else c / cpd
+        stop = lambda: seq != self._g_seq or self.g_routes is not R              # Start over, other stats, another league or a new search: nobody waits for this one
+
+        def told(words):
+            self.after(0, lambda: self.g_routes is R and R["better"]["state"] == "busy" and self.g_better_say.winfo_exists() and self.g_better_say.config(text=words))
+
+        def work():
+            low_priority_thread()
+            now = {"state": "ask", "say": "Not looked yet."}
+            try:
+                if not stop() and hasattr(client, "book"):
+                    client.book(ST.TRIPS)
+                got = None if stop() else ST.find(client, league, res, R["goal"], R["pool"], cls, base, R["ilvl"], self._market()[0], self.extra.names, to_div, local=local, one=self.pool.data[cls][base],
+                                                  des=self.extra.desecrated_pool(cls, base), told=told, stop=stop, **sums)
+                if got is not None:
+                    now = {"state": "done", "got": got, "league": league, "at": time.strftime("%H:%M")}
+            except TR.RateLimited as e:
+                now["say"] = f"Trade site busy ({e})."
+            except TR.TooComplex:
+                now["say"] = TR.SMALL[0].upper() + TR.SMALL[1:] + ", and this one is too large."
+            except Exception as e:
+                now["say"] = f"Couldn't look: trade site error ({type(e).__name__})."
+            self.after(0, lambda: done(now))
+
+        def done(now):
+            if self.g_routes is not R:
+                return
+            if stop() or R.get("asked", self._g_asked()) != self._g_asked():
+                now = {"state": "ask", "say": "Not looked yet."}
+            kinds = CH.better(R, now["got"])[0] if now["state"] == "done" else []
+            if not kinds:
+                return show(**now)
+            # the cards, the answer and the steps go by the best kind from now on. A route he picked himself or whose steps he is reading stays, as long as it is still on a card
+            shown, page, R["better"] = self._g_picked(), self._page_of(self.g_steps), now
+            his = self.vars["g_route"].get() != "cheapest" or page is not None and self.g_steps.winfo_rooty() < page.canvas.winfo_rooty()
+            self._g_better_kind(R, kinds[0])
+            self.vars["g_route"].set("easiest" if his and shown is CH.two(R)[-1][1] else "cheapest")
+            try:
+                self._pb_store_planner(R)
+            except Exception:
+                pass                                   # as in _g_found: never in the way of the routes
+            self._g_show_routes()
+        threading.Thread(target=work, daemon=True).start()
+
+    @staticmethod
+    def _g_better_kind(R, k):
+        """This kind of item is what the planner's way from half-done bases starts from."""
+        R["part_rarity"], R["part"], R["part_label"], R["part_div"], R["part_q"], R["part_n"] = k["rarity"], k["res"], k["label"], k["each"], k["query"], (k["listed"], k["few"])
+
+    def _g_better_steps(self, k):
+        """The steps from this kind of item."""
+        self._g_better_kind(self.g_routes, k)
+        self.vars["g_route"].set("cheapest")
+        self._g_anyway = True
+        self._g_show_routes()
+
+    def _g_better_draw(self):
+        R, box = self.g_routes, self.g_better_box
+        now = (R or {}).get("better")
+        for w in box.winfo_children():
+            w.destroy()
+        if not now:
+            self.g_better.grid_remove()
+            return
+        self.g_better.grid()
+        at = iter(range(99))
+
+        def say(text, fg=MUTED, font=("Segoe UI", 9), **grid):
+            lbl = tk.Label(box, text=text, bg=CARD, fg=fg, font=font, anchor="w", justify="left")
+            lbl.grid(row=next(at), column=0, sticky="ew", **grid)
+            wraps_in(lbl)
+            return lbl
+
+        def look():
+            ttk.Button(box, text="Look for one", command=lambda: self._g_better_look(R, True)).grid(row=0, column=1, padx=(12, 0))
+        if now["state"] != "done":
+            self.g_better_say = say(now["say"])
+            if now["state"] == "ask":
+                look()
+            return
+        got = now["got"]
+        kinds, starts, white = CH.better(R, got)
+        n, note = got.get("looked") or 0, got.get("note") or ""
+        if not kinds and not starts:
+            seen = f"Looked at {n:,} item{'s' if n != 1 else ''} at {now['at']}." if n else ""
+            say(" ".join(x for x in (note, "Nothing for sale now beats white bases." if n and not note else "" if n or note else "No item with some of your stats is for sale now.", seen) if x))
+            if note:                                                 # it didn't get to see everything
+                look()
+            return
+        instead = "instead of " + ("at least " + self._g_money(white).replace("≈ ", "") if self._g_unpriced(R, R["cheapest"]) else self._g_money(white))
+        head = lambda text, **k: say(text, MUTED, ("Segoe UI Semibold", 8), **k)
+        for i, k in enumerate(kinds):
+            if not i:
+                head("BUY THESE INSTEAD OF WHITE BASES", pady=(0, 4))
+            on = k["res"] is self._g_picked() and bool(self.g_steps.winfo_children())         # "Not worth crafting" hides them until he asks
+            self._g_better_row(box, next(at), f"{self.BLUE.get(k['rarity'], k['rarity'].capitalize())} {R['base']}", [(f"{k['listed']:,} for sale", MUTED)],
+                               [("with " + k["label"], GREEN), (f"About {self._g_money(k['each']).replace('≈ ', '')} each, and you need about {max(1, round(k['res'].per_item(GD.BASE))):,}.", TEXT)] +
+                               ([(f"The price is from only {self._sellers(k['few'])}: rough.", ORANGE)] if k["few"] else []),
+                               k, white, instead, now["league"], "Showing the steps" if on else "Show the steps", lambda k=k: self._g_better_steps(k))
+        for i, s in enumerate(starts):
+            if not i:
+                head("SINGLE ITEMS THAT ARE BETTER STILL" if kinds else "SINGLE ITEMS", pady=(10 if kinds else 0, 4))
+            price, mean = s.get("price"), s.get("mean")
+            left = None if price is None or mean is None else mean - price
+            notes = [(f"The seller asks {s['asks'] or 'an unknown price'}" + ("." if left is None else ", and nothing is left to craft." if left <= 0 else f", then about {self._g_money(left).replace('≈ ', '')} to craft."), TEXT)]
+            for some, color in ((("want",), GREEN), (("fixed", "other"), MUTED)):                  # his stats first
+                mods = [text.replace("\n", ", ") for text, kind in s["mods"] if kind in some]
+                notes += [("  ·  ".join(mods), color)] if mods else []
+            self._g_better_row(box, next(at), s["name"], [(f"{self.BLUE.get(s['rarity'], s['rarity'].capitalize())} {s['base']}", MUTED),
+                                                          ("has all of your stats" if s["have"] >= s["of"] else f"has {s['have']} of your {s['of']} stats", GREEN)],
+                               notes, s, white, instead, now["league"], "I have it: show the steps", lambda s=s: self._g_better_take(s))
+        say(" ".join(x for x in (f"Looked at {n:,} item{'s' if n != 1 else ''} at {now['at']}." if n else "", "A single one can be sold before you get there." if starts else "", note) if x), pady=(8, 0))
+        if now.get("oops"):
+            say(now["oops"], ORANGE, pady=(4, 0))
+
+    def _g_better_row(self, box, row, name, marks, notes, x, white, instead, league, words, act):
+        """Something to begin with: what it is on the left, what the whole craft comes to from there, and the two buttons. x: its "mean", "lo", "hi" (Divine Orbs) and "query"."""
+        bg = "#171a20"
+        f = tk.Frame(box, bg=bg, padx=12, pady=10, highlightthickness=1, highlightbackground=BORDER)
+        f.grid(row=row, column=0, columnspan=2, sticky="ew", pady=(0, 6))
+        f.columnconfigure(0, weight=1)
+        cell = ItemCell(f, bg)
+        cell.grid(row=0, column=0, sticky="new")
+        tk.Label(cell.head, text=name, bg=bg, fg=TEXT, font=("Segoe UI Semibold", 11)).pack(side="left")
+        for text, fg in marks:
+            cell.mark(text, fg)
+        for text, fg in notes:
+            cell.note(text, fg)
+        total, mean = tk.Frame(f, bg=bg), x.get("mean")
+        total.grid(row=0, column=1, sticky="ne", padx=(16, 0))
+        lo, hi = (v if v != float("inf") else None for v in (x.get("lo"), x.get("hi")))
+        usual = "" if mean is None or lo is None else f"usually {CH.amounts(lo, hi, self._g_round)}" if hi is not None else f"usually {self._g_round(lo).replace('≈ ', '')} or far more"
+        for text, fg, font in (("unknown" if mean is None else self._g_money(mean), TEXT, ("Segoe UI Semibold", 14)), (usual, MUTED, ("Segoe UI", 9)),
+                               ("" if mean is None else f"{instead} ({min(99, max(1, round(100 - 100 * mean / white)))}% less)", GREEN, ("Segoe UI", 9))):
+            if text:
+                tk.Label(total, text=text, bg=bg, fg=fg, font=font, anchor="e", justify="right", wraplength=grown(190)).pack(anchor="e")
+        do = tk.Frame(f, bg=bg)
+        do.grid(row=0, column=2, sticky="ne", padx=(16, 0))
+        ttk.Button(do, text="Open on the trade site", command=lambda: self._open_url(TR.search_url(x["query"], league))).pack(fill="x")
+        ttk.Button(do, text=words, style="Accent.TButton", command=act).pack(fill="x", pady=(6, 0))
+
+    def _g_better_take(self, s):
+        """He has it now: it's "My item", and the routes go on from there."""
+        info = AX.analyze_item(s["text"], self.affixes, self.pool, self.extra) if s.get("text") else None
+        if not info or info.get("item_class") != self.vars["g_class"].get():
+            self.g_routes["better"]["oops"] = f"{s['name']} can't be read from here. Copy it in the game ({copy_name()}) and use \"My item\" at the top."
+            self._g_better_draw()
+            return
+        self._g_paid = s["text"], (self.g_routes["base"], self.g_routes["ilvl"]), s["asks"] or "an unknown price"
+        self._g_my_item(s["text"], info)
+        self._g_find()
+        self._up_scroll(self.g_status)                               # what it says now, and right under it the new routes
+
     def _g_round(self, div):
         """An amount for a range or a sentence: two digits are as exact as an estimate gets. "14 div", "5.7 div", "190 ex"."""
         text = self._g_money(div)
@@ -15196,7 +15371,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         if need < 0.5:
             return ""
         if few:
-            return f"The price of the {'magic ' if way == 'part' else ''}bases is from only {self._sellers(few)}."
+            return f"The price of the {R.get('part_rarity', 'magic') + ' ' if way == 'part' else ''}bases is from only {self._sellers(few)}."
         return f"It takes about {need:,.0f} bases, and {CH.for_sale(listed)}." if listed is not None and listed < need else ""
 
     def _g_unpriced(self, R, res):
@@ -15274,7 +15449,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             tk.Label(grid, text=b_, bg=CARD, fg=TEXT, font=("Segoe UI", 9)).grid(row=j, column=1, sticky="e", padx=(8, 0))
         grid.columnconfigure(1, weight=1)
         if way == "part":
-            text(f"Starts from a magic base that already has {R.get('part_label', 'the hardest stat')} ({self._g_money(R.get('part_div'))} each).", pady=(8, 0))
+            text(f"Starts from a {R.get('part_rarity', 'magic')} base that already has {R.get('part_label', 'the hardest stat')} ({self._g_money(R.get('part_div'))} each).", pady=(8, 0))
         elif way == "lowil":
             lv, lpx, _hit = R["lowil_info"]
             text(f"Starts from item level {lv}+ bases ({lpx:.1f} ex each). Not every top tier can come on them, but they cost a lot less.", pady=(8, 0))
@@ -15604,7 +15779,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
     def _g_short(self, name, long=False):
         if name == GD.BASE:
             if getattr(self, "_g_part_view", False):
-                return "magic bases" if not long else "Magic base that has the stat"
+                kind = (self.g_routes or {}).get("part_rarity", "magic")
+                return f"{kind} bases" if not long else f"{kind.capitalize()} base that has the stat"
             return "white bases" if not long else "White base"
         return name
 

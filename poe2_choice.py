@@ -83,7 +83,7 @@ def most_bases(listed=None):
 
 def two(R):
     """The routes to show: [(key, res)], the cheapest first and then the easiest, when that is another one. R: what the planner found, with "cheapest", "easiest", and the ways
-    that start from another base: "part" (a magic one that already has the hardest stat) and "lowil" (white ones of a lower item level), each of which can have an easiest way too."""
+    that start from another base: "part" (magic or rare ones that already have some of the stats) and "lowil" (white ones of a lower item level), each of which can have an easiest way too."""
     ways = [(k, R[k]) for k in ("cheapest", "part", "lowil") if R.get(k)]
     if not ways:
         return []
@@ -95,6 +95,13 @@ def two(R):
     more += [w for w in ok if w is not best]
     more = [w for w in more if w[1].mean_cost() <= 1.1 * (1 + SV.EASE) * best[1].mean_cost() and SV.effort(w[1]) <= 0.7 * SV.effort(best[1])]
     return [best] + ([min(more, key=lambda w: (SV.effort(w[1]), w[1].mean_cost()))] if more else [])
+
+
+def better(R, got):
+    """What poe2_starts.find gave, held against what stands on the page: (the kinds of items to buy that beat every way from white bases, the single items that do, what the cheapest of
+    those ways costs). R: as for two(). A kind takes the place of "part", so that one doesn't count here."""
+    kinds, ref = [k for k in got["kinds"] if two(dict(R, part=k["res"]))[0][0] == "part"], two(dict(R, part=None))[0][1].mean_cost()
+    return kinds, [s for s in got["starts"] if s["mean"] is None or s["mean"] < ref], ref
 
 
 def easier_tier(goal, pool):
