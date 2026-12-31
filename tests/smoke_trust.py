@@ -6,7 +6,7 @@ if SAFE_RUN:
     os.environ["POE2ROLLER_EDITION"] = "safe"
 __file__ = os.path.join(os.path.dirname(os.path.abspath(__file__)), "smoke_chaos.py")
 exec(open(__file__).read().split("a=m.App()")[0])
-import poe2_trust as TU
+import poe2_trust as TU, poe2_update as UP
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 ok = 0
 def check(c, msg):
@@ -245,6 +245,37 @@ else:
     check("clicks" in facts[0][1] and facts[0][0] is False and "own risk" in facts[0][1], ("Full says it first", facts[0]))
     check(not re.search(r"\b\d[\d,]* (clicks|keys)", text), ("Full shows no count", text))
 check("memory" in text and "password" in text, text)
+check("hotkeys" in text and "other windows isn't kept or sent" in text and ("picture of your screen" if SAFE_RUN else "looks at the screen only in a run") in text, ("it says that it hears keys, and what it sees of the screen", text))
+code = open(os.path.join(ROOT, "poe2_roller.py"), encoding="utf-8").read()
+def where(word):
+    """The functions of the app that use this."""
+    found, now = set(), ""
+    for l in code.splitlines():
+        now = re.match(r" {0,4}def (\w+)", l).group(1) if re.match(r" {0,4}def \w+", l) else now
+        if word in l and not l.lstrip().startswith("def "): found.add(now)
+    return found
+check(where("screen_part(") == {"_omen_look"} and where("FM.screen(") == {"_fast_ready"} and code.replace("def save_screen(", "").index("save_screen(") > code.index("def run_shots("), ("only a run looks at the screen, and only the check of the layout saves a picture", where("screen_part("), where("FM.screen(")))
+check(where("UP.download(") == {"do_update", "_en_fetch"} and code.count("self.do_update") == code.count("command=self.do_update") == 3 and code.count("self._en_fetch") == code.count("command=self._en_fetch") == 1,
+      "a new version, or a missing file, is only loaded after a click on its button")
+check("fetch_latest_release()" not in code and re.findall(r"fetch_latest_release\(([^)]*)\)", code) == ["edition=EDITION"] * 2, "and only from our own project")
+
+# ---- SECURITY.md says the same as the page, for people who don't have the app yet
+page = open(os.path.join(ROOT, "SECURITY.md"), encoding="utf-8").read(); flat = " ".join(page.split())
+rows = [[c.strip() for c in l.strip().strip("|").split("|")] for l in page.split("| Website |")[1].splitlines() if l.startswith("|")][1:]
+check(rows == [[f"{s.name} ({', '.join(s.hosts)})", s.why, s.sent] for s in TU.SITES], ("the websites, word for word as on the page", rows))
+starter = "".join(open(os.path.join(ROOT, f), encoding="utf-8").read() for f in ("Start-RollsOfExile.ps1", "Start_RollsOfExile.bat"))
+for h in set(re.findall(r"https?://(?:www\.)?([a-z0-9.-]+\.[a-z]{2,})", starter)): check(h in flat, (h, "the starter of the script version goes there"))
+check(set(re.findall(r"https://github\.com/([\w-]+/[\w-]+)", page)) == {UP.GITHUB_REPO, UP.OTHER_REPO} and f"https://github.com/{UP.GITHUB_REPO}/releases" in page, "one place to download, and it is ours")
+for word in ("Get-FileHash", "certutil -hashfile", f"gh attestation verify RollsOfExile.exe -R {UP.GITHUB_REPO}", "at your own risk", "Presses keys, clicks, moves the mouse", "**Never.**", "clipboard", "Looks at your screen", "%APPDATA%\\PoE2Roller", TU.LAST_WITHOUT_RECORD, "docs/safety-review.md"):
+    check(word.lower() in flat.lower(), ("SECURITY.md lacks", word))
+check("report a vulnerability" not in flat.lower(), "GitHub's button for private reports is switched off: don't point to it")
+for f in ("README.md", "SECURITY.md"):
+    said = " ".join(open(os.path.join(ROOT, f), encoding="utf-8").read().split())
+    check("can and get an account banned" in said or "can get an account banned" in said, (f, "the risk, in the same words"))
+    check("isn't affiliated with or endorsed by Grinding Gear Games" in said, f)
+    check(not re.search(r"(?i)(turn|switch) (it |your antivirus )?off|disable|100 ?%|completely safe|guarantee", said), (f, "promises too much, or tells people to switch protection off"))
+readme = " ".join(open(os.path.join(ROOT, "README.md"), encoding="utf-8").read().split())
+check("SECURITY.md" in readme and "Every release page shows a virus scan" not in readme, "the README links to it, and claims no scan for every release (0.31.0 had none)")
 
 # ---- the page
 a = m.App()

@@ -69,7 +69,8 @@ for kind in ("chaos", "ta", "wr"):
     a.rxg[kind].set_text('"maximum life"')
     calls.append((f"my regex test {kind}", a.rxg[kind].test))
     calls.append((f"my regex start {kind}", lambda k=kind: a.start(from_hotkey=True, kind=k)))
-started = []
+started, looked = [], []
+m.screen_part, m.FM.screen = lambda *x: looked.append(x), lambda *x: looked.append(x)          # "Is it safe?" says: it never takes a picture of the screen
 a._countdown = lambda n, then, msg: started.append(msg)
 for name, fn in calls:
     try:
@@ -113,6 +114,7 @@ for x in msgs:
         a._chat_action(x[1], from_game=True)
 time.sleep(0.6)
 check(actions == [], f"nothing pressed, clicked or moved: {actions[:5]}")
+check(looked == [], ("and the screen isn't looked at", looked[:3]))
 
 # the item keys read what the player copied
 ITEM = "Item Class: Rings\nRarity: Rare\nVortex Loop\nSapphire Ring\n--------\nItem Level: 79\n--------\n"

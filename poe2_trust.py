@@ -28,7 +28,7 @@ SITES = (
     Site("Path of Exile", ("pathofexile.com", "poecdn.com"), "The official trade site: price checks, upgrades for sale, My shop, stat names, pictures.",
          "What a price check, Upgrades or the Tablets page's price list looks for (item type, base, stats, highest price, league). For My shop, the account name you typed in."),
     Site("poe.ninja", ("poe.ninja",), "Prices of currency, omens, essences and runes.", "The name of your league."),
-    Site("GitHub", ("github.com", "githubusercontent.com"), "New versions of this app, and the check on this page.",
+    Site("GitHub", ("github.com", "githubusercontent.com"), 'New versions of this app, and "Check my copy".',
          "Nothing about you. \"Check my copy\" asks for the SHA-256 number of the app's file: its fingerprint, the same for everybody with that version."),
     Site("pobb.in", ("pobb.in",), "Only when you paste a pobb.in link.", "The link you pasted."),
     Site("Discord", ("discord.com", "discordapp.com"), "Only when you typed your own webhook in Settings.",
@@ -110,12 +110,14 @@ def site_rows():
 def facts(safe):
     """[(good, sentence)]"""
     first = ((True, "0 clicks and 0 keys pressed. This edition never clicks, types or moves your mouse: the part that could isn't in it."),
-             (True, "It reads what you copied only after your own key press or click, once each time.")) if safe else (
+             (True, "It reads what you copied only after your own key press or click, once each time. It never takes a picture of your screen.")) if safe else (
              (False, "This edition clicks in the game for you, on the pages you start yourself. That goes against Grinding Gear Games' rules "
                      "and can get an account banned: it's at your own risk. The Safe edition can't click at all."),
-             (True, "It clicks or types only in a run you start or when you press its key, and the Stop key ends a run."))
+             (True, "It clicks or types only in a run you start or when you press its key, and the Stop key ends a run."),
+             (True, "It looks at the screen only in a run: at the light of the stash search in Fast mode, and at your Omens. No picture is kept or sent."))
     return list(first) + [
         (True, "It never reads the game's memory and never changes the game's files."),
+        (True, "It hears your keys to know when you press one of its hotkeys, also while another window is in front. What you type in other windows isn't kept or sent."),
         (True, "It has no login. It never asks for a password, a login cookie or your email."),
         (True, "It sends nobody your settings, logs or files. They stay on this PC, unless you post a problem report yourself."),
         (True, "It reads the game's log file, for Sales and the Map tracker"

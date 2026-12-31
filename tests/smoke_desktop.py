@@ -213,7 +213,7 @@ if os.path.exists(os.path.join(ROOT, ".github", "workflows", "build-exe.yml")): 
         x = os.path.join(tmp, "export")
         subprocess.run([sys.executable, os.path.join(ROOT, "tools", "export_linux_mac.py"), "0.20.1.7", x], check=True, stdout=subprocess.DEVNULL)
         names = [os.path.relpath(os.path.join(d_, f), x).replace(os.sep, "/") for d_, _s, fs in os.walk(x) for f in fs]
-        check(not [n_ for n_ in names if n_.endswith((".bat", ".ps1", ".ico", ".exe")) or n_.startswith("claude")] and [n_ for n_ in names if n_.startswith(".github")] == [".github/workflows/linux-mac-release.yml"], names)
+        check(not [n_ for n_ in names if n_.endswith((".bat", ".ps1", ".ico", ".exe")) or n_.startswith("claude")] and [n_ for n_ in names if n_.startswith(".github")] == [".github/workflows/linux-mac-release.yml"] and not {"SECURITY.md", "docs/safety-review.md"} & set(names), names)        # those two are about Windows' files
         code_ = {n_: open(os.path.join(x, n_), encoding="utf-8").read() for n_ in ("poe2_roller.py", "poe2_edition.py", "Start_RollsOfExile.sh", "Start_RollsOfExile.command", "README.md")}
         check('APP_VERSION = "0.20.1.7"' in code_["poe2_roller.py"] and 'EDITION = "safe"' in code_["poe2_edition.py"] and "environ" not in code_["poe2_edition.py"], "version and edition")
         check("pyautogui" not in code_["Start_RollsOfExile.sh"] + code_["Start_RollsOfExile.command"] and "only for Linux and Mac" in code_["README.md"], "launchers and front page")
@@ -263,7 +263,9 @@ def answer(url, timeout=12):
     asked.append(url); return io.BytesIO(f"{sha}  x\n".encode())
 check(TU.check_exe(f_, "9.9.9", "safe", answer, "linux")[0] == "real" and asked[-1].endswith(f"/{THEIRS}/releases/download/v9.9.9/{X_}.sha256"), asked)
 check(TU.check_exe(put(tmp, "S", text="another"), "9.9.9", "safe", answer, "linux")[0] == "changed", "a changed file is found")
-check(TU.check_exe(f_, "9.9.9", "safe", answer, "win32")[0] == "real" and asked[-1].endswith(f"/{OURS}/releases/download/v9.9.9/RollsOfExile-Safe.exe.sha256"), "Windows: as before")
+check(not any("attestations" in u for u in asked), "that project has no signed records: nobody asks for one"); asked.clear()
+said = TU.check_exe(f_, "9.9.9", "safe", answer, "win32")
+check("matches" in said[1] and asked[0].endswith(f"/{OURS}/releases/download/v9.9.9/RollsOfExile-Safe.exe.sha256") and f"/repos/{OURS}/attestations/sha256:{sha}" in asked[1], ("Windows: its own project, and the signed record there", said, asked))
 check("virus scan" in TU.doubt("win32") and not any("virus" in TU.doubt(p, True) for p in ("linux", "darwin")) and all("SHA-256" in TU.doubt(p, True) for p in ("linux", "darwin")), "only Windows' files get a virus scan: the others don't claim one")
 check(TU.check_exe(mac, "9.9.9", "safe", answer, "darwin")[0] == "unknown", "Mac: an app is a folder, says that it can't")
 
