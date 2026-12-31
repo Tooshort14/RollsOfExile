@@ -391,3 +391,10 @@ game8.co (omen availability), Craft of Exile (weights; Scouring/Alteration remov
 
 - Rings, amulets and belts made at the Genesis Tree can have caster and minion stats that no orb adds, for example "increased Mana Cost Efficiency of Spells" (rings and amulets, T1 23-26%).
 - NOT known: whether a Chaos Orb can bring such a stat back on an item that was made there.
+
+## Seen in the game, 1.0 (31 Dec 2026)
+
+- Runes, soul cores and idols can be replaced in a corrupted item too. The game asks first, and the old one is destroyed (done on a corrupted unique helmet and on corrupted boots).
+- Concentrated Liquid Fear on a rare Sapphire with two prefixes and two suffixes: takes a suffix out and adds 12 to 16% Critical Damage Bonus. Five of five kept both prefixes. A fractured modifier stays.
+- Preserved Cranium on a Sapphire: three choices, two tries, no Faster Curse Activation among them (too few to say more).
+- The Currency Exchange wants both amounts clicked before it takes an order.

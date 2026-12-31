@@ -28,6 +28,10 @@ Every gain below is an estimate by the build engine for this one character.
 | A good jewel has spell critical chance and critical spell damage | Neither rolls on a Sapphire in 1.0 | Path of Building's jewel list, weights 0 |
 | The skill's tooltip shows the real curse delay | It says 1.5 seconds whatever is worn | The owner's screenshot |
 
+| Checking damage, survivability, Spirit and resistances is enough | Four more skill levels also raised the Life a cast costs: 606 of 2,576, about 460 before (calculated). Nothing in the app shows it | The skill's tooltip in the game |
+| Two new boots searches with a resistance at 35% and more are a good filter | The new body armour took 37% lightning away afterwards. The order matters: the big item first, the one that closes the gaps last | Adding up again after each purchase |
+| The Vertex lifts attribute requirements of everything worn | In 1.0 the line is about the helmet itself | The text in the game |
+
 Still open: does 100% faster Curse Activation mean no delay (the game's data stores it as a cut) or half of it (Path of Building divides)? Players say both.
 
 ## Ideas for the app, the most useful first
@@ -49,11 +53,51 @@ Still open: does 100% faster Curse Activation mean no delay (the game's data sto
     leaves jewels out today.
 13. **Two wanted stats that can't share an item.** Say so when they're picked, with the reason.
 
+From buying and crafting it in the game (31 Dec 2026):
+
+14. **"Make or buy" before every craft.** Boots with 30% movement speed and all three missing resistances cost 5 Exalted to 3 Chaos finished; the craft planner was still working. Show the finished price first, and only then the ways to craft it.
+15. **Half-made item + one sure step.** The best craft of the day: a Sapphire with two good prefixes and two useless suffixes (10 to 20 Exalted, 3,687 for sale), then one Concentrated Liquid Fear (0.5 Divine): it takes a suffix out and
+    adds Critical Damage Bonus. 5 of 5 kept both prefixes. Five jewels for about 4.7 Divine; ones like them were listed at about 3 each. The planner knows neither Liquid Emotions on jewels nor "buy it half made".
+16. **What an item costs you elsewhere.** Trying an item on should also show: Life or mana a cast costs, movement speed, mana on kill, which buffs still fit. All of it changed today, none of it is on the page.
+17. **Fill the gap with the last item.** Put in what is planned, get the search for what's still missing: "boots: fire 34, cold 14, chaos 2 or more". Done by hand three times today. Whole set at once, with sockets: which rune goes where
+    so nothing drops under 75%.
+18. **Fees in gold.** The trade site shows a gold fee on every listing (17,000 to 67,000 for one armour piece). Show it beside the price, and "with your gold you can buy 3 more".
+19. **The next step in Spirit.** 151 -> 169 -> 181 -> 199 each switched on one more buff; everything between is worth nothing. Say which step an item reaches.
+20. **"Which modifiers of this unique are random?"** The Vertex with +3 to Curse Skills starts at 20 Divine, with 20 to 29 Spirit from its corruption as well at 23 to 26, without the curse levels at 4 Chaos. Search a unique by the part that makes its price.
+21. **Unused passive points.** He has 6 points for the first weapon set and 2 for the second unspent. The character code knows; one line of notice. Casting passives could move there and free normal points for jewel sockets (not tried).
+22. **Prices of today for the small things.** Chaos: 18.2 for a Divine, our list from the day before said 15.8. Concentrated Liquid Fear 0.5 Divine, ours 0.41.
+23. **Before and after on one page.** This morning, now, the guide's Mid and High set side by side, with what it cost. That's the picture players want to share.
+
 ## Bugs found, not fixed
 
 - The engine remembers the hit rate of an earlier item: the second explosion was up to 9% off on some items after an item without cast speed. A fresh engine is right. Upgrades tries many items in one engine.
 - The app was built against Path of Building 0.27. 0.28.0 changed the cost of triggered skills: compare both before trusting "costs Life" modifiers.
 
+## How the game's windows behave (for anything that reads or clicks them)
+
+- Currency Exchange: Ange has it in every hideout, the seller's too. Suggested amounts are grey and fill in again while you type. "You must lock in both amounts by clicking on them before you can place an order." The list has a search field; its
+  tabs shift by one when "Popular" appears. "Owned" counts everything in the stash at once, the quickest way to read what somebody has.
+- Merchant: Ctrl+click buys, paid from stash and bag together. After a purchase another item can move into the spot, so never click twice.
+- Runes can be swapped in corrupted items: "Replace Bear Idol with Soul Core of Tacati?". The old one is gone.
+- Jewels: right click takes one out of the tree for free, the inventory opens beside the tree. Socket positions on the screen follow from Path of Building's tree data (two of two found within a pixel or two).
+- Enter opens the chat with the last whisper filled in. Nothing automatic may ever press Enter outside a field it opened itself.
+- After "Travel to Hideout" the browser keeps the keyboard although the game is on top.
+
+## How well the engine matched the character sheet
+
+| | Engine | Game |
+| --- | --- | --- |
+| Life | 2,576 | 2,576 |
+| Mana | 2,826 | 2,816 |
+| Spirit | 173 | 173 |
+| Fire, cold, lightning before the limit | 76, 77, 75 | 81, 82, 80 |
+| Chaos before the limit | 83 | 83 |
+
+The elemental resistances are 5 too low in the engine, before and after the changes. Cause not found.
+
 ## Log
 
 - 31 Dec 2026: plan made. Nothing bought or crafted yet. The owner chose the finished +5 amulet with Honed Blade.
+- 31 Dec 2026, afternoon: done in the game, the owner away. New: The Vertex on, boots, body armour with 59 Spirit, three jewels, a soul core and a rune. All resistances at 75 or more, Spirit 173. Cost 20 Divine, 54 Exalted, 15 Chaos and
+  157,117 gold, with The Vertex and the amulet he had bought himself not counted. Engine: 1,543k with Elemental Weakness alone, 795k this morning (with both curses 937k); survivability +4.5%. The guide's Mid set on his character: 622k, High: 1,032k.
+  Not tried in a map. Open: two more jewel sockets (five passives), another Vertex with 29 Spirit (25 Divine), cheaper casts (Idol of Eeshta 0.2 Divine, Tecrod's Gaze 33 Divine).
