@@ -25,7 +25,7 @@ m.time.sleep, old_sleep = (lambda s: None), m.time.sleep
 
 rng = random.Random(3)
 WT = a.mapmods["Tablet"]; ROWS = {t["id"]: t for f in WT.fams for t in f["tiers"]}; POOL = a.pool
-start = body.index("def rolled(text)"); exec(body[start:body.index("class Game:")])            # Tab and White, the items of the other test
+start = body.index("ONE = "); exec(body[start:body.index("class Game:")])            # Tab and White, the items of the other test
 
 class Screen:
     """The game at the end of the mouse and the keys. items: {spot: item}, own: {spot: the spot of its item} (a belt lies in two cells), stacks: {spot: [name, n]}."""
@@ -150,6 +150,24 @@ check({x[1:4] for x in msgs if x[0] == "wcell_tb" and x[3] == "hit"} and any(x[0
 game = Screen(tab(30), stacks(mine), miss={3, 4, 9, 31, 50, 77}); end, msgs = press("tb", game); check(all(len(t.mods) == 4 for t in game.items.values()), "missed clicks come again")
 # Stop: Shift goes up, the orb is gone from the mouse, nothing more is used
 game = Screen(tab(40), stacks(mine)); game.after = {25: a.stop_event.set}; end, msgs = press("tb", game); check(end[0] == "STOPPED" and "by you" in end[2] and len(game.order) <= 25, (end, len(game.order)))
+# (found by the check before 0.31.0) the orbs nobody looked at any more are said, and the numbers on the page are "at least"
+st = [x for x in msgs if x[0] == "tb_stats"][-1][1]; check(st["unread"] >= 1 and f"up to {st['unread']} more that nobody looked at" in end[2] and st["trans"] + st["unread"] >= len(game.order), (end, st, len(game.order)))
+class Label:
+    def config(s, **k): s.text = k.get("text")
+def shown(kind, st):
+    """What the four numbers at the top of a page say."""
+    view, kept = a._view(kind), a.__dict__.get(f"{kind}_stats"); labels, real = [Label() for _ in range(4)], view["stats"]; view["stats"] = labels; setattr(a, f"{kind}_stats", st)
+    try: getattr(a, f"_{kind}_update_stats")()
+    finally: view["stats"] = real; setattr(a, f"{kind}_stats", kept)
+    return [l.text for l in labels]
+used = sum(st[k] for k in RO.TABLET); check(shown("tb", st)[2:] == [f"{used}+", "?"] and shown("tb", dict(st, unread=0))[2:] == [str(used), str(st["left"])], (shown("tb", st), st))
+check(shown("ch", dict(used=20, hits=1, gone=19, left=70, unread=10)) == ["20+", "1+", "19+", "?"] and shown("ch", dict(used=30, hits=1, gone=29, left=70, unread=0)) == ["30", "1", "29", "70"], "Orb of Chance too")
+# a modifier without a price: that tablet gets no Alchemy, and the end says so
+kept = a.vars["tb_marks"].get(); a.vars["tb_marks"].set(json.dumps({gold: ["want", "app"], rares: ["open", "app"]})); a.vars["tb_need"].set(2); a.vars["tb_regal"].set(False)
+def pair(*keys): return Tab("Ritual Tablet", "Magic", [next(i for i, t in ROWS.items() if t in WT.by_key[k]["tiers"]) for k in keys])
+at = list(grid("stash", a.tb_cells["stash"]).values()); game = Screen({at[0]: pair(rares, sooner), at[1]: pair(gold, omens)}, stacks(mine)); end, msgs = press("tb", game)
+check(game.order == ["alch"] and game.items[at[0]].rarity == "Magic" and "no price yet" in end[2], (end, game.order))
+a.vars["tb_marks"].set(kept); a.vars["tb_need"].set(1); a.vars["tb_regal"].set(True)
 # a skill on Shift (the game's settings say so): a right-click for every orb, and the log says which key
 m.KY.in_the_way, way = (lambda shift, text=None: [("Dodge/Sprint", "Shift")] if shift else []), m.KY.in_the_way
 game = Screen(tab(12), stacks(mine)); end, msgs = press("tb", game); check(end[0] == "DONE" and game.rights >= len(game.order) and any("Dodge/Sprint is on Shift" in x for x in a.log_lines), (end, game.rights, len(game.order)))
@@ -222,6 +240,7 @@ class Closed(Screen):
 game = Closed(tab(8), stacks(tbs)); end, msgs = press("tb", game); check(end[0] == "SHIFT IN THE WAY" and not game.order, end)
 game = Screen(tab(20), stacks(tbs)); front = a._other_window; a._other_window = lambda: game.lefts >= 9; end, msgs = press("tb", game)
 a._other_window = front; check(end[0] == "STOPPED" and "Another window" in end[2] and game.lefts == 9, ("no click into another program", end, game.lefts))
+check("If an orb hangs on your mouse now" in end[2], ("Shift went up in front of the other program: the orb may still be on the mouse", end))
 # Pause: the orb is let go, and Resume goes on where the tablets are
 game = Screen(tab(30), stacks(tbs)); seen = []
 def wait(s):
@@ -257,6 +276,13 @@ a._set_status = old_status; a.vars["ch_max"].set(77); a.tbo_cells["inventory"] =
 check(saved["ch_max"] == 77 and saved["tbo_cells_inventory"] == [[4, 1]] and "ch_cells_quad" in saved and saved["tb_type"] == "Ritual Tablet", "kept")
 b = m.App(); check(b.tbo_cells["inventory"] == {(4, 1)} and b.cho_cells["inventory"] == a.cho_cells["inventory"] and b._tb_marks() == a._tb_marks() and b._num("ch_max") == 77, "and back at the next start")
 json.dump(dict(saved, wr_table="Tablet"), open(m.CONFIG_FILE, "w")); b = m.App(); check(b.vars["wr_table"].get() == "Waystones", "the Waystone roller only rolls waystones now")
+# files somebody damaged don't keep the window shut: settings nobody knows, prices that are no numbers
+json.dump(dict(saved, tb_mode="nowhere", ch_mode="", wr_mode="x", ta_mode=5, tb_type="Old Tablet", tb_alch="?", tb_orbs="?", ch_size="?"), open(m.CONFIG_FILE, "w"))
+open(a._tb_book_path(), "w").write('{"league": "Test", "affixes": {"' + omens + '": {"low": NaN, "n": 9, "at": -Infinity}, "' + gold + '": {"low": 1' + "0" * 400 + ', "n": 9, "at": 5}, "x": 3}, "plain": {"Ritual Tablet": {"low": "a", "n": null}}}')
+b = m.App(); check([b.vars[k].get() for k in ("tb_mode", "ch_mode", "wr_mode", "ta_mode", "tb_type", "tb_alch", "tb_orbs", "ch_size")] == [m.DEFAULTS[k] for k in ("tb_mode", "ch_mode", "wr_mode", "ta_mode", "tb_type", "tb_alch", "tb_orbs", "ch_size")], "settings nobody knows")
+check(b.tb_book["affixes"][omens]["low"] is None and b.tb_book["affixes"][gold]["low"] is None and b.tb_book["plain"]["Ritual Tablet"]["n"] == 0, b.tb_book); os.remove(a._tb_book_path())
+for text in ("[]", "{", "[" * 100000): open(a._tb_book_path(), "w").write(text); check(TB.load_book(a._tb_book_path())["affixes"] == {}, text[:5])
+os.remove(a._tb_book_path())
 
 # ---------------------------------------------------------------- the prices, with a made-up trade site
 SITE = [(f"explicit.{i}", t["text"].split(" / ")[0]) for i, t in enumerate(ROWS.values())] + [(TB.USES, "# uses remaining (Tablets)")]
@@ -282,7 +308,12 @@ check(json.load(open(a._tb_book_path()))["league"] == "Test", "kept after every 
 t = Trade(); price(t); check(len(t.asked) in (89, 90), ("goes on where it stopped", len(t.asked))); n = len(t.asked); price(t); check(len(t.asked) == n, "asked once a day at most")
 check(a.tb_book["affixes"][omens]["low"] == 1.34 and a.tb_book["affixes"][omens]["n"] == 9, a.tb_book["affixes"][omens])
 a.vars["tb_marks"].set(json.dumps({gold: ["want", "me"], omens: ["dead", "app"]})); a.vars["tb_limit"].set(1); a.tb_use_prices()
-check(a._tb_marks()[omens] == ["keep", "app"] and a._tb_marks()[gold] == ["want", "me"], a._tb_marks())
+check(a._tb_marks()[omens] == ["keep", "app"] and a._tb_marks()[gold] == ["want", "me"] and set(a._tb_marks()) == set(WT.by_key), a._tb_marks())
+for typed, limit in (("0.5", 0.5), ("1,5", 1.5), ("", 2.0), ("nan", 2.0), ("-3", 2.0), ("0", 2.0), ("4", 4.0)): a.vars["tb_limit"].set(typed); check(a._tb_limit() == limit, (typed, a._tb_limit()))
+a.vars["tb_limit"].set("1.5"); a.tb_use_prices(); check(a._tb_marks()[omens][0] != "keep", "1.34 Chaos is under 1.5")
+line = a.tb_book["affixes"].pop(omens); a._tb_say = lambda words, *k: a.said.append(words); a.tb_use_prices(); check(a._tb_marks()[omens] == ["open", "app"] and "1 without a price yet" in a.said[-1] and "Alchemy" in a.said[-1], (a._tb_marks()[omens], a.said[-1]))
+a.tb_book["affixes"][omens] = line; kept = a.vars["tb_marks"].get(); old = {part: {k: dict(r, at=time.time() - 4 * 86400) for k, r in a.tb_book[part].items()} for part in ("affixes", "plain")}
+real_book, a.tb_book = a.tb_book, dict(a.tb_book, **old); a.tb_use_prices(); check("last three days" in a.said[-1] and a.vars["tb_marks"].get() == kept, ("prices from four days ago mark nothing", a.said[-1])); a.tb_book = real_book; a.__dict__.pop("_tb_say")
 a.vars["league"].set("Other"); check(a._tb_price_of(omens) == ("", ""), ("prices of another league aren't shown", a._tb_price_of(omens))); a.vars["league"].set("Test")
 check(a._tb_price_of(omens)[0] == "~1.3 chaos" and a._tb_price_of(omens)[1] == "9", a._tb_price_of(omens))
 a.tb_book["affixes"][omens].update(n=1); check(a._tb_price_of(omens) == ("unknown", "1"), "one seller isn't a market price")

@@ -648,7 +648,7 @@ DEFAULTS = {
     "wr_on_hit": "Keep going",
     # Tablets: where they are, what happens to the good and the bad ones, how many "Want" a good one has (blue, and after an Alchemy), the marks, where the orbs are
     "tb_mode": "stash", "tb_type": "Breach Tablet", "tb_marks": "{}", "tb_regal": True, "tb_exalt": False, "tb_alch": "alch", "tb_need": 2, "tb_need_rare": 2,
-    "tb_limit": 2,                   # "Always keep" from this price on (Chaos Orbs)
+    "tb_limit": "2",                 # "Always keep" from this price on (Chaos Orbs, 0.5 is fine too)
     "tb_orbs": "inventory",          # or currency: the Currency tab, with the tablets in the inventory
     "tb_trans_x": 0, "tb_trans_y": 0, "tb_aug_x": 0, "tb_aug_y": 0, "tb_regal_x": 0, "tb_regal_y": 0, "tb_exalt_x": 0, "tb_exalt_y": 0, "tb_alch_x": 0, "tb_alch_y": 0,
     # Orb of Chance
@@ -2276,6 +2276,11 @@ class App(tk.Tk):
                 self.vars[k] = tk.IntVar(value=v)
             else:
                 self.vars[k] = tk.StringVar(value=str(v))
+        grids = tuple(TA_GRIDS)
+        for k, known in (("ta_mode", ("single",) + grids), ("wr_mode", ("single",) + grids), ("tb_mode", grids), ("ch_mode", grids), ("tb_type", TB.TYPES), ("tb_orbs", ("inventory", "currency")), ("tb_alch", ("alch", "leave")),
+                         ("ch_size", tuple(OC.SIZES))):
+            if self.vars[k].get() not in known:            # a settings file somebody changed: the window opens all the same
+                self.vars[k].set(DEFAULTS[k])
         self._rates_seen = {k: str(self.vars[k].get()) for k in RATES}      # to notice when the player types another one
         try:
             if not TR.BRAKE.at:
@@ -11425,6 +11430,11 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         self._view(kind)["progress"].config(value=0)
         self._run_buttons(True)
 
+    @staticmethod
+    def _orbs_so_far(used, more):
+        """What a run that ended early used. more: clicks whose items weren't looked at any more."""
+        return f" {used} orb{'s' * (used != 1)} counted so far" + (f", and up to {more} more that nobody looked at." if more else ".")
+
     def _orb_run_error(self, e, spent):
         """(label, color, detail) of what ended a run on these pages early. spent: what was used until then, in words."""
         if isinstance(e, _Stopped):
@@ -11509,7 +11519,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             tv.heading(key, text=title, anchor="w" if key == "affix" else "center")
             tv.column(key, anchor="w" if key == "affix" else "center")
         fit_columns(tv, {key: w for key, _t, w in self.TB_COLS}, "affix", (), 200)
-        for tag, opts in (("keep", {"foreground": ACCENT}), ("want", {"foreground": GREEN}), ("dead", {"foreground": TEXT}), ("head", {"foreground": MUTED, "font": ("Segoe UI Semibold", 8)})):
+        for tag, opts in (("keep", {"foreground": ACCENT}), ("want", {"foreground": GREEN}), ("dead", {"foreground": TEXT}), ("open", {"foreground": MUTED}), ("head", {"foreground": MUTED, "font": ("Segoe UI Semibold", 8)})):
             tv.tag_configure(tag, **opts)
         tv.grid(row=2, column=0, sticky="ew")
         sb = ttk.Scrollbar(f5, orient="vertical", command=tv.yview)
@@ -11521,13 +11531,14 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         r1.grid(row=3, column=0, columnspan=2, sticky="w", pady=(10, 0))
         self.tb_price_btn = ttk.Button(r1, text="Look up prices", command=self.tb_prices)
         self.tb_price_btn.pack(side="left")
-        Tooltip(self.tb_price_btn, "Asks the trade site for the cheapest full tablets with each affix, for all eight kinds, this one first. That takes about an hour and a half in the background: the site allows only a few "
+        Tooltip(self.tb_price_btn, "Asks the trade site for the cheapest full tablets with each affix, for all eight kinds, this one first. That takes about an hour and three quarters in the background, and the ones only this kind can have come first: the site allows only a few "
                                    "searches in ten minutes, and some are left for your own price checks. Each affix is asked at most once a day, and you can stop and go on later.")
         b = ttk.Button(r1, text="Mark by price", command=self.tb_use_prices)
         b.pack(side="left", padx=(6, 14))
-        Tooltip(b, f"Marks the affixes by their price: Dead when it asks less than {TB.CLEAR} times any tablet of its kind, else Want, and Always keep from the price beside this button on. What you marked yourself stays as it is.")
+        Tooltip(b, f"Marks the affixes by their price: Dead when it asks less than {TB.CLEAR} times any tablet of its kind, else Want, and Always keep from the price beside this button on. "
+                   "An affix every kind can have is priced by the cheapest kind. One without a price gets no mark, and a tablet with it no Alchemy. What you marked yourself stays as it is.")
         ttk.Label(r1, text="Always keep from").pack(side="left")
-        ttk.Spinbox(r1, textvariable=self.vars["tb_limit"], from_=1, to=100000, increment=1, width=7).pack(side="left", padx=6)
+        ttk.Spinbox(r1, textvariable=self.vars["tb_limit"], from_=0.5, to=100000, increment=0.5, width=7).pack(side="left", padx=6)
         ttk.Label(r1, text="Chaos on").pack(side="left")
         self.tb_note = tk.Label(f5, text="Prices are what the cheapest sellers ask, not what tablets sold for.", bg=CARD, fg=MUTED, font=("Segoe UI", 9), anchor="w", justify="left")
         self.tb_note.grid(row=4, column=0, columnspan=2, sticky="ew", pady=(6, 0))
@@ -11571,7 +11582,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         box = ttk.Frame(gf, style="Card.TFrame")
         box.grid(row=2, column=0, columnspan=6, sticky="w")
         self.tb_grid = CellGrid(self, box, self.tb_cells, lambda: self.vars["tb_mode"].get(), legend=(("Selected", "sel"), ("Working", "work"), ("To sell", "hit"), ("3 to 1", "miss"), ("Left alone", "skip"), ("Not used", "off")))
-        v.update(self._status_card(right, 1, ("To sell", "3 to 1", "Orbs used", "Not finished"), "tb"))
+        v.update(self._status_card(right, 1, ("To sell", "3 to 1", "Orbs used", "Left for you"), "tb"))
         v.update(self._log_card(right, 2))
         self.views["tb"] = v
         self.tb_stats, self.tb_pricing, self.tb_book = {}, None, TB.load_book(self._tb_book_path())
@@ -11603,13 +11614,13 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         self._save_config(quiet=True)
 
     def _tb_marks(self):
-        """{affix: ["keep" / "want" / "dead", "me" / "app"]}, only what the app knows."""
+        """{affix: ["keep" / "want" / "dead" / "open", "me" / "app"]}, only what the app knows. open: marked by price, and this one has none."""
         try:
             d = json.loads(self.vars["tb_marks"].get() or "{}")
         except (ValueError, RecursionError):
             d = {}
         known = self.mapmods["Tablet"].by_key
-        return {k: m for k, m in (d.items() if isinstance(d, dict) else ()) if k in known and isinstance(m, list) and len(m) == 2 and m[0] in ("keep", "want", "dead") and m[1] in ("me", "app")}
+        return {k: m for k, m in (d.items() if isinstance(d, dict) else ()) if k in known and isinstance(m, list) and len(m) == 2 and m[0] in ("keep", "want", "dead", "open") and m[1] in ("me", "app")}
 
     def tb_mark(self, key, mark):
         self.vars["tb_marks"].set(json.dumps(dict(self._tb_marks(), **{key: [mark, "me"]})))
@@ -11641,7 +11652,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             tv.insert("", "end", values=("PREFIXES" if side == "prefix" else "SUFFIXES", "", "", "", "", ""), tags=("head",))
             for key in sorted((k for k in keys if W.by_key[k]["kind"] == side), key=lambda k: -(low[k] or 0)):
                 mark = TB.mark_of(marks, key)
-                iid = tv.insert("", "end", values=(self.map_text(W.by_key[key]),) + self._tb_price_of(key) + tuple("●" if mark == m else "○" for m in ("keep", "want", "dead")), tags=(mark,))
+                iid = tv.insert("", "end", values=(self.map_text(W.by_key[key]),) + self._tb_price_of(key) + tuple("●" if mark == m else "○" for m in ("keep", "want", "dead")), tags=(mark,))          # open: none of the three
                 self.tb_rows[iid] = key
 
     def _tb_click(self, e):
@@ -11667,6 +11678,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
     def _tb_launch(self):
         cfg = self._orb_cfg("tb")
         cfg["opts"] = dict(regal="regal" in cfg["kinds"], exalt="exalt" in cfg["kinds"], alch="alch" in cfg["kinds"], need=self._num("tb_need", 1, 2), need_rare=self._num("tb_need_rare", 1, 4))
+        cfg["opts"]["rolls"] = {b: set(TB.can_roll(self.mapmods["Tablet"], self.pool, b)) for b in TB.TYPES}
         cfg["marks"] = self._tb_marks()
         if self._tb_orbs_in() == "currency":
             cfg["stacks"] = {k: [(self._num(f"tb_{k}_x"), self._num(f"tb_{k}_y"))] for k in cfg["kinds"]}
@@ -11705,12 +11717,12 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             label, detail = (run.rehearse if cfg["dry_run"] else run.work)()
             result = (label, RED if label == "NO TABLETS" else GREEN if run.stats["sell"] else ACCENT, detail)
         except Exception as e:
-            used = sum(run.stats[k] for k in RO.TABLET) if run else 0
-            result = self._orb_run_error(e, f" {used} orb{'s' * (used != 1)} counted so far. Start again: it goes on where each tablet is." if used else "")
+            used, more = sum(run.stats[k] for k in RO.TABLET) if run else 0, run.sweeper.unread if run else 0
+            result = self._orb_run_error(e, self._orbs_so_far(used, more) + " Start again: it goes on where each tablet is." if used or more else "")
         finally:
             result = self._hand_free(result)
             self._waits_note(cfg)
-            q.put(("tb_stats", dict(run.stats) if run else {}))
+            q.put(("tb_stats", dict(run.stats, unread=run.sweeper.unread) if run else {}))
             q.put(("tb_done",) + result)
 
     def _orb_step(self, kind, text):
@@ -11722,7 +11734,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
 
     def _tb_update_stats(self):
         st = self.tb_stats
-        for lbl, n in zip(self._view("tb")["stats"], (st.get("sell", 0), st.get("bench", 0), sum(st.get(k, 0) for k in RO.TABLET), st.get("left", 0))):
+        more = st.get("unread", 0)                         # stopped in the middle: at least so many orbs, and the rest isn't known
+        for lbl, n in zip(self._view("tb")["stats"], (st.get("sell", 0), st.get("bench", 0), f"{sum(st.get(k, 0) for k in RO.TABLET)}{'+' * bool(more)}", "?" if more else st.get("left", 0))):
             lbl.config(text=str(n))
 
     def _tb_finished(self, label, color, detail):
@@ -11734,7 +11747,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         self._orbs_used("tb", st, label)
         cost = self._orbs_cost({k: st.get(k, 0) for k in RO.TABLET})
         if cost:
-            self._log("Used: " + cost + ".", MUTED, kind="tb")
+            self._log(("Used, at least: " if st.get("unread") else "Used: ") + cost + ".", MUTED, kind="tb")
         self._alert("Tablets", label, detail, st.get("sell", 0) if label == "DONE" else 0)
         self.clog.end_run(label, st.get("sell", 0))
         self._run_finished()
@@ -11809,21 +11822,31 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             self._tb_fill()
             self.tb_tree.yview_moveto(top)
         if going:
-            left = of - n                                  # two requests each, and 20 in ten minutes are this list's share
+            left = round(1.1 * (of - max(n, 10)) + 10 * (n <= 10))          # the first ten at once, then a pause of ten minutes, then a little less than one a minute (94 of them on 30 Dec 2026)
             self._tb_say(f"{n} of {of} looked up" + (f", about {left} min left. You can go on using the app." if left > 1 else "."))
+
+    def _tb_limit(self):
+        """"Always keep from" in Chaos Orbs."""
+        try:
+            typed = float(str(self.vars["tb_limit"].get()).strip().replace(",", "."))
+        except ValueError:
+            typed = 0
+        return typed if 0 < typed < 1e6 else float(DEFAULTS["tb_limit"])
 
     def tb_use_prices(self):
         """The Mark by price button."""
-        W = self.mapmods["Tablet"]
-        found = TB.suggestions(self.tb_book, W, self.pool, self._num("tb_limit", 1)) if self.tb_book["league"] == (self.vars["league"].get() or "").strip() else {}
+        W, here = self.mapmods["Tablet"], self.tb_book["league"] == (self.vars["league"].get() or "").strip()
+        found = TB.suggestions(TB.fresh(self.tb_book, time.time()), W, self.pool, self._tb_limit()) if here else {}
         if not found:
-            return self._tb_say("No prices for this league yet: press Look up prices first.", ORANGE)
+            return self._tb_say("No prices for this league from the last three days: press Look up prices first.", ORANGE)
         old = self._tb_marks()
-        self.vars["tb_marks"].set(json.dumps(TB.use_suggestions(old, found)))
+        new = TB.use_suggestions(old, found, list(W.by_key))
+        self.vars["tb_marks"].set(json.dumps(new))
         self._tb_fill()
         self._save_config(quiet=True)
-        n, mine = Counter(found.values()), sum(m[1] == "me" for m in old.values())
-        self._tb_say(f"By their prices: {n['keep']} Always keep, {n['want']} Want, {n['dead']} Dead (estimates)." + (f" Your own {mine} mark{'s' * (mine != 1)} stayed." if mine else ""), GREEN)
+        n, mine = Counter(m[0] for m in new.values() if m[1] == "app"), sum(m[1] == "me" for m in new.values())
+        self._tb_say(f"By their prices: {n['keep']} Always keep, {n['want']} Want, {n['dead']} Dead (estimates)." + (f" Your own {mine} mark{'s' * (mine != 1)} stayed." if mine else "")
+                     + (f" {n['open']} without a price yet: no mark, and a tablet with one of those gets no Alchemy." if n["open"] else ""), GREEN if not n["open"] else ORANGE)
 
     # ---------- Orb of Chance ----------
     CH_SIZES = (("belts", "Belts"), ("small", "Rings and amulets"))
@@ -11958,13 +11981,13 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             label, detail = (run.rehearse if cfg["dry_run"] else run.work)(items)
             result = (label, RED if label == "OTHER ITEMS" else GREEN if run.stats["hits"] else ACCENT, detail)
         except Exception as e:
-            used = run.stats["used"] if run else 0
-            result = self._orb_run_error(e, f" {used} orb{'s' * (used != 1)} counted so far, {run.stats['hits']} unique." if used else "")
+            used, more = run.stats["used"] if run else 0, run.sweeper.unread if run else 0
+            result = self._orb_run_error(e, self._orbs_so_far(used, more) + f" Unique so far: {run.stats['hits']}." + (" Look at your tab: a unique among the last ones isn't counted." if more else "") if used or more else "")
         finally:
             if result:
                 result = self._hand_free(result)
                 self._waits_note(cfg)
-                q.put(("ch_stats", dict(run.stats) if run else {}))
+                q.put(("ch_stats", dict(run.stats, unread=run.sweeper.unread) if run else {}))
                 q.put(("ch_done",) + result)
 
     def _ch_show(self, items, unread=""):
@@ -11997,7 +12020,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
     def _ch_update_stats(self):
         st = self.ch_stats
         for lbl, key in zip(self._view("ch")["stats"], ("used", "hits", "gone", "left")):
-            lbl.config(text=str(st.get(key, 0)))
+            lbl.config(text="?" if st.get("unread") and key == "left" else f"{st.get(key, 0)}{'+' * bool(st.get('unread'))}")
         self._view("ch")["progress"].config(value=min(100, 100 * st.get("used", 0) / max(1, min(self._num("ch_max", 1, 600), st.get("used", 0) + st.get("left", 0)))))
 
     def _ch_finished(self, label, color, detail):
@@ -12010,7 +12033,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         self._orbs_used("ch", {"chance": st.get("used", 0)}, label)
         cost = self._orbs_cost({"chance": st.get("used", 0)})
         if cost:
-            self._log("Used: " + cost + ", without the white items.", MUTED, kind="ch")
+            self._log(("Used, at least: " if st.get("unread") else "Used: ") + cost + ", without the white items.", MUTED, kind="ch")
         self._alert("Orb of Chance", label, detail, st.get("hits", 0))
         self.clog.unread(st.get("used", 0))
         self.clog.end_run(label, st.get("hits", 0))
@@ -18740,6 +18763,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         if held:
             time.sleep(min(TAP, max(0, held + TAP - time.time())))    # too short, and the game misses it (as with the copy keys)
             let_go("shift")
+            if self._other_window():                      # Shift went up in front of another program: the game may not have seen it, and _hand_free says so
+                self._in_hand = True
+                return
         elif (hand or missed) and SAFE:
             raise RuntimeError("The Safe edition never clicks or presses keys.")
         elif (hand or missed) and self.__dict__.get("_item_at"):
@@ -21388,6 +21414,8 @@ class _OrbHands:
         self.cfg["gap"] = min(1.0, self.cfg["gap"] * 1.5)
 
     def touch(self, spot):
+        if SAFE:
+            raise RuntimeError("The Safe edition never clicks or presses keys.")
         pyautogui.moveTo(*spot)
         self.app._sleep(400)
 

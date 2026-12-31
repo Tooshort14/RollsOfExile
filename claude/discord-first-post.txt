@@ -20,7 +20,7 @@
 - **Chaos spam:** rolls until YOUR stats land, then stops. Fast mode is about 3x faster.
 - **Transmute & Augment:** a whole tab of bases in one go.
 - **Waystone roller:** rolls until it has the mods you want.
-- **Tablets:** Transmute and Augment a whole tab. It marks which affixes sell today.
+- **Tablets:** Transmute and Augment a whole tab. It can mark affixes by today's prices.
 - **Orb of Chance:** a whole tab of white belts, rings or amulets. Uniques stay.
 - **Forgemaster's Bench:** does your 3-to-1 swaps by itself.
 - **Stash scanner:** reads a whole tab and picks the best items to craft on.

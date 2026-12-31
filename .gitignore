@@ -28,6 +28,7 @@ craft_mod_counts.csv
 problem_report.txt
 trade_stats.json
 prices_cache.json
+tablet_prices.json
 networth.csv
 
 # Claude Code: this computer only

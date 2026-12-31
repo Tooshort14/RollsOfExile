@@ -285,7 +285,7 @@ def _maps(full, copy):
                step("Open Tablets and mark the affixes. \"Always keep\" is for one that sells alone, \"Want\" for one that needs a second good one beside it.", "Tablets", "1. WHICH AFFIXES DO YOU WANT?"),
                step("Not sure which ones sell? Let the app look up what they ask for. It runs in the background while you play.", "Tablets", "Look up prices"),
                step("Put your orbs in your inventory, let the app find them, then start.", "Tablets", "Find my orbs"),
-               bullet("Green ones are to sell, red ones for three into one."),
+               bullet("Green ones are to sell, red ones for three into one. Look at the blue ones yourself: the app can't tell, or they aren't finished."),
                careful("This page clicks in the game for you: ban risk.")),
         head("Find out how fast you are"),
         step("Open Map tracker. It reads the game's own log and times every map by itself.", "Map tracker", "NOW"),

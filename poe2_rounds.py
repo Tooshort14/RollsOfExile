@@ -52,7 +52,7 @@ class Sweeper:
     """stacks: {kind: [spot, ...]}"""
 
     def __init__(self, hands, stacks):
-        self.hands, self.stacks, self.spent, self.worked = hands, stacks, set(), set()          # worked: kinds the game took at least once
+        self.hands, self.stacks, self.spent, self.worked, self.unread = hands, stacks, set(), set(), 0          # worked: kinds the game took at least once, unread: clicks since the caller looked at the items
 
     def _stack(self, kind):
         """(spot, how many) of the next stack that has some, or (None, 0). One that was used up is looked at again only when there is no other: a click the game missed leaves its orb."""
@@ -88,6 +88,7 @@ class Sweeper:
                         i += 1
                         continue
                     hands.grab(at, spot)
+                self.unread += 1
                 hands.use(spot)
                 left -= 1
                 if left <= 0:

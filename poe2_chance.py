@@ -118,6 +118,7 @@ class Run:
             self.tell("step", f"Using orbs: {self.stats['used']} so far")
             done, end = self.sweeper.sweep("chance", [(x, x.spot) for x in part], lambda x, text: text == x.text, lambda x: self._mark(x.cells, "work"))
             over = self._came_out(done)
+            self.sweeper.unread = 0
             RO.missed(self.hands, len(done), len(done) - len(over))
             for x in part:
                 x.tries += end != "paused"

@@ -559,4 +559,8 @@ BOX = TR.StatIndex({"entries": [{"id": i, "text": t, "type": "explicit"} for i, 
 for line, ids in (("Map contains an additional Strongbox", ["any", "boss"]), ("Map contains 2 additional Strongboxes", ["any", "boss"]), ("Map contains an additional Abyss", ["abyss1", "abyss2"]), ("Map contains an additional Bloodbound Rogue Exile", ["exile"]),
         ("Map contains 1 additional Azmeri Spirit", ["wisp", "wisp2"])):
     check(sorted(BOX.find_all(line)) == ["explicit." + i for i in ids], (line, BOX.find_all(line)))
+tablet = lambda base, name, line: f'Item Class: Tablet\nRarity: Magic\n{base} {name}\n--------\nItem Level: 80\n--------\n{{ Suffix Modifier "{name}" (Tier: 1) }}\n{line}\n'
+asked = lambda *a: sorted(f["id"] for g in TR.build_query(tablet(*a), BOX)[0]["query"]["stats"] for f in g["filters"])
+check(asked("Overseer Tablet", "of Compartments", "Map contains an additional Strongbox") == ["explicit.boss"] and asked("Overseer Tablet", "of Compartments", "Map contains 2(1-2) additional Strongboxes") == ["explicit.boss"], "the Overseer Tablet's own Strongboxes")
+check(asked("Overseer Tablet", "of the Antiquarian", "Map contains an additional Strongbox") == asked("Temple Tablet", "of the Antiquarian", "Map contains an additional Strongbox") == ["explicit.any"], "and the one every tablet can have")
 print("like for like: ok")

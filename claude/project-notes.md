@@ -1581,9 +1581,9 @@ and 16 Strength and 56 Dexterity, which the build file doesn't say anywhere.
   right-clicks a stack once, holds Shift (`_OrbHands.grab`) and clicks item after item without reading each one. The first item after every right-click is read before and after its orb. Then all items that got one are
   read again, and those that missed theirs get another round. An Alchemy wipes a tablet, so a bad one is read twice before it gets one.
 - *The game refuses an orb* (no Atlas passive): two tries on each of three tablets, then that orb is left out and the end says why. Out of an orb: the others go on. A tablet with one modifier never gets an Alchemy.
-- *Marks:* Always keep / Want / Dead for each affix (`tb_marks`, "me" or "app"). A friend of the owner: mostly 2 of 2 is a keep, and some affixes sell alone. `verdict`: one Always keep, or so many Want: one number for
+- *Marks:* Always keep / Want / Dead for each affix (`tb_marks`, "me" or "app"). Another player: mostly 2 of 2 is a keep, and some affixes sell alone. `verdict`: one Always keep, or so many Want: one number for
   blue ones (also a rare one with three: it came from a Regal), one for after an Alchemy.
-- *What sells:* `TB.ask`, 86 affixes + 8 plain kinds, once a day at most, kept in `tablet_prices.json` after every answer. Two requests each; 6 of the 26 in ten minutes stay for others, so about 95 minutes for all, 25 for one kind. Only full
+- *What sells:* `TB.ask`, 86 affixes + 8 plain kinds, once a day at most, kept in `tablet_prices.json` after every answer. Two requests each; 6 of the 26 in ten minutes stay for others, so about 105 minutes for all, 25 for one kind. Only full
   tablets (10 uses). `suggest`: Dead below twice what any tablet of its kind asks, else Want, and Always keep from the player's price on (Chaos, 2 at first). Looked at on the site on 30 Dec 2026 in the owner's browser: any
   Ritual Tablet with 10 uses from 2 Chaos (over 100,000 listed), one with "increased chance to be Omens" from 5 (46,880), all of them rare with nothing else worth having. The cheapest with an affix mostly have a dead second one, so that price is the affix alone. Pairs aren't seen.
 - *Orbs:* the inventory's own grid, "Find my orbs" ticks them (only the plain ones: never a Greater or Perfect one). Tablets in the inventory can take theirs from the Currency tab.
@@ -1600,6 +1600,11 @@ and 16 Strength and 56 Dexterity, which the build file doesn't say anywhere.
   released versions): `StatIndex._more_than_one` lets it take either.
 - *What sold on 30 Dec 2026* (asked, the five cheapest of ten sellers): Ritual "allow rerolling Favours additional times" 131 Chaos, Temple "additional Crystal from Vaal Beacons" 10, Abyss "chance to lead to an Abyssal Depths" 8,
   Ritual "to be Omens" 5, "1 additional random Modifier" 2.2. All 13 prefixes under 0.2.
+- *The check before the release* found a tablet that would have been lost: a roll of 1 has other words ("an additional time"), so a Ritual Tablet with the 131 Chaos reroll looked like one with a single affix and got an Alchemy.
+  Since then `affix` reads modifier by modifier (words, else the name in front, only what that kind can have), and **what the app can't judge gets no Alchemy and isn't counted for 3 to 1** (`Run.unsure`, "ask" in `sort`, blue on the
+  grid): a modifier it can't read, one that is "open" (Mark by price ran, and this one has no price), a kind no mark can make good. Without Mark by price an affix without a mark is Dead, as the list shows it. Also: a good
+  blue tablet keeps its number after Regal and Exalted Orb (`raised`), a cell that had a tablet is read again before it counts as empty, prices older than three days mark nothing, and after Stop the page says how many clicks
+  nobody looked at (`Sweeper.unread`). The price check of an Overseer Tablet tells its own Strongboxes, Shrines, Essences and Spirits by the name in front (`TR.OVERSEER`).
 - Tests: smoke_rounds (the rules, with a game that misses clicks), smoke_tablets (the pages and whole runs), window_tablets.
 
 **The trade site without a login** (measured 29 Dec 2026): it refuses a search that costs more than 50: "Query is too complex ... Logging in will increase this limit". Four days earlier far larger ones went through.

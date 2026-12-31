@@ -1,5 +1,5 @@
 """Tablets: which ones are worth keeping, which orb each one gets next, and what the affixes ask for on the trade site. No window and no clicks: the Tablets page in poe2_roller.py shows it
-and lends the run its hands. How players roll them (the owner and a friend of his, 30 Dec 2026): Transmutation and Augmentation on every one, then look. A good one is sold blue, or gets a
+and lends the run its hands. How players roll them (the owner and another player, 30 Dec 2026): Transmutation and Augmentation on every one, then look. A good one is sold blue, or gets a
 Regal and maybe an Exalted Orb. A bad one gets an Orb of Alchemy, or goes to 3-to-1 at the Forgemaster's Bench. Nobody spends Chaos Orbs on tablets.
 
 An affix is marked "Always keep" (one is enough), "Want" (it takes a number of them) or nothing (dead). The marks are {affix: ["keep" / "want" / "dead", "me" / "app"]} in the settings: what the player
@@ -27,8 +27,36 @@ class Tablet:
         self.alched = False
 
 
-def look(text, W, cell):
-    """What is in this cell. W: the tablets' modifiers (poe2_tools.MapMods)."""
+def _words_of(W):
+    """({(side, words): the affixes that read like this}, {(side, name): those called this}) of the tablets' list, worked out once."""
+    if not hasattr(W, "tablet_words"):
+        words, names = {}, {}
+        for f in W.fams:
+            for t in f["tiers"]:
+                for part in t["text"].split(" / "):
+                    words.setdefault((f["kind"], _loose(part)), []).append(f["key"])
+                names.setdefault((f["kind"], (t["name"] or "").strip().lower()), []).append(f["key"])
+        W.tablet_words = words, names
+    return W.tablet_words
+
+
+def affix(block, W, can):
+    """The affix one prefix or suffix of a tablet is, or None when that isn't sure. can: those its kind of tablet has. A roll of 1 has other words, "an additional time" for "(1-3) additional times",
+    and then an Overseer Tablet's own Strongbox reads like the one every tablet has: the name in front of it tells ("of Compartments", "of the Antiquarian")."""
+    words, names = _words_of(W)
+    side = (block["affix"] or "").lower()
+    fits = lambda keys: list(dict.fromkeys(k for k in keys if can is None or k in can))
+    called = fits(names.get((side, (block["name"] or "").strip().lower()), ()))
+    found = fits(k for line in block["lines"] for k in words.get((side, _loose(line)), ()))
+    if len(found) > 1:
+        found = [k for k in found if k in called]
+    if not found and len(called) == 1 and (block["name"] or "").strip():
+        found = called
+    return found[0] if len(found) == 1 else None
+
+
+def look(text, W, cell, rolls=None):
+    """What is in this cell. W: the tablets' modifiers (poe2_tools.MapMods). rolls: {kind of tablet: the affixes it can have}."""
     t, info = Tablet(cell), AX.parse_item(text)
     t.text, t.rarity = text, (info["rarity"] or "").lower()
     if info["item_class"] != "Tablet":
@@ -44,12 +72,14 @@ def look(text, W, cell):
     elif any(l.startswith("Unidentified") for l in lines):
         t.why = "not identified"
     else:
-        t.n, t.have = len(info["blocks"]), W.read(text)["have"]
+        t.n = len(info["blocks"])
+        t.have = [k for k in (affix(b, W, (rolls or {}).get(t.base)) for b in info["blocks"]) if k] if info["blocks"] else W.read(text)["have"]
         t.why = next((w for w in ("corrupted", "mirrored", "sanctified") if w.title() in lines), "")
     return t
 
 
 def mark_of(marks, key):
+    """"keep", "want", "dead" (also without any mark: the list shows it like that) or "open": the prices were used for the marks, and this one has none."""
     m = marks.get(key)
     return m if isinstance(m, str) else m[0] if m else "dead"
 
@@ -77,7 +107,7 @@ def reachable(W, marks, need, need_rare):
 
 class Run:
     """The whole tab, one kind of orb after the other. cells: {cell: spot}, opts: regal, exalt, alch (what the player wants done), need, need_rare (how many "want" on a blue tablet, and on one
-    with four). tell(kind, ...): "cell" cell state, "log" text, "stats" {}, "roll" orb before after, "unread" n, "step" what it is doing."""
+    with four), rolls: {kind of tablet: the affixes it can have}. tell(kind, ...): "cell" cell state, "log" text, "stats" {}, "roll" orb before after, "unread" n, "step" what it is doing."""
     GROUPS = (("trans", "aug"), ("regal", "exalt"), ("alch",))
     DOING = {"trans": "Transmutation", "aug": "Augmentation", "regal": "Regal", "exalt": "Exalted", "alch": "Alchemy"}
 
@@ -85,6 +115,7 @@ class Run:
         self.hands, self.W, self.cells, self.marks, self.opts, self.tell = hands, W, cells, marks, opts, tell
         self.sweeper = RO.Sweeper(hands, stacks)
         self.things, self.alched, self.no = {}, set(), {}          # no: {kind: "out" / "refused"}
+        self.rolls, self.raised, self.lost = opts.get("rolls"), set(), set()          # raised: cells whose good tablet got a Regal here, lost: those that couldn't be read any more
         self.seen, self.twice = {}, set()                          # {cell: its text at the last look}, the cells that said the same twice
         self.stats = dict({k: 0 for k in RO.TABLET}, items=0, sell=0, bench=0, left=0)
 
@@ -95,8 +126,9 @@ class Run:
         for cell in self.hands.each(list(cells), self.cells.get):
             self.hands.paused()
             self.tell("cell", cell, "work")
-            text = self.hands.copy(self.cells[cell])
-            t = look(text, self.W, cell) if text else None
+            text = self.hands.copy(self.cells[cell]) or (self.hands.copy(self.cells[cell], True) if before[cell] else "")         # no orb takes a tablet away: a cell that had one is read again
+            t = look(text, self.W, cell, self.rolls) if text else None
+            (self.lost.add if before[cell] and not text else self.lost.discard)(cell)
             (self.twice.add if text and self.seen.get(cell) == text else self.twice.discard)(cell)
             self.seen[cell] = text
             if t:
@@ -134,9 +166,23 @@ class Run:
             self.tell("unread", sum(used.values()))
 
     def good(self, t):
-        """By the number for blue ones, also for a rare one with three: that one came from a Regal."""
-        need = self.opts["need_rare"] if t.rarity == "rare" and (t.alched or t.n >= FULL) else self.opts["need"]
+        """By the number for blue ones, also for a rare one that came from a Regal: this run did it, or it has three."""
+        need = self.opts["need_rare"] if t.rarity == "rare" and (t.alched or t.n >= FULL and t.cell not in self.raised) else self.opts["need"]
         return verdict(t.have, self.marks, need).keep
+
+    def unsure(self, t):
+        """Why nobody can call this one bad, or "". An Alchemy wipes what is on it and three to one uses it up, so neither is for a tablet with something on it that the app can't judge: "read" a modifier
+        it doesn't know, "price" one without a price and without a mark, "kind" no mark can make this kind of tablet good."""
+        if self.good(t):
+            return ""
+        if t.n > len(t.have):
+            return "read"
+        if any(mark_of(self.marks, k) == "open" for k in t.have):
+            return "price"
+        if self.rolls is None:
+            return ""
+        can = self.rolls.get(t.base, ())
+        return "" if any(reachable(self.W, {k: m for k, m in self.marks.items() if k in can}, self.opts["need"], self.opts["need_rare"])) else "kind"
 
     def wants(self, t, kind):
         """Is this the next orb for it?"""
@@ -151,7 +197,7 @@ class Run:
             return self.opts["regal"] and t.rarity == "magic" and done and self.good(t)
         if kind == "exalt":
             return self.opts["exalt"] and t.rarity == "rare" and t.n < FULL and not t.alched and self.good(t)
-        return self.opts["alch"] and t.rarity == "magic" and t.n >= 2 and not self.good(t)
+        return self.opts["alch"] and t.rarity == "magic" and t.n >= 2 and not self.good(t) and not self.unsure(t)
 
     # ---- the rounds
     def _believe(self, t, kind):
@@ -161,6 +207,8 @@ class Run:
         if kind == "alch":
             t.alched = True
             self.alched.add(t.cell)
+        elif kind == "regal":
+            self.raised.add(t.cell)
         self.tell("cell", t.cell, "work")
 
     def _group(self, kinds):
@@ -204,7 +252,7 @@ class Run:
         return old
 
     def _seen(self, text, t):
-        now = look(text, self.W, t.cell)
+        now = look(text, self.W, t.cell, self.rolls)
         now.alched = t.alched and now.rarity == "rare"
         return now
 
@@ -212,6 +260,7 @@ class Run:
         for cell, old in touched.items():
             self.things[cell] = old
         self.scan(list(touched), True)
+        self.sweeper.unread = 0
 
     def work(self):
         """(label, what to say)"""
@@ -238,23 +287,32 @@ class Run:
             self.tell("log", f"{old} tablet{'s have' if old != 1 else ' has'} fewer than {NEW} uses left. They are rolled like the others, but sell for less.")
 
     def sort(self):
-        """{"sell" / "bench" / "left": the tablets}. left: it isn't rolled to the end, because an orb is missing."""
-        out = {"sell": [], "bench": [], "left": []}
+        """{"sell" / "bench" / "left" / "ask": the tablets}. left: it isn't rolled to the end, because an orb is missing. ask: the player has to look at it himself (unsure)."""
+        out = {"sell": [], "bench": [], "left": [], "ask": []}
         for t in self._mine():
-            out["sell" if t.rarity != "normal" and self.good(t) else "left" if t.rarity == "normal" or t.rarity == "magic" and t.n < 2 else "bench"].append(t)
+            out["sell" if t.rarity != "normal" and self.good(t) else "left" if t.rarity == "normal" or t.rarity == "magic" and t.n < 2 else "ask" if self.unsure(t) else "bench"].append(t)
         return out
 
     def _end(self):
         got = self.sort()
-        for where, state in (("sell", "hit"), ("bench", "miss"), ("left", "sel")):
-            self.stats[where] = len(got[where])
+        for where, state in (("sell", "hit"), ("bench", "miss"), ("left", "sel"), ("ask", "sel")):
             for t in got[where]:
                 self.tell("cell", t.cell, state)
+        self.stats.update(sell=len(got["sell"]), bench=len(got["bench"]), left=len(got["left"]) + len(got["ask"]))
         self.stats["items"] = sum(len(x) for x in got.values())
         self.tell("stats", dict(self.stats))
         said = [f"{len(got['sell'])} to sell (green), {len(got['bench'])} for 3 to 1 (red)."]
         if got["left"]:
             said.append(f"{len(got['left'])} not finished.")
+        why = Counter(self.unsure(t) for t in got["ask"])
+        for k, words in (("price", "with an affix that has no price yet and no mark: mark it yourself, or look up prices"), ("read", "with a modifier the app can't tell for sure"),
+                         ("kind", "of a kind that no mark is for")):
+            if why[k]:
+                said.append(f"{why[k]} {words}.")
+        if got["ask"]:
+            said.append(f"Look at {'them' if len(got['ask']) != 1 else 'it'} yourself (blue on the grid).")
+        if self.lost:
+            said.append(f"{len(self.lost)} couldn't be read any more: look at {'them' if len(self.lost) != 1 else 'it'}, too.")
         hidden = sum(t.why == "not identified" for t in self.things.values())
         if hidden:
             said.append(f"{hidden} not identified: Doryani does that for free.")
@@ -281,21 +339,23 @@ class Run:
             return "NO TABLETS", "There is no tablet in the chosen cells that an orb can go on."
         blue = [t for t in mine if t.rarity == "magic" and t.n >= 2]
         good = [t for t in mine if t.rarity == "rare" and self.good(t)] + [t for t in blue if self.good(t)]
-        bad = [t for t in mine if t.rarity == "rare" and not self.good(t)] + [t for t in blue if not self.good(t)]
+        bad = [t for t in mine if (t.rarity == "rare" or t in blue) and not self.good(t) and not self.unsure(t)]
+        ask = [t for t in mine if (t.rarity == "rare" or t in blue) and self.unsure(t)]
         for spot in [s for kind in RO.TABLET for s in self.sweeper.stacks.get(kind, [])[:1]] + [self.cells[t.cell] for t in sorted(mine, key=lambda t: t.cell)[:3]]:
             self.hands.touch(spot)
-        self.stats.update(items=len(mine), sell=len(good), bench=len(bad))
+        self.stats.update(items=len(mine), sell=len(good), bench=len(bad), left=len(ask))
         self.tell("stats", dict(self.stats))
         for t in good + bad:
             self.tell("cell", t.cell, "hit" if t in good else "miss")
-        return "DRY RUN DONE", (f"{sum(t.rarity == 'normal' for t in mine)} white, {sum(t.rarity == 'magic' and t.n < 2 for t in mine)} with one modifier, {len(good)} good, {len(bad)} bad. "
-                                "Nothing was clicked.")
+        return "DRY RUN DONE", (f"{sum(t.rarity == 'normal' for t in mine)} white, {sum(t.rarity == 'magic' and t.n < 2 for t in mine)} with one modifier, {len(good)} good, {len(bad)} bad"
+                                + (f", {len(ask)} to look at yourself" if ask else "") + ". Nothing was clicked.")
 
 
 # ---------------------------------------------------------------- what the affixes ask for on the trade site
 USES = "pseudo.pseudo_number_of_uses_remaining"               # "# uses remaining (Tablets)": without it the cheapest ones are tablets with one use left
 CLEAR = 2                                                     # "want": at least this many times the price of a plain one
 DAY = 86400
+OLD = 3 * DAY                                                 # prices older than that mark nothing any more
 
 
 def _loose(text):
@@ -308,25 +368,22 @@ def _loose(text):
 
 
 def _site_words(index):
-    """{the words of a line: its ids on the trade site} and {id: everything the site calls it}, worked out once."""
+    """{the words of a line: its ids on the trade site}, worked out once."""
     if not hasattr(index, "tablet_words"):
-        same, names = {}, {}
+        same = {}
         for (kind, _t), entries in index.by.items():
             for e in entries if kind == "explicit" else ():
                 same.setdefault(_loose(e["text"]), []).append(e["id"])
-                names.setdefault(e["id"], []).append(e["text"])
-        index.tablet_words = same, names
+        index.tablet_words = same
     return index.tablet_words
 
 
 def site_ids(fam, index):
     """The trade site's ids for an affix, or []. More than one: it lists the same words twice, and the search takes either. Except for the Overseer Tablet's own Shrines, Strongboxes, Essences and
-    Spirits: the site knows theirs as "Areas with Powerful Map Bosses contain ...", so they don't get mixed up with those every tablet can have."""
+    Spirits (poe2_trade.OVERSEER): they don't get mixed up with those every tablet can have."""
     line = fam["tiers"][0]["text"].split(" / ")[0]
-    same, names = _site_words(index)
-    ids = list(dict.fromkeys((index.find_all(line) or index.other_words(line)[0]) + same.get(_loose(line), [])))
-    boss = [i for i in ids if any("Powerful Map Boss" in t for t in names.get(i, ()))]
-    return (boss if fam["key"].split("|")[1].startswith("MapBossAdditional") else [i for i in ids if i not in boss]) or ids
+    ids = list(dict.fromkeys((index.find_all(line) or index.other_words(line)[0]) + _site_words(index).get(_loose(line), [])))
+    return index.whose(ids, fam["key"].split("|")[1].startswith("MapBossAdditional"))
 
 
 def price_query(index, fam=None, base=""):
@@ -372,7 +429,13 @@ def suggest(low, sellers, plain, limit, fixed=False):
 
 
 def _number(x):
-    return x if isinstance(x, (int, float)) and not isinstance(x, bool) else None
+    """x, or None when it is no number anybody could mean (a damaged file: NaN, or one with hundreds of digits)."""
+    return x if isinstance(x, (int, float)) and not isinstance(x, bool) and 0 <= x < 1e12 else None
+
+
+def fresh(book, now):
+    """The price list without what is older than three days."""
+    return dict(book, **{part: {k: r for k, r in book[part].items() if now - (_number(r.get("at")) or 0) < OLD} for part in ("affixes", "plain")})
 
 
 def _known(r):
@@ -403,12 +466,12 @@ def suggestions(book, W, pool, limit):
     return out
 
 
-def use_suggestions(marks, suggested):
-    """The marks with the suggestions in them. What the player marked himself stays."""
-    out = {k: list(m) for k, m in marks.items()}
-    for key, mark in suggested.items():
-        if out.get(key, ["", "app"])[1] != "me":
-            out[key] = [mark, "app"]
+def use_suggestions(marks, suggested, every=()):
+    """The marks with the suggestions in them. What the player marked himself stays. every: all affixes. One without a price that says something is "open", not dead: a rare affix has few sellers."""
+    out = {k: list(m) for k, m in marks.items() if m[1] == "me"}
+    for key in dict.fromkeys(list(every) + list(suggested)):
+        if key not in out:
+            out[key] = [suggested.get(key, "open"), "app"]
     return out
 
 
@@ -431,7 +494,8 @@ def load_book(path):
     try:
         with open(path, encoding="utf-8") as f:
             d = json.load(f)
-        return {"league": str(d.get("league") or ""), **{part: {k: r for k, r in (d.get(part) if isinstance(d.get(part), dict) else {}).items() if isinstance(r, dict)} for part in ("affixes", "plain")}}
+        return {"league": str(d.get("league") or ""), **{part: {k: dict(r, low=_number(r.get("low")), n=_number(r.get("n")) or 0, at=_number(r.get("at")) or 0)
+                                                               for k, r in (d.get(part) if isinstance(d.get(part), dict) else {}).items() if isinstance(r, dict)} for part in ("affixes", "plain")}}
     except (OSError, ValueError, AttributeError, RecursionError):
         return empty
 

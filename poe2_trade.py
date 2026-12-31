@@ -86,16 +86,20 @@ def parse_stats(raw):
     return {"entries": out}
 
 
+OVERSEER = ("of compartments", "of worship", "of crystals", "of wisps")        # an Overseer Tablet's own Strongboxes, Shrines, Essences and Spirits, by the name in front of them
+
+
 class StatIndex:
     def __init__(self, data):
         self.by = {}                              # (type, template) -> [entries]
         for e in data.get("entries", []):
             self.by.setdefault((e["type"], _norm(e["text"])), []).append(e)
+        self.overseer = {e["id"] for e in data.get("entries", []) if "Powerful Map Boss" in e["text"]}          # how the site knows them: "Areas with Powerful Map Bosses contain ..."
         self._more_than_one()
 
     def _more_than_one(self):
         """A tablet's "Map contains an additional Strongbox" and "... # additional Strongboxes" are two stats on the site, and which one a tablet has doesn't show in its words: the one in the singular is
-        the Overseer Tablet's own (17.8 Chaos on 30 Dec 2026, the other 0.1). So both of them stand for both, and a search takes either."""
+        the Overseer Tablet's own (17.8 Chaos on 30 Dec 2026, the other 0.1). So both of them stand for both, and a search takes either, or the right one when the item says which it is (whose)."""
         one, more = _norm("Map contains an additional "), _norm("Map contains # additional ")
         for (kind, t), entries in list(self.by.items()):
             if t.startswith(one):
@@ -103,6 +107,10 @@ class StatIndex:
                 if other:
                     both = entries + [e for e in self.by[(kind, other)] if e["id"] not in {x["id"] for x in entries}]
                     self.by[(kind, t)] = self.by[(kind, other)] = both
+
+    def whose(self, ids, own):
+        """Of these ids those of the Overseer Tablet's own modifier (own), or those every tablet can have. All of them when that leaves none."""
+        return [i for i in ids if (i in self.overseer) == bool(own)] or list(ids)
 
     def find_all(self, line, kind="explicit", local=False):
         """Every filter id that can stand for one mod line ([] if none). local: what own_lines() says, or True: prefer
@@ -140,13 +148,15 @@ def line_value(line):
     return sum(nums[:2]) / len(nums[:2]) if len(nums) >= 2 and " to " in t else nums[0]
 
 
-def _asked(lines, index, local):
+def _asked(lines, index, local, named=None):
     """({(ids, kind): the lines that are this stat there}, the ones the site doesn't know) for [(line, kind)]. A stat on two mods is one line there, with the sum, and that is what it compares;
-    a fractured, desecrated or crafted one is a line of its own (771 real listings, 25 Dec 2026)."""
+    a fractured, desecrated or crafted one is a line of its own (771 real listings, 25 Dec 2026). named: {line: the name in front of its modifier} of a tablet."""
     asked, unknown = {}, []
     for line, kind in lines:
         kind = "fractured" if "(fractured)" in line.lower() else kind
         ids = tuple(index.find_all(line, kind, local))
+        if named and line in named:
+            ids = tuple(index.whose(ids, named[line] in OVERSEER))
         if ids:
             asked.setdefault((ids, kind), []).append(line)
         else:
@@ -202,7 +212,7 @@ def build_query(text, index, pct=90, category_weapon=False, own_base=False):
             s = re.sub(r"\s*\(enchant\)\s*$", "", s, flags=re.I)
             if s not in have:
                 lines.append((s, "enchant"))
-    asked, skipped = _asked(lines, index, local)
+    asked, skipped = _asked(lines, index, local, {l: (b["name"] or "").strip().lower() for b in info.get("blocks") or [] for l in b["lines"]} if info.get("item_class") == "Tablet" else None)
     for (ids, kind), same in asked.items():
         v, digits = _total(same)
         ranges, pct_ = re.findall(r"\((-?[\d.]+)-[\d.]+\)", same[0]), pct

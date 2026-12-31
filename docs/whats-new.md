@@ -4,7 +4,8 @@
 - **It rolls a whole tab for you:** every tablet gets its Transmutation first, then every tablet its Augmentation. It never swaps back and forth between orbs, and it's quick: 20 orbs took 10 seconds in our test.
 - **You say which affixes are good:** "Always keep" for one that sells alone, "Want" for one that needs a second good one beside it. All 86 tablet modifiers are there, sorted by the 8 kinds of tablet.
 - **You decide what happens then:** a Regal on the good ones, an Exalted Orb on top, an Alchemy for the bad ones, or leave them for 3 to 1. At the end the ones to sell are green on the grid, the rest is red.
-- **Not sure what sells?** "Look up prices" asks the trade site what tablets with each affix cost, and "Mark by price" sets your marks by that. The ones only your kind of tablet has come first, in about half a minute. All 86 take about an hour and a half in the background.
+- **Not sure what sells?** "Look up prices" asks the trade site what tablets with each affix cost, and "Mark by price" sets your marks by that. For most kinds the ones only that kind has are there in half a minute. All 86 take about an hour and three quarters in the background.
+- **When it can't tell, it leaves the tablet alone:** one with an affix that has no price yet gets no Alchemy. You find it blue on the grid.
 - **Good to know:** a Regal, Exalted Orb or Alchemy on a tablet needs a passive on your Atlas tree. Without it the game takes none, you lose nothing, and the app says which passives they are. These three steps were only tried with a stand-in for the game so far, so start with a few tablets.
 - Tablets are gone from the Waystone roller. It only rolls waystones now.
 

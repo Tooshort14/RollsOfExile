@@ -96,7 +96,7 @@ A mod type whose best tier for this item level is below the floor still rolls at
 - Omen of Chance: the next one doesn't destroy the item. Omen of the Ancients: a random unique of the same item class, whatever the item level.
 - Which uniques a base has: Path of Building's list (`data/PoE2_set_data.json`, "b" the base, "s" the boss it drops from).
 
-### Tablets (poe2wiki.net "Precursor Tablet", exiledbench.com and exitlag.com tablet guides, read 30 Dec 2026; the steps from the owner and a friend of his)
+### Tablets (poe2wiki.net "Precursor Tablet", exiledbench.com and exitlag.com tablet guides, read 30 Dec 2026; the steps from the owner and another player)
 - A blue one has 1 prefix and 1 suffix, a rare one 2 and 2. Every kind can have the same 13 prefixes and 11 suffixes; of its own it has more suffixes: Expedition 13, Abyss, Delirium and Ritual 9, Overseer 8,
   Breach and Temple 7, Irradiated none. 86 different ones. All of them need item level 1 only. Compared one by one with poe2db's eight pages on 30 Dec 2026: the same modifiers, the same numbers. No roll weights are known.
 - The Overseer Tablet can have two Strongbox modifiers: "an additional Strongbox" like every tablet, and its own "(1-2) additional Strongboxes". The same with Shrines, and its own Essences and Azmeri Spirits.
@@ -105,6 +105,7 @@ A mod type whose best tier for this item level is below the floor still rolls at
 - Rare tablets and the 3rd and 4th modifier need the Atlas passives Reverse Transcription and Partial Translation (each: "Your Tablets may be upgraded to Rare and have +1 Maximum Modifier", poe2wiki.net "Tablet",
   read 30 Dec 2026). With one of them a Regal works and an Exalted Orb then doesn't. With neither, the game takes no Regal and no Alchemy: "Failed to apply item: You must unlock an Atlas Passive Skill to use this item
   on a Tablet." The orb isn't used up (in the game, 30 Dec 2026). Not tried in the game: what an Alchemy gives with only one of the two.
+- A roll of 1 is written in the singular and without its range: "Favours can be rerolled an additional time" for "(1-3) additional times" (the game's stat files, 30 Dec 2026). `TB.affix` reads both.
 - A new tablet has 10 uses. The trade site has a filter for it, "# uses remaining (Tablets)": without it the cheapest ones have one use left.
 
 ## Omens (game text: "your next ... will ...")

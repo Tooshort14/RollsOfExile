@@ -18,7 +18,14 @@ W = TL.MapMods(json.load(open(os.path.join(ROOT, "data", "PoE2_mod_extra.json"),
 POOL = AX.ModPool()
 rng = random.Random(3)
 ROWS = {t["id"]: t for f in W.fams for t in f["tiers"]}
-def rolled(text): return re.sub(r"\((\d+)-(\d+)\)", lambda m: f"{m.group(1)}({m.group(0)[1:-1]})", text)
+ONE = {"times": "time", "Sentries": "Sentry", "Strongboxes": "Strongbox", "Relics": "Relic", "Monsters": "Monster", "Spirits": "Spirit", "Essences": "Essence", "Shrines": "Shrine"}
+def rolled(text, n=None):
+    """n: the roll of the first number, else its lowest. A roll of 1 stands there in the singular, without its range: "an additional time", "a buried Strongbox" (the trade site's words)."""
+    m = re.search(r"\(1-\d\) (additional |Additional |buried |unearthed |)([A-Z]?\w+)( Monsters| Spirits| Relics| Sentries)?", text)
+    if m and n in (None, 1):
+        last = m.group(3).strip() if m.group(3) else m.group(2); before = m.group(1) + (m.group(2) + " " if m.group(3) else "")
+        return text.replace(m.group(0), ("an " if before[:1].lower() in "au" and before else "a ") + before + ONE.get(last, last))
+    return re.sub(r"\((\d+)-(\d+)\)", lambda m: f"{n or m.group(1)}({m.group(0)[1:-1]})", text, count=0 if n is None else 1)
 class Tab:
     """A tablet of the fake game."""
     def __init__(s, base="Ritual Tablet", rarity="Normal", mods=(), uses=10, extra=""): s.base, s.rarity, s.mods, s.uses, s.extra = base, rarity, list(mods), uses, extra
@@ -120,6 +127,17 @@ for text, base, n, why in ((next(x for x in real if "Challenger's Irradiated Tab
 check(TB.TYPES == sorted(POOL.data["Tablet"]) and len(TB.TYPES) == 8, TB.TYPES)
 check(len(TB.can_roll(W, POOL, "Ritual Tablet")) == 33 and omens in TB.can_roll(W, POOL, "Ritual Tablet") and omens not in TB.can_roll(W, POOL, "Breach Tablet"), "the affixes of a kind of tablet")
 
+# every affix is found on every kind of tablet that has it, also with a roll of 1, whose words are others ("an additional time" for "(1-3) additional times"), and the Overseer Tablet's own Strongboxes and
+# Shrines aren't taken for those every tablet can have: at 1 only the name in front of them tells them apart
+ROLLS = {b: set(TB.can_roll(W, POOL, b)) for b in TB.TYPES}
+for base, keys in ROLLS.items():
+    for k in keys:
+        for n in (None, 1, 2, 3):
+            tab = Tab(base, "Magic", [ID(k)]); text = tab.text().replace(rolled(ROWS[ID(k)]["text"]), rolled(ROWS[ID(k)]["text"], n)); t = TB.look(text, W, (0, 0), ROLLS)
+            check(t.have == [k] and t.n == 1, (base, k, n, t.have, text))
+check("an additional time" in Tab("Ritual Tablet", "Magic", [ID(reroll)]).text(), Tab("Ritual Tablet", "Magic", [ID(reroll)]).text())
+t = TB.look(blue(gold, omens).text().replace("Omens", "Somethings").replace("of Obsession", "of Nothing").replace(ROWS[ID(omens)]["name"], "of Nothing"), W, (0, 0), ROLLS); check((t.n, t.have) == (2, [gold]), ("one it doesn't know", t.n, t.have))
+
 # ---------------------------------------------------------------- the marks: one "always keep" is enough, else enough "want" (the owner's friend, 30 Dec 2026)
 marks = {omens: "keep", gold: "want", rares: "want"}
 for keys, need, keep in (((gold, rares), 2, True), ((gold, sooner), 2, False), ((gold, sooner), 1, True), ((omens, sooner), 2, True), ((omens,), 2, True), ((sooner, reroll), 1, False), ((gold, rares, sooner, reroll), 3, False), ((), 1, False)):
@@ -200,6 +218,28 @@ real_game, Game = Game, Watch
 for seed in range(40):
     rng.seed(seed); play([rng.choice((Tab, lambda: blue(gold), lambda: blue(gold, sooner), lambda: blue(sooner), lambda: None))() for _ in range(24)], miss={rng.randint(1, 60) for _ in range(rng.randint(0, 8))}, hold=seed % 3 > 0)
 Game = real_game
+# what the app can't judge gets no Alchemy and isn't for three to one: a modifier it can't read, one without a price, a kind that no mark is for (found by the check before 0.31.0: a reroll that rolled 1, worth 131 Chaos, got an
+# Alchemy, because the game writes "an additional time" then)
+some = {reroll: ["keep", "app"], gold: ["dead", "app"], rares: ["dead", "app"], sooner: ["open", "app"], omens: ["dead", "app"]}; judge = dict(marks=some, opts=dict(regal=False, rolls=ROLLS, need=2, need_rare=2))
+out, g, h, heard, run = play([blue(gold, reroll)], **judge); check(not g.order and run.stats["sell"] == 1 and out[1].startswith("1 to sell"), (out, g.order))
+out, g, h, heard, run = play([blue(gold, sooner), blue(gold, omens)], **judge); check(g.order == ["alch"] and len(g.items[XY(2)[(0, 0)]].mods) == 2 and run.stats["left"] >= 1 and "no price yet" in out[1] and heard.cells[(0, 0)] == "sel", (out, g.order))
+class Odd(Tab):
+    def text(s): return super().text().replace("Gold found", "Something New found").replace(ROWS[ID(gold)]["name"], "Unheard-of")
+odd = Odd(rarity="Magic", mods=[ID(gold), ID(omens)]); out, g, h, heard, run = play([odd], **judge); check(not g.order and "can't tell for sure" in out[1] and run.stats["bench"] == 0, (out, g.order))
+out, g, h, heard, run = play([Tab("Expedition Tablet") for _ in range(5)], **judge); check(g.order.count("alch") == 0 and g.order.count("aug") == 5 and "no mark is for" in out[1] and run.stats["bench"] == 0, (out, g.order))
+out, g, h, heard, run = play([blue(gold, sooner), blue(gold, omens)], dry=True, **judge); check("1 bad, 1 to look at yourself" in out[1], out)
+# marked by hand without any prices: what has no mark is Dead, as the list shows it
+out, g, h, heard, run = play([blue(gold, sooner)], marks={omens: ["keep", "me"]}, opts=dict(regal=False, rolls=ROLLS)); check(g.order == ["alch"], (out, g.order))
+# one good affix is enough for a blue tablet, two for one after an Alchemy: a good blue one stays good after its Regal and its Exalted Orb
+out, g, h, heard, run = play([blue(gold, omens) for _ in range(10)], marks={gold: ["want", "me"]}, opts=dict(need=1, need_rare=2, rolls=ROLLS))
+check(g.order.count("exalt") == 10 and (run.stats["sell"], run.stats["bench"]) == (10, 0), (out, run.stats))
+# a tablet is never gone: a cell that looks empty after an orb is read again, and one that stays unreadable is told
+class Blink(Hands):
+    bad = 0
+    def copy(s, spot, sure=False): return "" if s.g.lefts and s.bad == (2 if sure else 1) or s.g.lefts and s.bad == 2 else super().copy(spot, sure)
+real_hands, Hands, Blink.bad = Hands, Blink, 1
+out, g, h, heard, run = play([Tab() for _ in range(3)], opts=dict(rolls=ROLLS)); check(sum(run.stats[k] for k in ("sell", "bench", "left")) == 3 and not run.lost, (out, run.stats))
+Hands = real_hands
 # without the Atlas passives the game takes no Regal: that is said once, nothing is lost, and the rest goes on
 out, g, h, heard, run = play([blue(gold, rares) for _ in range(12)] + [Tab() for _ in range(6)], passives=False)
 check("regal" not in g.order and "Atlas" in out[1] and all(t.rarity == "Magic" for t in g.items.values()) and run.stats["sell"] >= 12, (out, g.order))
@@ -251,7 +291,9 @@ check(TB.suggestions(low_, W, POOL, 20).get(reroll) == "want" and TB.suggestions
 check(TB.suggestions(low_, W, POOL, 20).get(reroll) == "dead", "one seller says nothing about the kind, either"); low_["plain"] = {}
 check(reroll not in TB.suggestions(low_, W, POOL, 20), "without a price for the kind there is no mark")
 mine = {gold: ["want", "me"], omens: ["dead", "me"], reroll: ["keep", "app"], rares: ["want", "app"]}
-new = TB.use_suggestions(mine, got); check(new == {gold: ["want", "me"], omens: ["dead", "me"], reroll: ["want", "app"], rares: ["want", "app"]}, ("his own marks stay as they are", new))
+new = TB.use_suggestions(mine, got, [gold, omens, reroll, rares, sooner]); check(new == {gold: ["want", "me"], omens: ["dead", "me"], reroll: ["want", "app"], rares: ["open", "app"], sooner: ["open", "app"]}, ("his own marks stay as they are, and no price is no mark, not Dead", new))
+check(TB.mark_of(new, sooner) == "open" and TB.mark_of(new, "x") == "dead" and not TB.verdict((sooner, rares), new, 1).keep, "open is neither good nor bad")
+aged = json.loads(json.dumps(book)); aged["affixes"][gold]["at"] = now - 4 * 86400; check(set(TB.fresh(aged, now)["affixes"]) == set(book["affixes"]) - {gold} and not TB.fresh(aged, now + 9 * 86400)["plain"], "prices older than three days mark nothing")
 todo = TB.to_ask(book, W, POOL, "X", now + 3600, "Ritual Tablet"); check(omens not in [k for _w, k in todo] and ("affix", sooner) in todo and ("plain", "Ritual Tablet") not in todo and len(todo) == 82, len(todo))
 check(len(TB.to_ask(book, W, POOL, "X", now + 90000, "Ritual Tablet")) == 94 == len(TB.to_ask(book, W, POOL, "Y", now + 3600, "Ritual Tablet")) == len(TB.to_ask({}, W, POOL, "X", now, "Ritual Tablet")), "asked again after a day, and in another league")
 # first what only the kind on the page has, then what every tablet can have (suffixes before prefixes), so that after 34 answers its list is whole; then the other kinds
