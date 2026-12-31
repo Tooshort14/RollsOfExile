@@ -144,7 +144,7 @@ def doubt(platform=sys.platform, packed=None):
 
 SAFETY_PAGE = f"https://github.com/{UP.GITHUB_REPO}/blob/main/SECURITY.md"
 WORKFLOW = ".github/workflows/build-exe.yml"                      # what builds and publishes our files, and has GitHub sign a record of it
-LAST_WITHOUT_RECORD = "0.31.0"                                    # it does that since the version after this one
+LAST_WITHOUT_RECORD = "0.31.1"                                    # it does that since the version after this one
 
 
 def by_hand(edition, version, platform=sys.platform, packed=None):

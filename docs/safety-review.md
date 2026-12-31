@@ -1,6 +1,6 @@
 # Safety review of Rolls of Exile [fill in: the version, only the number]
 
-**This is the empty form: no version has a review here yet.** Versions up to 0.31.0 came out without one. From the next version on, this page is written anew for
+**This is the empty form: no version has a review here yet.** Versions up to 0.31.1 came out without one. From the next version on, this page is written anew for
 each version, and the release isn't built without it.
 
 - **Commits:** [fill in: v(last released)...v(this one), with the link https://github.com/Tooshort14/RollsOfExile/compare/...]

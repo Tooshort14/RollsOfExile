@@ -60,13 +60,13 @@ We can't promise that nothing bad can ever happen. Nobody can. That's why everyt
 2. Type `Get-FileHash` and a space. Drag the file you downloaded from its folder into that window and press Enter. (Without PowerShell: `certutil -hashfile FILE SHA256`.)
 3. Compare the long number with the one on the release page. Capital letters don't matter. One other letter or number, and it isn't our file: delete it.
 
-**2. Check where it was built.** Every version after 0.31.0 has a signed record on GitHub that says from which code and by which workflow each exe and zip was built. With
+**2. Check where it was built.** Every version after 0.31.1 has a signed record on GitHub that says from which code and by which workflow each exe and zip was built. With
 [GitHub's own tool](https://cli.github.com), in the folder of the file: `gh attestation verify RollsOfExile.exe -R Tooshort14/RollsOfExile`
 
 **3. Ask the app.** **Is it safe?** > **Check my copy** does the first step for you and looks if GitHub has such a record (for the exe; it doesn't check the signature).
 A fake app could show anything there, so when in doubt use the first two.
 
-**What we check before a version goes out**, since the version after 0.31.0: nothing is published unless Windows Defender calls every file clean, and an AI agent that didn't write
+**What we check before a version goes out**, since the version after 0.31.1: nothing is published unless Windows Defender calls every file clean, and an AI agent that didn't write
 the changes looks over them. What it found is in [docs/safety-review.md](docs/safety-review.md). That isn't an independent audit by a person.
 Before that the scan didn't stop a release: 0.31.0 came out without a result because Defender wasn't running on the build machine, and 0.15.0's page said "threat found" where it hadn't scanned at all.
 

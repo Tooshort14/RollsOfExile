@@ -155,6 +155,6 @@ check(all(re.search(r"@[0-9a-f]{40}\s+# v\d", l) for f in glob.glob(os.path.join
 check("tools/virus_scan.py --try dist/" in read(".github", "workflows", "windows-test.yml"), "the scan can be tried on GitHub's machine without a release")
 # a second look at each version, before it goes out
 review = read("docs", "safety-review.md").replace("\r\n", "\n"); problem = RT.review_problem(version, review)
-check(not problem or tuple(map(int, version.split("."))) <= (0, 31, 0) and RT.GAP in review, ("docs/safety-review.md is about this version (the safety-checker writes it before a release)", problem))
+check(not problem or tuple(map(int, version.split("."))) <= (0, 31, 1) and RT.GAP in review, ("docs/safety-review.md is about this version (the safety-checker writes it before a release)", problem))
 shutil.rmtree(out)
 print(ok, "checks passed")

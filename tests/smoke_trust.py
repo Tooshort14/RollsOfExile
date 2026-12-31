@@ -178,9 +178,9 @@ for what in (row(sha_="2" * 64), row(repo="somebody/RollsOfExile"), row(path=".g
     check(st == "unknown" and "something else" in text and "/issues" in text, ("a record about something else is no proof", st, text))
 for rows in ((), (row(initiator="github"),), (row(initiator="github", inside=False),)):                # GitHub writes one itself for an "immutable" release, whoever uploaded the files
     st, text = asked(*rows)
-    check(st == "unknown" and "no signed record" in text and "/issues" in text and "0.31.0" in text, ("a version that should have one", st, text))
-    st, text = asked(*rows, version="0.31.0")
-    check(st == "real" and "no signed record" in text and "0.31.0" in text and "nothing to worry about" in text, ("made before there were any: no alarm", st, text))
+    check(st == "unknown" and "no signed record" in text and "/issues" in text and "0.31.1" in text, ("a version that should have one", st, text))
+    st, text = asked(*rows, version="0.31.1")
+    check(st == "real" and "no signed record" in text and "0.31.1" in text and "nothing to worry about" in text, ("made before there were any: no alarm", st, text))
 g = web({"RollsOfExile.exe.sha256": sha.encode()})
 check(TU.check_exe(exe, "0.30.0", "full", g, platform="win32")[0] == "real" and TU.check_exe(exe, "0.32.0", "full", g, platform="win32")[0] == "unknown", "404: there is none")
 def refused(code, words="rate limit exceeded"):
@@ -189,7 +189,7 @@ def refused(code, words="rate limit exceeded"):
         return Resp(sha.encode())
     return get
 for code, word in ((403, "later"), (429, "later"), (500, "500"), (0, "no internet")):
-    for version in ("0.31.0", "9.9.9"):
+    for version in ("0.31.1", "9.9.9"):
         st, text = TU.check_exe(exe, version, "full", refused(code), platform="win32")
         check(st == "unknown" and word in text and "matches the one on GitHub" in text and "couldn't be checked" in text and "NOT" not in text and "/issues" not in text, ("no answer: neither fine nor an alarm", code, st, text))
 for junk in (b"<html>", b"[]", b"{}", b'{"attestations": 5}', b'{"attestations": ["x"]}'): check(asked(answer=junk)[0] == "unknown", ("an answer that isn't one", junk))

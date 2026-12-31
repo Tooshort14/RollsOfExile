@@ -32,7 +32,7 @@ There are two editions, both completely free. Pick one:
 
 **Is it safe?** Both editions have a page that says what the app does, which websites it contacts and what it tells them, and
 that checks your copy against the files on GitHub. There is no login, and it never reads the game's memory. The Safe download
-doesn't contain the part that clicks. Each file on the release page has its SHA-256 number next to it. Since the version after 0.31.0
+doesn't contain the part that clicks. Each file on the release page has its SHA-256 number next to it. Since the version after 0.31.1
 nothing is published unless Windows Defender calls it clean, and each exe and zip has a signed record of where it was built.
 **[What it can do on your PC, how to check a download, and how to report a problem](SECURITY.md)**
 
@@ -66,7 +66,7 @@ themselves; they are identical (same SHA-256). New downloads: take the RollsOfEx
   A hit shows a luck card (how lucky it was against the estimate) to copy to Discord.
 - **Transmute & Augment**: crafts magic bases in your inventory, a stash tab or a quad tab.
 - **Craft planner**: pick the stats you want and get the craft step by step: the cheapest, safest and simplest
-  routes with chances and costs (estimates). The **live helper** reads your item once each time you press F6
+  routes with chances and costs (estimates). It also looks on the trade site for half-done items that get you there cheaper than white bases. The **live helper** reads your item once each time you press F6
   and tells you the next orb. **Safe edition:** Ctrl+Alt+C is enough. It says the result out loud ("No.", "Got maximum
   Life, tier 1.", "Stop, that's it."), and when you copy the orb or omen you're about to use, it says whether it's the
   right one. **Copy search text** gives you a text for your stash's search box: the item then lights up in the game when

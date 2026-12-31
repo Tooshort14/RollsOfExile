@@ -170,6 +170,8 @@ def _craft(full, copy):
              f"and it took {e['bases'][0]} to {e['bases'][1]} bases for one finished pair. These are estimates, and your numbers will be different."),
         step("Now click \"Check the trade site\": the app looks up what a finished pair costs. The line above the cards then says what to do. \"Not worth crafting: buy it\"? Then crafting one to sell can't pay: the buyer sees the "
              "same offer. Take other stats, or just buy it."),
+        text("Below the cards, \"Start from a better item\" shows items on sale now that already have some of your stats. Often you need far fewer of those than white bases, and the whole craft costs less. "
+             "When one kind is cheaper, the cards and the steps use it by themselves."),
         head("The steps, and why they are in this order"),
         bullet("Buy white bases. The item level decides which tiers can roll: 35% movement speed needs item level 82, 30% needs 65. Bases with a high level cost much more, so only buy the level you need."),
         bullet("Orb of Transmutation: the white base turns blue with one stat. Is it any one of yours? Go on. If not, take the next base."),

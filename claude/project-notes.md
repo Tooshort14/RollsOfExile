@@ -334,11 +334,11 @@ Owner asleep; asked for features 1,2,3,4,5,7,8,9,10,11,12,13,14,16,17,18,19,20,2
 - Live base prices (`App._g_trade_bases`): trade queries use status "securable" (instant buyout; "online" finds
   almost nothing because merchant tabs are offline). Lookups: white at the chosen item level, white at
   `GD.needed_ilvl` (same odds, cheaper wins), white at `GD.lowest_ilvl` (worse odds; if under half the price a full
-  route is worked out on those bases = card L, `R["lowil"]`), magic base with the hardest stat (card D). The value
+  route is worked out on those bases = card L, `R["lowil"]`). Magic and rare bases that have some of the stats: see "Start from a better item". The value
   the lookup fills in is kept in setting g_base_auto so it is refreshed, never treated as typed.
   `_g_best_key` = cheapest of A/D/L (essence card excluded: it may accept a lower tier); picked first, marked.
 - Careful with the trade site: more than 30 requests in 10 minutes lock the address out (see "The trade site's hidden limit").
-  Find routes asks at most 4 questions (8 requests), and nothing twice within ten minutes. The white base's price only counts when every question it depends on was
+  Find routes asks at most 3 questions (6 requests) and "Start from a better item" 5 (10, 12 when the site refuses the large ones), and no price twice within ten minutes. The white base's price only counts when every question it depends on was
   answered: 500 ex at item level 82 says nothing when the level that is enough wasn't asked (it was used as the price until 25 Dec 2026).
 - Picker: base menu picks on press; the stat table now needs press+release on the same row (was a click-through).
   `_keeps` keeps Well/essence stats on a base change. Tooltips don't show when something covers their widget.
@@ -918,7 +918,7 @@ PoE2_base_stats.json). One gap is left on purpose: Pick stats on Chaos spam know
   yes). Full says that it clicks and shows no count (owner's pick). "Check my copy": the exe by its .sha256, the script
   version file by file against the release's zip.
 - **The signed record in "Check my copy"** (30 Dec 2026, local): an exe that fits its release is also looked up in GitHub's list of signed build records (`TU._record`, api.github.com/repos/.../attestations/sha256:...?predicate_type=provenance,
-  no login, 60 questions an hour). `LAST_WITHOUT_RECORD` = 0.31.0: up to there none is no alarm, after it that's odd and orange. No answer is "couldn't be checked", never fine. The app doesn't check the signature and says so.
+  no login, 60 questions an hour). `LAST_WITHOUT_RECORD` = 0.31.1: up to there none is no alarm, after it that's odd and orange. No answer is "couldn't be checked", never fine. The app doesn't check the signature and says so.
   Since July 2026 the answer has `bundle: null` and only an address on another site: the app doesn't go there, so it mostly sees *that* there is a record, not what it says. The filter `provenance` and `initiator: user` matter:
   with immutable releases GitHub writes a record of its own for every release, whoever uploaded the files. The answer's form is from the documentation; no real one was seen, there was none yet.
 - **SECURITY.md** (30 Dec 2026, local): the same for people without the app. Its table of websites is `SITES` word for word, and tests/smoke_trust.py also pins what the page says about the screen, the keys and updates.
@@ -1635,3 +1635,15 @@ and 16 Strength and 56 Dexterity, which the build file doesn't say anywhere.
 What a search costs: 10, +5 for the base's name, +5 if there are filters and 5 for each group and each filter, +5 if there are stats and 5 for each group and each stat, +5 for a group with a value (`TR.cost`,
 checked against his logged-in browser: 120/95/90/110/65). `TR.slims` makes smaller questions and the app checks the listings itself (`_find`), at most two pages. A ring or amulet is never priced by one base:
 246 ex on Sapphire Rings, 52 on any ring. The Upgrades page needs larger ones: it says so and opens the search in the browser. The same in the released 0.29.1.
+
+**Start from a better item** (30 Dec 2026, the owner's first pick of 26 ideas; `poe2_starts.py`, tests/smoke_starts.py, smoke_start_page.py, window_start_page.py; box under the cards on the Craft planner).
+- What it's from: his helmet and body armour of that day went several times cheaper from a blue one with two of the stats and from a rare with all but one. The planner only knew white bases and blue ones
+  with the one hardest stat (that question is gone).
+- **Kinds beat single items.** One better item saves only 10 to 17%, because after it goes wrong the player is back at white bases. A kind that is for sale again and again saves half and more. Measured on real
+  listings, average cost in Exalted Orbs: Ancestral Tiara with five stats: white 388, blue with the hardest stat 247 (the app until 0.31), blue with Energy Shield and Intelligence 128 (288 for sale, 3 each, about 4
+  needed instead of 36), rare with three stats and two open suffixes 137. Amethyst Ring with three stats: white 111, rare with Fire and Cold Resistance and an open prefix 52, one single blue one for 3: 4 in all.
+- How: `questions` takes the calculation's own value of each half-done item (2 blue, 3 rare questions), `Reader` reads a listing's modifiers (one it can't place: the listing is left out), `find` calculates the way from
+  the three kinds that look best (three side by side: with two it once picked the wrong ones) and holds single ones against the best kind. Every cost is played. A kind needs 3 offers that are any good, as many for
+  sale as the craft needs, and has to save 10%. The best kind becomes `R["part"]`, so cards, steps and live helper need nothing new.
+- It looks by itself after "Find routes" when 12 requests are free, else there is a button.
+- Not tried: buying one and crafting it in the game with the app's steps.
