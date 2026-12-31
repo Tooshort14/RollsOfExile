@@ -11496,7 +11496,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         return f"{n:,.0f} {coin}" if n >= 10 or round(n, 1) == round(n) else f"{n:,.1f} {coin}"
 
     # ---------- Tablets ----------
-    TB_COLS = (("affix", "Affix", 300), ("price", "Asking", 76), ("n", "Sellers", 60), ("keep", "Always keep", 104), ("want", "Want", 70), ("dead", "Dead", 70))
+    TB_COLS = (("affix", "Affix", 300), ("price", "Asking", 134), ("n", "Sellers", 60), ("keep", "Always keep", 104), ("want", "Want", 70), ("dead", "Dead", 70))
 
     def _build_tb_tab(self):
         root = self._tab("Tablets")
@@ -11639,7 +11639,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             return "no search", ""
         n = r.get("n") if isinstance(r.get("n"), int) else 0
         low = r.get("low")
-        return ("unknown" if not isinstance(low, (int, float)) or n < TR.MIN_SELLERS else "~" + self._price_words(low)), str(n)
+        days = int((time.time() - (r.get("at") or 0)) / TB.DAY)
+        return ("unknown" if not isinstance(low, (int, float)) or n < TR.MIN_SELLERS else "~" + self._price_words(low) + (f" ({days} d)" if days > 1 else "")), str(n)
 
     def _tb_fill(self):
         """The affixes of the chosen kind of tablet, those that ask the most first."""
@@ -11693,7 +11694,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         self.worker.start()
 
     def _tb_run(self, cfg):
-        q, run, result = self.q, None, ("ERROR", RED, "")
+        q, run, result, early = self.q, None, ("ERROR", RED, ""), True
         self._orb_left, self._told_out = {}, set()
 
         def tell(kind, *what):
@@ -11715,6 +11716,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 q.put(("log", f"No {' and no '.join(missing)} in the cells you ticked: what needs them is left out.", ACCENT))
             run = TB.Run(hands, self.mapmods["Tablet"], cfg["cells"], stacks, cfg["marks"], cfg["opts"], tell)
             label, detail = (run.rehearse if cfg["dry_run"] else run.work)()
+            early = False
             result = (label, RED if label == "NO TABLETS" else GREEN if run.stats["sell"] else ACCENT, detail)
         except Exception as e:
             used, more = sum(run.stats[k] for k in RO.TABLET) if run else 0, run.sweeper.unread if run else 0
@@ -11722,7 +11724,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         finally:
             result = self._hand_free(result)
             self._waits_note(cfg)
-            q.put(("tb_stats", dict(run.stats, unread=run.sweeper.unread) if run else {}))
+            q.put(("tb_stats", dict(run.stats, unread=run.sweeper.unread, early=early) if run else {}))
             q.put(("tb_done",) + result)
 
     def _orb_step(self, kind, text):
@@ -11734,8 +11736,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
 
     def _tb_update_stats(self):
         st = self.tb_stats
-        more = st.get("unread", 0)                         # stopped in the middle: at least so many orbs, and the rest isn't known
-        for lbl, n in zip(self._view("tb")["stats"], (st.get("sell", 0), st.get("bench", 0), f"{sum(st.get(k, 0) for k in RO.TABLET)}{'+' * bool(more)}", "?" if more else st.get("left", 0))):
+        more, known = st.get("unread", 0), lambda k: "?" if st.get("early") else st.get(k, 0)          # stopped in the middle: at least so many orbs, and what is good is only counted at the end
+        for lbl, n in zip(self._view("tb")["stats"], (known("sell"), known("bench"), f"{sum(st.get(k, 0) for k in RO.TABLET)}{'+' * bool(more)}", known("left"))):
             lbl.config(text=str(n))
 
     def _tb_finished(self, label, color, detail):

@@ -150,13 +150,13 @@ def line_value(line):
 
 def _asked(lines, index, local, named=None):
     """({(ids, kind): the lines that are this stat there}, the ones the site doesn't know) for [(line, kind)]. A stat on two mods is one line there, with the sum, and that is what it compares;
-    a fractured, desecrated or crafted one is a line of its own (771 real listings, 25 Dec 2026). named: {line: the name in front of its modifier} of a tablet."""
+    a fractured, desecrated or crafted one is a line of its own (771 real listings, 25 Dec 2026). named: {line: the names in front of its modifiers, in their order} of a tablet."""
     asked, unknown = {}, []
     for line, kind in lines:
         kind = "fractured" if "(fractured)" in line.lower() else kind
         ids = tuple(index.find_all(line, kind, local))
-        if named and line in named:
-            ids = tuple(index.whose(ids, named[line] in OVERSEER))
+        if named and named.get(line):
+            ids = tuple(index.whose(ids, named[line].pop(0) in OVERSEER))
         if ids:
             asked.setdefault((ids, kind), []).append(line)
         else:
@@ -212,7 +212,11 @@ def build_query(text, index, pct=90, category_weapon=False, own_base=False):
             s = re.sub(r"\s*\(enchant\)\s*$", "", s, flags=re.I)
             if s not in have:
                 lines.append((s, "enchant"))
-    asked, skipped = _asked(lines, index, local, {l: (b["name"] or "").strip().lower() for b in info.get("blocks") or [] for l in b["lines"]} if info.get("item_class") == "Tablet" else None)
+    named = {}
+    for b in info.get("blocks") or [] if info.get("item_class") == "Tablet" else []:
+        for l in b["lines"]:
+            named.setdefault(l, []).append((b["name"] or "").strip().lower())
+    asked, skipped = _asked(lines, index, local, named)
     for (ids, kind), same in asked.items():
         v, digits = _total(same)
         ranges, pct_ = re.findall(r"\((-?[\d.]+)-[\d.]+\)", same[0]), pct

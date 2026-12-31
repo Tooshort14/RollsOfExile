@@ -160,7 +160,8 @@ def shown(kind, st):
     try: getattr(a, f"_{kind}_update_stats")()
     finally: view["stats"] = real; setattr(a, f"{kind}_stats", kept)
     return [l.text for l in labels]
-used = sum(st[k] for k in RO.TABLET); check(shown("tb", st)[2:] == [f"{used}+", "?"] and shown("tb", dict(st, unread=0))[2:] == [str(used), str(st["left"])], (shown("tb", st), st))
+used = sum(st[k] for k in RO.TABLET); check(shown("tb", st)[2:] == [f"{used}+", "?"] and shown("tb", dict(st, unread=0, early=False))[2:] == [str(used), str(st["left"])], (shown("tb", st), st))
+check(shown("tb", dict(st, unread=0, early=True)) == ["?", "?", str(used), "?"] and st["early"], ("how many are good is counted at the end: not known after Stop", shown("tb", dict(st, unread=0, early=True))))
 check(shown("ch", dict(used=20, hits=1, gone=19, left=70, unread=10)) == ["20+", "1+", "19+", "?"] and shown("ch", dict(used=30, hits=1, gone=29, left=70, unread=0)) == ["30", "1", "29", "70"], "Orb of Chance too")
 # a modifier without a price: that tablet gets no Alchemy, and the end says so
 kept = a.vars["tb_marks"].get(); a.vars["tb_marks"].set(json.dumps({gold: ["want", "app"], rares: ["open", "app"]})); a.vars["tb_need"].set(2); a.vars["tb_regal"].set(False)
@@ -311,6 +312,7 @@ a.vars["tb_marks"].set(json.dumps({gold: ["want", "me"], omens: ["dead", "app"]}
 check(a._tb_marks()[omens] == ["keep", "app"] and a._tb_marks()[gold] == ["want", "me"] and set(a._tb_marks()) == set(WT.by_key), a._tb_marks())
 for typed, limit in (("0.5", 0.5), ("1,5", 1.5), ("", 2.0), ("nan", 2.0), ("-3", 2.0), ("0", 2.0), ("4", 4.0)): a.vars["tb_limit"].set(typed); check(a._tb_limit() == limit, (typed, a._tb_limit()))
 a.vars["tb_limit"].set("1.5"); a.tb_use_prices(); check(a._tb_marks()[omens][0] != "keep", "1.34 Chaos is under 1.5")
+kept_at = a.tb_book["affixes"][omens]["at"]; a.tb_book["affixes"][omens]["at"] = time.time() - 5.2 * 86400; check(a._tb_price_of(omens) == ("~1.3 chaos (5 d)", "9"), a._tb_price_of(omens)); a.tb_book["affixes"][omens]["at"] = kept_at
 line = a.tb_book["affixes"].pop(omens); a._tb_say = lambda words, *k: a.said.append(words); a.tb_use_prices(); check(a._tb_marks()[omens] == ["open", "app"] and "1 without a price yet" in a.said[-1] and "Alchemy" in a.said[-1], (a._tb_marks()[omens], a.said[-1]))
 a.tb_book["affixes"][omens] = line; kept = a.vars["tb_marks"].get(); old = {part: {k: dict(r, at=time.time() - 4 * 86400) for k, r in a.tb_book[part].items()} for part in ("affixes", "plain")}
 real_book, a.tb_book = a.tb_book, dict(a.tb_book, **old); a.tb_use_prices(); check("last three days" in a.said[-1] and a.vars["tb_marks"].get() == kept, ("prices from four days ago mark nothing", a.said[-1])); a.tb_book = real_book; a.__dict__.pop("_tb_say")

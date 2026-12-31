@@ -115,7 +115,7 @@ class Run:
         self.hands, self.W, self.cells, self.marks, self.opts, self.tell = hands, W, cells, marks, opts, tell
         self.sweeper = RO.Sweeper(hands, stacks)
         self.things, self.alched, self.no = {}, set(), {}          # no: {kind: "out" / "refused"}
-        self.rolls, self.raised, self.lost = opts.get("rolls"), set(), set()          # raised: cells whose good tablet got a Regal here, lost: those that couldn't be read any more
+        self.rolls, self.raised, self.lost = opts.get("rolls"), set(), set()          # raised: cells whose good tablet got a Regal or an Exalted Orb here, lost: those that couldn't be read any more
         self.seen, self.twice = {}, set()                          # {cell: its text at the last look}, the cells that said the same twice
         self.stats = dict({k: 0 for k in RO.TABLET}, items=0, sell=0, bench=0, left=0)
 
@@ -172,17 +172,22 @@ class Run:
 
     def unsure(self, t):
         """Why nobody can call this one bad, or "". An Alchemy wipes what is on it and three to one uses it up, so neither is for a tablet with something on it that the app can't judge: "read" a modifier
-        it doesn't know, "price" one without a price and without a mark, "kind" no mark can make this kind of tablet good."""
+        it doesn't know, "price" one without a price and without a mark, "blue" a rare one with four that is only good by the number for blue ones (after a Regal in a run before this one, or after an Alchemy:
+        nobody can see that), "kind" no mark can make this kind of tablet good."""
         if self.good(t):
             return ""
         if t.n > len(t.have):
             return "read"
         if any(mark_of(self.marks, k) == "open" for k in t.have):
             return "price"
-        if self.rolls is None:
-            return ""
-        can = self.rolls.get(t.base, ())
-        return "" if any(reachable(self.W, {k: m for k, m in self.marks.items() if k in can}, self.opts["need"], self.opts["need_rare"])) else "kind"
+        if t.rarity == "rare" and not t.alched and verdict(t.have, self.marks, self.opts["need"]).keep:
+            return "blue"
+        return "" if any(self._hope(t.base)) else "kind"
+
+    def _hope(self, base):
+        """(can a blue one of this kind be good with these marks, can one after an Alchemy)"""
+        can = self.marks if self.rolls is None else self.rolls.get(base, ())
+        return reachable(self.W, {k: m for k, m in self.marks.items() if k in can}, self.opts["need"], self.opts["need_rare"])
 
     def wants(self, t, kind):
         """Is this the next orb for it?"""
@@ -197,7 +202,7 @@ class Run:
             return self.opts["regal"] and t.rarity == "magic" and done and self.good(t)
         if kind == "exalt":
             return self.opts["exalt"] and t.rarity == "rare" and t.n < FULL and not t.alched and self.good(t)
-        return self.opts["alch"] and t.rarity == "magic" and t.n >= 2 and not self.good(t) and not self.unsure(t)
+        return self.opts["alch"] and t.rarity == "magic" and t.n >= 2 and not self.good(t) and not self.unsure(t) and self._hope(t.base)[1]
 
     # ---- the rounds
     def _believe(self, t, kind):
@@ -207,7 +212,7 @@ class Run:
         if kind == "alch":
             t.alched = True
             self.alched.add(t.cell)
-        elif kind == "regal":
+        elif kind in ("regal", "exalt"):                       # only good ones get these
             self.raised.add(t.cell)
         self.tell("cell", t.cell, "work")
 
@@ -306,11 +311,14 @@ class Run:
             said.append(f"{len(got['left'])} not finished.")
         why = Counter(self.unsure(t) for t in got["ask"])
         for k, words in (("price", "with an affix that has no price yet and no mark: mark it yourself, or look up prices"), ("read", "with a modifier the app can't tell for sure"),
-                         ("kind", "of a kind that no mark is for")):
+                         ("blue", "with four modifiers and only enough for a blue one: the app can't see if they came from a Regal or an Alchemy"), ("kind", "of a kind that no mark is for")):
             if why[k]:
                 said.append(f"{why[k]} {words}.")
         if got["ask"]:
             said.append(f"Look at {'them' if len(got['ask']) != 1 else 'it'} yourself (blue on the grid).")
+        dull = sum(t.rarity == "magic" and not self._hope(t.base)[1] for t in got["bench"]) if self.opts["alch"] else 0
+        if dull:
+            said.append(f"No Alchemy for {dull}: with your marks not even four modifiers would be enough.")
         if self.lost:
             said.append(f"{len(self.lost)} couldn't be read any more: look at {'them' if len(self.lost) != 1 else 'it'}, too.")
         hidden = sum(t.why == "not identified" for t in self.things.values())
@@ -360,7 +368,7 @@ OLD = 3 * DAY                                                 # prices older tha
 
 def _loose(text):
     """The words of a line without its numbers, "an", plural endings and which way it goes: the trade site writes "an additional Shrine" for "(1-2) additional Shrines"."""
-    text = re.sub(r"\(gold piles\)", "", text.lower())
+    text = re.sub(r"\(gold piles\)|\s*[—–-]\s*unscalable value$", "", text.lower().strip())
     text = re.sub(r"\([-+\d.]+-[-+\d.]+\)|#|\d+", " ", text)
     text = re.sub(r"\b(reduced|increased)\b", "more", re.sub(r"\b(slower|faster)\b", "faster", text))
     words = [re.sub(r"(x|ss|ch|sh)es$", r"\1", re.sub(r"ies$", "y", w)) for w in re.findall(r"[a-z]+", text) if w not in ("a", "an")]

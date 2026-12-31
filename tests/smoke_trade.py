@@ -563,4 +563,6 @@ tablet = lambda base, name, line: f'Item Class: Tablet\nRarity: Magic\n{base} {n
 asked = lambda *a: sorted(f["id"] for g in TR.build_query(tablet(*a), BOX)[0]["query"]["stats"] for f in g["filters"])
 check(asked("Overseer Tablet", "of Compartments", "Map contains an additional Strongbox") == ["explicit.boss"] and asked("Overseer Tablet", "of Compartments", "Map contains 2(1-2) additional Strongboxes") == ["explicit.boss"], "the Overseer Tablet's own Strongboxes")
 check(asked("Overseer Tablet", "of the Antiquarian", "Map contains an additional Strongbox") == asked("Temple Tablet", "of the Antiquarian", "Map contains an additional Strongbox") == ["explicit.any"], "and the one every tablet can have")
+both = tablet("Overseer Tablet", "of Compartments", "Map contains an additional Strongbox") + '{ Suffix Modifier "of the Antiquarian" (Tier: 1) }\nMap contains an additional Strongbox\n'
+check(sorted(f["id"] for g in TR.build_query(both, BOX)[0]["query"]["stats"] for f in g["filters"]) == ["explicit.any", "explicit.boss"], "one with both of them asks for both")
 print("like for like: ok")

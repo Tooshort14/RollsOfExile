@@ -186,7 +186,7 @@ for opts, orders, ends in ((dict(regal=False), ["alch"], ("Magic", "Rare")), (di
     check((g.order, tuple(t.rarity for t in g.items.values())) == (orders, ends), (opts, g.order)); check(heard.cells[(0, 0)] == "hit" and (opts.get("alch", True) or heard.cells[(0, 1)] == "miss"), heard.cells)
 # a rare one with three modifiers came from a Regal: the number for blue ones counts
 out, g, h, heard, run = play([rare(gold, rares, sooner)], opts=dict(need=2, need_rare=4, exalt=False)); check(heard.cells == {(0, 0): "hit"}, heard.cells)
-out, g, h, heard, run = play([rare(gold, rares, sooner, reroll)], opts=dict(need=2, need_rare=3)); check(heard.cells == {(0, 0): "miss"} and not g.order, heard.cells)
+out, g, h, heard, run = play([rare(gold, rares, sooner, reroll)], opts=dict(need=2, need_rare=3)); check(heard.cells == {(0, 0): "sel"} and not g.order, ("four, and enough only for a blue one: the player looks himself", heard.cells))
 # clicks the game misses: those tablets get theirs in another round, and never one of the wrong kind
 for seed in range(60):
     rng.seed(seed); tabs = [Tab() for _ in range(30)]; miss = {rng.randint(1, 90) for _ in range(rng.randint(1, 14))}
@@ -233,6 +233,19 @@ out, g, h, heard, run = play([blue(gold, sooner)], marks={omens: ["keep", "me"]}
 # one good affix is enough for a blue tablet, two for one after an Alchemy: a good blue one stays good after its Regal and its Exalted Orb
 out, g, h, heard, run = play([blue(gold, omens) for _ in range(10)], marks={gold: ["want", "me"]}, opts=dict(need=1, need_rare=2, rolls=ROLLS))
 check(g.order.count("exalt") == 10 and (run.stats["sell"], run.stats["bench"]) == (10, 0), (out, run.stats))
+# (second check before 0.31.0) the same tab once more: nobody can see any more where a rare one with four came from, so it isn't called bad. One with three gets its Exalted Orb and stays good
+again = dict(marks={gold: ["want", "me"]}, opts=dict(need=1, need_rare=2, rolls=ROLLS))
+out2, g2, h2, heard2, run2 = play([rare(*[k for k in t]) for t in ((gold, omens, sooner, rares),) * 5], **again); check((run2.stats["bench"], run2.stats["left"]) == (0, 5) and "came from a Regal or an Alchemy" in out2[1] and not g2.order, (out2, run2.stats))
+out2, g2, h2, heard2, run2 = play([rare(gold, omens, sooner) for _ in range(5)], **again); check((g2.order, run2.stats["sell"], run2.stats["bench"]) == (["exalt"] * 5, 5, 0), (out2, run2.stats, g2.order))
+# an Alchemy that can't make a good one isn't used: one "Want" is never two
+out2, g2, h2, heard2, run2 = play([blue(omens, sooner) if W.by_key[omens]["kind"] != W.by_key[sooner]["kind"] else blue(rares, omens) for _ in range(10)], **again)
+check(not g2.order and run2.stats["bench"] == 10 and "No Alchemy" in out2[1], (out2, g2.order))
+out2, g2, h2, heard2, run2 = play([blue(rares, omens) for _ in range(10)], marks={gold: ["want", "me"], sooner: ["want", "me"]}, opts=again["opts"]); check(g2.order == ["alch"] * 10 and "No Alchemy" not in out2[1], (out2, g2.order))
+# the game's own ending of a modifier that never changes doesn't hide it
+class Fixed(Tab):
+    def text(s): return re.sub(r"(?m)^(.*(?:Gold|Omens).*)$", "\\1 \u2014 Unscalable Value", super().text())
+for b in ("Ritual Tablet",): check(set(TB.look(Fixed(b, "Magic", [ID(gold), ID(omens)]).text(), W, (0, 0), ROLLS).have) == {gold, omens}, Fixed(b, "Magic", [ID(gold), ID(omens)]).text())
+check(all(TB.affix({"affix": W.by_key[k]["kind"], "name": "", "lines": [rolled(W.by_key[k]["tiers"][0]["text"].split(" / ")[0], 1) + " \u2014 Unscalable Value"]}, W, ROLLS["Temple Tablet"]) == k for k in ROLLS["Temple Tablet"]), "without a name, too")
 # a tablet is never gone: a cell that looks empty after an orb is read again, and one that stays unreadable is told
 class Blink(Hands):
     bad = 0
