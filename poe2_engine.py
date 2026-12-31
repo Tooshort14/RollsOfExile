@@ -99,12 +99,22 @@ local KEEP = { "Life", "Spirit", "EnergyShield", "Mana", "SpiritUnreserved", "Li
   "FireResistOverCap", "ColdResistOverCap", "LightningResistOverCap", "ChaosResistOverCap", "MissingFireResist", "MissingColdResist", "MissingLightningResist", "MissingChaosResist",
   "FireResistTotal", "ColdResistTotal", "LightningResistTotal", "ChaosResistTotal",
   "TotalEHP", "PhysicalMaximumHitTaken", "FireMaximumHitTaken", "ColdMaximumHitTaken", "LightningMaximumHitTaken", "ChaosMaximumHitTaken", "EffectiveMovementSpeedMod",
-  "TotalDPS", "CombinedDPS", "AverageDamage", "AverageHit", "Speed", "CritChance", "Str", "Dex", "Int", "ReqStr", "ReqDex", "ReqInt", "EffectiveBlockChance", "LifeRegenRecovery", "EnergyShieldRecharge" }
+  "TotalDPS", "CombinedDPS", "AverageDamage", "AverageHit", "Speed", "CritChance", "Str", "Dex", "Int", "ReqStr", "ReqDex", "ReqInt", "EffectiveBlockChance", "LifeRegenRecovery", "EnergyShieldRecharge",
+  "LifeOnKill", "ManaOnKill", "ManaRegenRecovery" }
+local COSTS = { "LifeCost", "ManaCost" }
 
+local parts, source = nil, nil                 -- the skills of the main group whose damage is added up (nil: only one deals any), and the skill he casts himself, when the main one is set off by it
+local function fresh() wipeTable(GlobalCache.cachedData.CALCULATOR) end           -- nothing the calculator still knows of an earlier item
+local function whole(v) return type(v) == "number" and v == v and math.abs(v) < 1e15 end
 local function numbers(o)
   local r = {}
-  for _, k in ipairs(KEEP) do if type(o[k]) == "number" and o[k] == o[k] and math.abs(o[k]) < 1e15 then r[k] = o[k] end end
+  for _, k in ipairs(KEEP) do if whole(o[k]) then r[k] = o[k] end end
   if type(o.Minion) == "table" then r.MinionDPS = o.Minion.CombinedDPS or o.Minion.TotalDPS end
+  if parts and whole(o.FullDPS) then r.AllDPS = o.FullDPS end
+  local _, base = build.calcsTab:GetMiscCalculator()
+  local cast = source and GlobalCache.cachedData[(o == base or o == build.calcsTab.mainOutput) and "MAIN" or "CALCULATOR"][source]           -- what a cast costs: an explosion costs nothing, the curse before it does
+  local from = cast or o                       -- its own numbers, not those of its Env: that one is used again for the next skill
+  for _, k in ipairs(COSTS) do if whole(from[k]) then r[k] = from[k] end end
   r.Level = build.characterLevel
   return r
 end
@@ -112,6 +122,21 @@ local function average() return build.calcsTab.mainEnv.player.mainSkill.skillDat
 local function weapons() local env = build.calcsTab.mainEnv; return env and env.weaponSet or build.itemsTab.activeItemSet.weaponSet or 1 end      -- the weapon set the main skill uses
 local function real(name) return (name == "Weapon 1" or name == "Weapon 2") and weaponSetSlotName(name, weapons()) or name end              -- the other sets have places of their own
 local function settle() for _ = 1, 3 do runCallback("OnFrame") end end
+local function again() build.buildFlag = true; settle() end
+local function added()                         -- which skills of the main group deal damage, by Path of Building's own sum: one ignite counts, not one for each explosion
+  local list, was = build.skillsTab.socketGroupList, false
+  for _, g in ipairs(list) do was = was or g.includeInFullDPS; g.includeInFullDPS = false end
+  local g, main = list[build.mainSocketGroup], build.calcsTab.mainEnv.player.mainSkill
+  parts, source = nil, main and main.skillData.triggerSourceUUID or nil
+  if g and #(g.displaySkillList or {}) > 1 and not average() and type(build.calcsTab.mainOutput.Minion) ~= "table" then
+    g.includeInFullDPS = true; again()
+    local r = {}
+    for _, s in ipairs(build.calcsTab.mainOutput.SkillDPS or {}) do
+      if whole(s.dps) and s.dps > 0 and not s.name:find("^Best ") and not s.name:find("^Full ") then r[#r + 1] = { name = StripEscapes(s.name), dps = s.dps * (s.count or 1) } end
+    end
+    if #r > 1 or #r == 1 and (build.calcsTab.mainOutput.CombinedDPS or 0) <= 0 then parts = r else g.includeInFullDPS = false; again() end
+  elseif was then again() end
+end
 local function worn(slot) slot = real(slot); return build.itemsTab.items[build.itemsTab.slots[slot] and build.itemsTab.slots[slot].selItemId or 0] end
 local function item_of(text)
   local ok, it = pcall(function() local i = new("Item"):Item(text); i:BuildModList(); return i end)
@@ -186,7 +211,8 @@ local function tried(calc, name, it)           -- the numbers with this item in 
   local _, two = hands(name)
   local id = goes(it, name) and two.selItemId
   if id then two.selItemId = 0 end             -- the calculator looks at the places every time
-  local ok, r = pcall(calc, { repSlotName = real(name), repItem = it })
+  fresh()
+  local ok, r = pcall(calc, { repSlotName = real(name), repItem = it }, parts ~= nil)
   if id then two.selItemId = id end
   if not ok then error(r) end
   return numbers(r)
@@ -204,9 +230,14 @@ function do_.load(q)
     end
     if off then build.buildFlag = true; settle() end
   end
-  local quests = 0
+  added()
+  local quests, more = 0, {}
   for _, node in pairs(build.spec.allocNodes) do if node.isQuestReward then quests = quests + 1 end end
-  return { now = numbers(build.calcsTab.mainOutput), slots = gear(), set = weapons(), quests = quests, tree = build.spec.treeVersion, main = build.mainSocketGroup, level = build.characterLevel, average = average() }
+  for _, node in pairs(build.spec.nodes) do                    -- rewards of the Logbooks: an older code can't say whether he has them
+    if node.isQuestReward and not node.alloc and not node.isMultipleChoiceVariant and (node.stringId or ""):find("LogbookQuest") then more[#more + 1] = { name = node.dn, lines = node.sd } end
+  end
+  table.sort(more, function(a, b) return a.name < b.name end)
+  return { now = numbers(build.calcsTab.mainOutput), parts = parts, rewards = more, slots = gear(), set = weapons(), quests = quests, tree = build.spec.treeVersion, main = build.mainSocketGroup, level = build.characterLevel, average = average() }
 end
 function do_.skills(q)
   -- every skill with its numbers. q.names: only their names, that takes no time
@@ -220,18 +251,18 @@ function do_.skills(q)
       seen[one.label] = (seen[one.label] or 0) + 1
       if seen[one.label] > 1 then one.label = one.label .. " (" .. seen[one.label] .. ")" end            -- the same skill twice: with other gems, or another weapon set
       if not q.names then
-        build.mainSocketGroup, build.buildFlag = i, true; settle()
+        build.mainSocketGroup = i; again(); added()
         one.now, one.average = numbers(build.calcsTab.mainOutput), average()
       end
       r[#r + 1] = one
     end
   end
-  if moved then build.mainSocketGroup, build.buildFlag = was, true; settle() end
+  if moved then build.mainSocketGroup = was; again(); added() end
   return { skills = r, main = was }
 end
 function do_.skill(q)
-  build.mainSocketGroup, build.buildFlag = q.index, true; settle()
-  return { now = numbers(build.calcsTab.mainOutput), main = build.mainSocketGroup, average = average(), slots = gear(), set = weapons() }
+  build.mainSocketGroup = q.index; again(); added()
+  return { now = numbers(build.calcsTab.mainOutput), parts = parts, main = build.mainSocketGroup, average = average(), slots = gear(), set = weapons() }
 end
 function do_.item(q)
   local it = item_of(q.text)
@@ -314,7 +345,8 @@ function do_.slots(q)
     local third = name == "Ring 3" and not build.calcsTab.mainEnv.modDB:Flag(nil, "AdditionalRingSlot")
     if slot and not slot.inactive and not third then
       local function with(it) return valid(it, name) and tried(calc, name, it) or nil end
-      local one = { empty = numbers(calc({ repSlotName = real(name) })), at = real(name) }
+      fresh()
+      local one = { empty = numbers(calc({ repSlotName = real(name) }, parts ~= nil)), at = real(name) }
       if old then
         local d, texts = old.armourData or {}, function(ls) local t = {}; for i, l in ipairs(ls or {}) do t[i] = said(l) end; return t end
         one.item = { name = old.name, title = old.title or old.name, base = old.baseName, type = old.type, rarity = old.rarity, lines = texts(old.explicitModLines), own = texts(old.implicitModLines),
@@ -487,7 +519,9 @@ local function wear(want)                      -- what a budget plan has bought 
   if goes(worn("Weapon 1"), "Weapon 1") then                                      -- it takes both hands: the other one is empty
     hand = { slot = tab.slots[real("Weapon 2")] }; hand.was = hand.slot.selItemId; hand.slot:SetSelItemId(0)
   end
-  build.buildFlag = true; settle()
+  again()
+  local main = build.calcsTab.mainEnv.player.mainSkill
+  source = main and main.skillData.triggerSourceUUID or nil
 end
 return function(what, q)
   if what == "load" then on, hand, charms = {}, nil, nil else wear(q.worn or {}) end
@@ -863,9 +897,9 @@ def check(saved, now):
 # the numbers in the player's words
 # ---------------------------------------------------------------------------------------------------------------
 def damage(n):
-    """The one damage number: what the skill does per second with everything that burns, bleeds or poisons; a minion build's minions; for a skill
-    without a rate the average hit."""
-    for k in ("MinionDPS", "CombinedDPS", "TotalDPS", "AverageDamage", "AverageHit"):
+    """The one damage number: what the skill does per second with everything that burns, bleeds or poisons, all explosions of it added up; a minion
+    build's minions; for a skill without a rate the average hit."""
+    for k in ("AllDPS", "MinionDPS", "CombinedDPS", "TotalDPS", "AverageDamage", "AverageHit"):
         if (n.get(k) or 0) > 0:
             return n[k]
     return 0.0
