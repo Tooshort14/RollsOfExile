@@ -14,7 +14,7 @@ this page is about the one for Windows.)
 | | Full | Safe |
 | --- | --- | --- |
 | Presses keys, clicks, moves the mouse | Yes, in a run you start or when you press its key | **Never.** The part that could isn't in the download |
-| Looks at your screen | Only in a run: the light of the stash search in Fast mode, and your Omens. No picture is kept | Never |
+| Looks at your screen | Only in a run or when you click **Find my orbs**: the light of the stash search in Fast mode, which cells of your stash or inventory hold something, and your Omens. No picture is kept or sent | Never |
 | Uses the clipboard | Reads the items it copies, and puts texts on it | Reads it after your own key press or click, and puts replies and prices on it for you to paste |
 
 Both editions also:
@@ -22,7 +22,7 @@ Both editions also:
 - **hear your keys**, to know when you press one of the app's hotkeys, also while another window is in front. What you type in other windows isn't kept or sent.
 - **read** the game's log file (for Sales and the Map tracker), and your loot filter and Path of Building files when you ask for that. Full also looks up your keys in the game's settings.
 - **save** settings and logs in one folder: `%APPDATA%\PoE2Roller` for the exe, the app's own folder for the script version. While it runs, the exe unpacks itself into Windows' folder for
-  temporary files. An update puts the new files in the old ones' place. A loot filter goes where you save it; in Full, **Write filter** puts a new one into the game's filter folder.
+  temporary files. An update puts the new files in the old ones' place, with a small Windows script that then starts the app again. A loot filter goes where you save it; in Full, **Write filter** puts a new one into the game's filter folder.
 - **start** Windows' own PowerShell to show a notification, and a second copy of themselves that does the damage check. Full can start itself again as administrator when you click that, and
   Windows asks you first.
 
@@ -34,7 +34,7 @@ Like any website you visit, each one sees your internet address. The app's page 
 
 | Website | Why | What it's told |
 | --- | --- | --- |
-| Path of Exile (pathofexile.com, poecdn.com) | The official trade site: price checks, upgrades for sale, My shop, stat names, pictures. | What a price check, Upgrades or the Tablets page's price list looks for (item type, base, stats, highest price, league). For My shop, the account name you typed in. |
+| Path of Exile (pathofexile.com, poecdn.com) | The official trade site: price checks, what the Craft planner can start from, upgrades for sale, My shop, stat names, pictures. | What a price check, the Craft planner, Upgrades or the Tablets page's price list looks for (item type, base, stats, rarity, item level, highest price, league). For My shop, the account name you typed in. |
 | poe.ninja (poe.ninja) | Prices of currency, omens, essences and runes. | The name of your league. |
 | GitHub (github.com, githubusercontent.com) | New versions of this app, and "Check my copy". | Nothing about you. "Check my copy" asks for the SHA-256 number of the app's file: its fingerprint, the same for everybody with that version. |
 | pobb.in (pobb.in) | Only when you paste a pobb.in link. | The link you pasted. |

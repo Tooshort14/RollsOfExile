@@ -153,6 +153,22 @@ if os.name != "nt":                                                # two small p
     check(runs("there.txt", "gh", "exit 1", TAG="v1.2.3", GH_TOKEN="x")[0], "no answer: nothing is published")
 check(all(re.search(r"@[0-9a-f]{40}\s+# v\d", l) for f in glob.glob(os.path.join(ROOT, ".github", "workflows", "*.yml")) for l in open(f, encoding="utf-8").read().splitlines() if re.search(r"uses: ", l)), "every tool says which version it is")
 check("tools/virus_scan.py --try dist/" in read(".github", "workflows", "windows-test.yml"), "the scan can be tried on GitHub's machine without a release")
+# and the review is about these very files: what changed after it wasn't looked at
+repo = tempfile.mkdtemp(); git = lambda *x: subprocess.run(["git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", *x], capture_output=True, text=True, check=True).stdout.strip()
+def put(path, text):
+    os.makedirs(os.path.dirname(os.path.join(repo, path)) or repo, exist_ok=True)
+    with open(os.path.join(repo, path), "w") as f: f.write(text)
+    git("add", "-A"); git("commit", "-q", "-m", path); return git("rev-parse", "HEAD")
+git("init", "-q"); seen = put("app.py", "1"); said = lambda sha: f"- **Reviewed commit:** `{sha}`\n"
+check(RT.unseen(said(seen), repo) == "", "nothing changed"); put("docs/safety-review.md", "x"); put("claude/project-notes.md", "x"); check(RT.unseen(said(seen), repo) == "", "the review itself and our notes may come after it")
+put("tools/x.py", "x"); check("tools/x.py" in RT.unseen(said(seen), repo), RT.unseen(said(seen), repo)); put("docs/whats-new.md", "x"); check("docs/whats-new.md" in RT.unseen(said(seen), repo), "what players read, too")
+check(RT.unseen(said("0" * 40), repo) and RT.unseen("no commit", repo) and RT.unseen(said(seen[:8]), repo), "a commit that nobody knows, or none, or a short one")
+git("checkout", "-q", "-b", "other", seen); aside = put("y.py", "1"); git("checkout", "-q", "-"); check(RT.unseen(said(aside), repo), "a commit that isn't in this version")
+shutil.rmtree(repo)
+first_, second_ = made.index("actions/checkout@"), made.index("actions/setup-python@"); check("fetch-depth: 0" in made[first_:second_], "the build has the history to look at")
+kept = steps[at("name: RollsOfExile-exe")[0]]; check("if: failure() &&" in kept and "retention-days: 3" in kept and at("name: RollsOfExile-exe")[0] > at("tools/virus_scan.py dist")[0], "programs that no scan has called clean are only kept when something is wrong, and not for long")
+check("generate_release_notes" not in flow, "nobody else's words get on the release page")
+check(all(open(f, encoding="utf-8").read().count("actions/checkout@") == open(f, encoding="utf-8").read().count("persist-credentials: false") for f in [os.path.join(ROOT, ".github", "workflows", "tests.yml")]), "the test of a stranger's change finds no key")
 # a second look at each version, before it goes out
 review = read("docs", "safety-review.md").replace("\r\n", "\n"); problem = RT.review_problem(version, review)
 check(not problem or tuple(map(int, version.split("."))) <= (0, 31, 1) and RT.GAP in review, ("docs/safety-review.md is about this version (the safety-checker writes it before a release)", problem))

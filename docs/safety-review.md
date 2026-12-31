@@ -4,6 +4,7 @@
 each version, and the release isn't built without it.
 
 - **Commits:** [fill in: v(last released)...v(this one), with the link https://github.com/Tooshort14/RollsOfExile/compare/...]
+- **Reviewed commit:** `[fill in: all 40 characters]`
 - **Date:** [fill in]
 - **Who did it:** an AI agent (Claude) that didn't write the changes. It read every change since the last version before it came out. This is not an independent audit by a person,
   and the changes were written with the same kind of AI, so both can miss the same thing. It says what was looked at, not that nothing bad can happen.

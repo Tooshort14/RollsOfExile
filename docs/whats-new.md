@@ -2,10 +2,14 @@
 
 **Craft planner: start from a better item**
 - **Half-done items on sale:** after "Find routes" the app also looks for blue and rare items that already have some of your stats. It adds up what the seller asks and what's left to craft.
-- **Often much cheaper than white bases:** for a helmet with five stats, blue ones with two of them brought our average from about 390 to 130 Exalted Orbs (estimates, December 30).
+- **Often much cheaper than white bases:** for boots with four stats, rare ones with three of them brought the average from about 480 to 30 Exalted Orbs (estimates from real listings, December 30).
 - **The steps follow:** when one kind is cheaper, the cards, the steps and the live helper use it by themselves.
 - **Single items, too:** got one? "I have it: show the steps" goes on from there.
 - **Fixed:** with one prefix and one suffix as the goal, the steps said "throw it away" about a finished blue item.
+
+**Tablets**
+- **New in Safe:** the Tablets page. Look up what tablets with each affix ask for, mark the ones you want, copy a tablet, and it says: keep it, or 3 to 1.
+- **Faster in Full:** Tablets, Orb of Chance and "Find my orbs" skip empty cells. When the app isn't sure, it reads every cell as before.
 
 **Check every download yourself**
 - **Signed record:** each exe and zip now has one on GitHub that says where it was built. "Is it safe?" shows you how to check your copy, also without the app.

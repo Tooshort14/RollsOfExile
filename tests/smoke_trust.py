@@ -254,7 +254,10 @@ def where(word):
         now = re.match(r" {0,4}def (\w+)", l).group(1) if re.match(r" {0,4}def \w+", l) else now
         if word in l and not l.lstrip().startswith("def "): found.add(now)
     return found
-check(where("screen_part(") == {"_omen_look"} and where("FM.screen(") == {"_fast_ready"} and code.replace("def save_screen(", "").index("save_screen(") > code.index("def run_shots("), ("only a run looks at the screen, and only the check of the layout saves a picture", where("screen_part("), where("FM.screen(")))
+check(where("screen_part(") == {"_omen_look"} and where("FM.screen") == {"_fast_ready", "_each_look"} and code.replace("def save_screen(", "").index("save_screen(") > code.index("def run_shots("), ("only a run looks at the screen, and only the check of the layout saves a picture", where("screen_part("), where("FM.screen")))
+watch = " ".join(t for _g, t in TU.facts(False))
+check("stash or inventory" in watch and "Find my orbs" in watch and "stash or inventory" in open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "SECURITY.md"), encoding="utf-8").read(), ("and it says that a run looks which cells hold something", watch))
+check(all("Craft planner" in x and "item level" in x and "rarity" in x for x in (TU.SITES[0].why + TU.SITES[0].sent,)), "what the planner asks the trade site by itself")
 check(where("UP.download(") == {"do_update", "_en_fetch"} and code.count("self.do_update") == code.count("command=self.do_update") == 3 and code.count("self._en_fetch") == code.count("command=self._en_fetch") == 1,
       "a new version, or a missing file, is only loaded after a click on its button")
 check("fetch_latest_release()" not in code and re.findall(r"fetch_latest_release\(([^)]*)\)", code) == ["edition=EDITION"] * 2, "and only from our own project")

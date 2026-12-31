@@ -25,8 +25,8 @@ import poe2_update as UP
 
 Site = namedtuple("Site", "name hosts why sent")
 SITES = (
-    Site("Path of Exile", ("pathofexile.com", "poecdn.com"), "The official trade site: price checks, upgrades for sale, My shop, stat names, pictures.",
-         "What a price check, Upgrades or the Tablets page's price list looks for (item type, base, stats, highest price, league). For My shop, the account name you typed in."),
+    Site("Path of Exile", ("pathofexile.com", "poecdn.com"), "The official trade site: price checks, what the Craft planner can start from, upgrades for sale, My shop, stat names, pictures.",
+         "What a price check, the Craft planner, Upgrades or the Tablets page's price list looks for (item type, base, stats, rarity, item level, highest price, league). For My shop, the account name you typed in."),
     Site("poe.ninja", ("poe.ninja",), "Prices of currency, omens, essences and runes.", "The name of your league."),
     Site("GitHub", ("github.com", "githubusercontent.com"), 'New versions of this app, and "Check my copy".',
          "Nothing about you. \"Check my copy\" asks for the SHA-256 number of the app's file: its fingerprint, the same for everybody with that version."),
@@ -114,7 +114,7 @@ def facts(safe):
              (False, "This edition clicks in the game for you, on the pages you start yourself. That goes against Grinding Gear Games' rules "
                      "and can get an account banned: it's at your own risk. The Safe edition can't click at all."),
              (True, "It clicks or types only in a run you start or when you press its key, and the Stop key ends a run."),
-             (True, "It looks at the screen only in a run: at the light of the stash search in Fast mode, and at your Omens. No picture is kept or sent."))
+             (True, "It looks at the screen only in a run or when you click \"Find my orbs\": at the light of the stash search in Fast mode, at which cells of your stash or inventory hold something, and at your Omens. No picture is kept or sent."))
     return list(first) + [
         (True, "It never reads the game's memory and never changes the game's files."),
         (True, "It hears your keys to know when you press one of its hotkeys, also while another window is in front. What you type in other windows isn't kept or sent."),

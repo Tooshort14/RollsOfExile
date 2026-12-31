@@ -1,12 +1,13 @@
 """The text of a release, and the last look before it is published (build-exe.yml).
 
-    python tools/release_text.py review 1.2.3          is docs/safety-review.md about this version? Without it nothing is built or published
+    python tools/release_text.py review 1.2.3          is docs/safety-review.md about this version, and about these files? Without it nothing is built or published
     python tools/release_text.py write dist 1.2.3      dist/release.md: what's new, the virus scan (dist/scan.md), and where to read on
     python tools/release_text.py ready dist 1.2.3      is every file there, unchanged since the scan, and called clean?
 
 The app shows this text before a player updates (poe2_update.notes_lines): short, and addresses are written out, because it doesn't know links."""
 import os
 import re
+import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -17,7 +18,7 @@ import virus_scan as VS
 TITLE = "# Safety review of Rolls of Exile "
 GAP = "[fill in"                                           # what is still open in the form
 PARTS = ("## What was looked for", "## Found and fixed", "## What couldn't be checked")
-WORDS = ("**Commits:**", "**Date:**", "**Who did it:**", "AI agent", "not an independent audit by a person")
+WORDS = ("**Commits:**", "**Reviewed commit:**", "**Date:**", "**Who did it:**", "AI agent", "not an independent audit by a person")
 
 
 def read(*path):
@@ -40,6 +41,21 @@ def review_problem(version, text=None):
         return "docs/safety-review.md still says on top that it is the empty form"
     missing = [p for p in PARTS + WORDS if p not in text]
     return f"docs/safety-review.md lacks {missing}" if missing else ""
+
+
+def unseen(text, folder=ROOT):
+    """What the review hasn't seen, or "": it names the commit it was made on, and after that only the review itself and our notes (claude/) may change."""
+    sha = re.search(r"^- \*\*Reviewed commit:\*\* `([0-9a-f]{40})`$", text.replace("\r\n", "\n"), re.M)
+    if not sha:
+        return "docs/safety-review.md doesn't name the commit it is about (**Reviewed commit:** and all 40 characters)"
+    git = lambda *x: subprocess.run(["git", "-C", folder, *x], capture_output=True, text=True)
+    if git("merge-base", "--is-ancestor", sha[1], "HEAD").returncode:
+        return f"the reviewed commit {sha[1]} isn't part of this version"
+    changed = git("diff", "--name-only", "--no-renames", sha[1], "HEAD")
+    if changed.returncode:
+        return "git can't say what changed since the review"
+    rest = [f for f in changed.stdout.splitlines() if f != "docs/safety-review.md" and not f.startswith("claude/")]
+    return f"changed after the review, so nobody has looked at it: {', '.join(rest[:9])}" if rest else ""
 
 
 def compose(version, scan, new):
@@ -77,7 +93,7 @@ def not_ready(folder, version):
 def main(args):
     what, *more = args or [""]
     if what == "review" and len(more) == 1:
-        problem = review_problem(more[0])
+        problem = review_problem(more[0]) or unseen(read("docs", "safety-review.md"))
     elif what == "write" and len(more) == 2:
         with open(os.path.join(more[0], "scan.md"), encoding="utf-8") as f:
             text = compose(more[1], f.read(), read("docs", "whats-new.md"))

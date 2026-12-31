@@ -3,8 +3,8 @@
 One line each, with the date.
 
 **The owner's picks (30 Dec 2026), these win over the lines below.**
-- Yes: skip empty cells on Tablets and Orb of Chance; the tablet price check that leaves out modifiers; newer texts in Korean; a practice bench; start from a blue base with two good stats or an almost finished rare
-  ("fuck yes": built, Craft planner); "I already have"; "sell now or one more try?"; tablet price list in Safe; prices for pairs of affixes; a whole guide set as one shopping list; the whole app in Korean.
+- Yes: skip empty cells on Tablets and Orb of Chance (built); the tablet price check that leaves out modifiers (built); newer texts in Korean (written, a Korean player has to read them); a practice bench; start from a blue base with two good stats or an almost finished rare
+  ("fuck yes": built, Craft planner); "I already have"; "sell now or one more try?"; tablet price list in Safe (built); prices for pairs of affixes; a whole guide set as one shopping list; the whole app in Korean.
 - No: loot filter by today's prices; next passive or support gem; currency price history; list of what was sold; stop Orb of Chance when buying is cheaper; more item types for Orb of Chance ("only belts and rings are needed").
 - Yes, too: Ritual rewards and Well of Souls choices off the screen; a craft diary "if it can work as intended"; the panel over the game, only for when "stay on top" is off (his guess of what it's for).
 - Trust (30 Dec 2026, the owner: "I want people to trust our product to the fullest extent"; "Yes have an agent build 1 to 6"): built, see project-notes ("No clean scan, no release"). Open: what only he can switch on

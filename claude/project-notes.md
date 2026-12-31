@@ -1469,6 +1469,7 @@ gives one answer on top ("Craft it, then sell it", "Sell it now, or gamble", "Se
   The script version's launcher still takes the newest pyautogui, pyperclip, pynput and lupa on a player's PC. The Linux and Mac builds do, too (on hold).
 
 **Releases that anyone can check** (30 Dec 2026, the owner's yes to six things; local, the workflow never ran on GitHub yet):
+- *The review is about one commit* (30 Dec 2026, found by the safety check itself): `release_text.unseen` names every file that changed after **Reviewed commit** in docs/safety-review.md, and the build stops.
 - *No clean scan, no release* (`tools/virus_scan.py`, tests/smoke_scan.py with made-up answers): 0x800106ba means that Defender's service was off on GitHub's machine, for a moment (0.31.0 and 0.15.0; the same machine image scanned
   0.30.0 fine). It ends with the same code 2 as a finding. Five tries in about 8 minutes, each starts the service and gets the newest list; a finding stays one. Then the job fails and says what to do. No switch gets around it.
   VirusTotal only informs. `--try` is a step of windows-test: **look at it there before the first release.**
@@ -1652,7 +1653,8 @@ checked against his logged-in browser: 120/95/90/110/65). `TR.slims` makes small
   with the one hardest stat (that question is gone).
 - **Kinds beat single items.** One better item saves only 10 to 17%, because after it goes wrong the player is back at white bases. A kind that is for sale again and again saves half and more. Measured on real
   listings, average cost in Exalted Orbs: Ancestral Tiara with five stats: white 388, blue with the hardest stat 247 (the app until 0.31), blue with Energy Shield and Intelligence 128 (288 for sale, 3 each, about 4
-  needed instead of 36), rare with three stats and two open suffixes 137. Amethyst Ring with three stats: white 111, rare with Fire and Cold Resistance and an open prefix 52, one single blue one for 3: 4 in all.
+  needed instead of 36), rare with three stats and two open suffixes 137. Amethyst Ring with three stats: white 111, rare with Fire and Cold Resistance and an open prefix 52, one single blue one for 3: 4 in all. Tasalian Greaves with Movement Speed, Life, Fire and Cold Resistance: white 479, rare with
+  three of them and an open prefix 31 (340 for sale, 3 each, about 3 needed), blue with Movement Speed and Fire Resistance 60.
 - How: `questions` takes the calculation's own value of each half-done item (2 blue, 3 rare questions), `Reader` reads a listing's modifiers (one it can't place: the listing is left out), `find` calculates the way from
   the three kinds that look best (three side by side: with two it once picked the wrong ones) and holds single ones against the best kind. Every cost is played. A kind needs 3 offers that are any good, as many for
   sale as the craft needs, and has to save 10%. The best kind becomes `R["part"]`, so cards, steps and live helper need nothing new.
