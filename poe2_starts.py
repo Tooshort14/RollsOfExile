@@ -132,11 +132,11 @@ def _query(base, groups, rarity="", level=None, most=None):
     return q
 
 
-def questions(policy, base, names, index, local, room=TR.ROOM, level=1):
-    """What to ask for, [{"rarity", "wants", "open": {side: open slots it needs}, "value", "query", "small"}]: magic items with a prefix and a suffix of the goal or one stat alone, and rare ones with all but one
+def questions(policy, base, names, index, local, room=TR.ROOM):
+    """What to ask for, [{"rarity", "wants", "open": {side: open slots it needs}, "value", "level", "query", "small"}]: magic items with a prefix and a suffix of the goal or one stat alone, and rare ones with all but one
     or two of the stats and the open slots for the rest. The calculation from white bases picks: of each sort those that leave the least to do. "query" asks for everything (it's what the
     player opens, too), "small" leaves out what an item shows by itself (item level, corrupted, ...) and fits into what the site takes without a login on a bad day (poe2_trade.cost): each item is
-    looked at anyway. level: the item level it needs."""
+    looked at anyway. "level": the item level that the stats it still needs can roll at, all tiers that will do: for those it has already it doesn't matter."""
     goal, pool, top = policy.goal, policy.pool, policy.sol.top
     known = {w: f for w, f in ((w, filters_of(w, pool, names, index, local)) for w in goal.wants) if f}
     need = sum(n for n, _ws in goal.groups)
@@ -157,8 +157,8 @@ def questions(policy, base, names, index, local, room=TR.ROOM, level=1):
                     room_[side] = n
             one += [{"id": TR.EMPTY[k], "disabled": False, "value": {"min": n}} for k, n in room_.items()]
         groups = ([{"type": "and", "filters": one}] if one else []) + [{"type": "count", "value": {"min": 1}, "filters": alts} for alts in any_]
-        small = _query(base, groups, rarity)
-        return {"rarity": rarity, "wants": ws, "open": room_, "value": v, "query": _query(base, groups, rarity, level, _most(pool)), "small": small} if TR.cost(small) <= room else None
+        small, level = _query(base, groups, rarity), GD.needed_ilvl(goal, pool, [w for w in goal.wants if w not in ws])
+        return {"rarity": rarity, "wants": ws, "open": room_, "value": v, "level": level, "query": _query(base, groups, rarity, level, _most(pool)), "small": small} if TR.cost(small) <= room else None
     of = lambda side: [w for w in known if w.side == side]
     first = lambda sets, rarity, n: sorted((r for r in (row(ws, rarity) for ws in sets) if r), key=lambda r: r["value"])[:n]
     out = first(itertools.chain(itertools.product(of("prefix"), of("suffix")), ((w,) for w in known)), "magic", 2)
@@ -175,7 +175,7 @@ def _most(pool):
     return GD.PLAIN_MAX_ILVL if pool.ilvl <= GD.PLAIN_MAX_ILVL else None
 
 
-def _offers(client, league, k, n, reader, level, to_price):
+def _offers(client, league, k, n, reader, to_price):
     """(how many are for sale, how many were read, [{"entry", "item", "lines", "price", "seller"}] of those that can be crafted on) for one of the questions"""
     room, most = client.room() if hasattr(client, "room") else None, _most(reader.pool)
     total, got = client.entries(k["query"] if room is None or TR.cost(k["query"]) <= room else k["small"], league, n)
@@ -183,7 +183,7 @@ def _offers(client, league, k, n, reader, level, to_price):
     for e in got:
         it, lst = e.get("item") or {}, e.get("listing") or {}
         cost, one = to_price(lst.get("price") or {}), reader.read(it)
-        if cost is None or cost <= 0 or one is None or one[0]["rarity"] != k["rarity"] or not level <= int(it.get("ilvl") or 0) <= (most or 100):
+        if cost is None or cost <= 0 or one is None or one[0]["rarity"] != k["rarity"] or not k["level"] <= int(it.get("ilvl") or 0) <= (most or 100):
             continue
         out.append({"entry": e, "item": one[0], "lines": one[1], "price": cost, "seller": (lst.get("account") or {}).get("name") or e.get("id")})
     return total, len(got), sorted(out, key=lambda o: o["price"])
@@ -226,22 +226,22 @@ def find(client, league, calc, goal, pool, cls, base, ilvl, index, names, to_pri
     if not isinstance(pol, SV.Best):
         return out
     local = TR.own_lines(cls) or ("weapon" if local else "")
-    reader, level, asked = Reader(pool, one or {}, des, names), GD.needed_ilvl(goal, pool), 0
-    plan, singles = questions(pol, base, names, index, local, level=level), []
+    reader, asked = Reader(pool, one or {}, des, names), 0
+    plan, singles = questions(pol, base, names, index, local), []
     found = []
     try:
         for i, k in enumerate(plan):
             if stop():
                 return None
             told(f"Looking for a better start: {i + 1} of {len(plan)}...")
-            total, n, offers = _offers(client, league, k, 10, reader, level, to_price)
+            total, n, offers = _offers(client, league, k, 10, reader, to_price)
             asked, out["looked"] = asked + 1, out["looked"] + n
             out["asked"] = asked
             singles += [dict(o, query=k["query"]) for o in offers]
             # what's left out: too much on them that's in the way, and those that are finished already (they are looked at one by one below)
             use = [o for o in offers if (lambda v: v is not None and 0 < v < pol.sol.top)(pol.value(o["item"]))]
-            # and one with a stat more than its kind is named for is luck: what he buys again and again doesn't have it
-            kind = [o for o in use if len(goal.satisfied(o["item"]["mods"])) <= len(k["wants"])]
+            # a kind has the stats it's named for. One with a stat more is luck: what he buys again and again doesn't have it
+            kind = [o for o in use if set(goal.satisfied(o["item"]["mods"])) == set(k["wants"])]
             if len(kind) >= AGAIN and len(use) >= (KIND if k["rarity"] == "rare" else 0) * n:
                 found.append(dict(k, label=" and ".join(GD.lowest(pool, w) for w in k["wants"]), listed=total if len(use) == n else type(total)(total * len(use) // n), offers=kind))
     except (TR.RateLimited, TR.TooComplex, OSError) as e:

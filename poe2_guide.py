@@ -1637,13 +1637,13 @@ def near_essences(goal, pool, cls, essences):
     return list(best.values())
 
 
-def needed_ilvl(goal, pool):
+def needed_ilvl(goal, pool, wants=None):
     """The lowest item level at which every accepted tier of every wanted stat can still roll (and the Well of
     Souls still offers lich mods). A base at this level has the same or better odds than at pool.ilvl (fewer
     high-level junk mods), so pricing it there never makes a route look cheaper than it is. Stats this function
-    can't place (essence-only) keep pool.ilvl."""
+    can't place (essence-only) keep pool.ilvl. wants: only these stats, for an item that has the others already."""
     need = 1
-    for w in goal.wants:
+    for w in goal.wants if wants is None else wants:
         lv = [pool.by_id[i][1][2] for i in w.ids if i in pool.by_id]
         dv = [pool.des_by_id[i][1][2] for i in w.ids if i in pool.des_by_id]
         if dv:

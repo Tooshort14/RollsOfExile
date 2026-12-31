@@ -1839,7 +1839,10 @@ class Best(GD.Policy):
         level = f"{need} to {top}" if top else f"{need} or higher"
         if start_label and res.uses.get(GD.BASE):
             again = getattr(res, "again", None) or res.start
-            kind = ((again[0] if isinstance(again, list) else again) or {}).get("rarity", "magic")
+            first = (again[0] if isinstance(again, list) else again) or {}
+            kind, has = first.get("rarity", "magic"), goal.satisfied(first.get("mods", ()))
+            need = min(GD.needed_ilvl(goal, p.pool, [w for w in goal.wants if w not in has]), ilvl)               # what it has already needs no item level any more
+            level = f"{need} to {top}" if top else f"{need} or higher"
             steps.append({"id": "buy", "title": f"Buy {kind} {base_name} bases that already have {start_label}, item level {level}", "ilvl": need, "ilvl_max": top, "uses": {GD.BASE: res.per_item(GD.BASE)},
                           "short": [("note", need_)], "lines": [("note", f"{need_} Those that go wrong get thrown away."),
                                     ("basics", f"{'Rare is yellow' if kind == 'rare' else 'Magic is blue'}. A failed base can't be wiped in PoE2: put it aside.")]})

@@ -937,7 +937,7 @@ PoE2_base_stats.json). One gap is left on purpose: Pick stats on Chaos spam know
 
 ## Pictures of the app, and two layout flaws they showed (2026-12-23)
 
-- `SCREENSHOTS.md` with `docs/screenshots/` (11 Safe, 6 Full, all of 0.31.0, 30 Dec 2026; two of them on the README too; 1300 wide, example items and prices): the address to give players. Taken without
+- `SCREENSHOTS.md` with `docs/screenshots/` (13 Safe, 6 Full; safe_better and safe_tablets of 0.32.0, the others of 0.31.0, 30 Dec 2026; two of them on the README too; 1300 wide, example items and prices): the address to give players. Taken without
   a PC from the real app with a simulated game; nothing in them is the owner's.
 - Stash scanner: the list's scroll bar lay over "Open in Item check" and "Price check" (both in row 3). Home: the banner's lines lay over each
   other when Windows shows text at 125% or more. Both fixed after 0.20.1, tested in tests/smoke_window.py. Not released yet.
@@ -1661,4 +1661,6 @@ checked against his logged-in browser: 120/95/90/110/65). `TR.slims` makes small
 - It looks by itself after "Find routes" when 12 requests are free, else there is a button.
 - Found by the number check before the release, all fixed with a test: without a price for white bases a single item looked cheaper than it is (white ones counted as free); one lucky listing with a stat more made
   its whole kind look cheap; more needed than the ten read (the rest now costs what the dearest of them asks); a price from the league before; 400 plays were up to a tenth off (1,000 now).
+- Two rules from trying it on the page: only the stats that are still missing need an item level (else most offers were thrown away), and every item of a kind is checked for the very stats the kind is named for (the site
+  adds up two weak modifiers).
 - Not tried: buying one and crafting it in the game with the app's steps.

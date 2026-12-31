@@ -1,6 +1,6 @@
 # Rolls of Exile in pictures
 
-Your crafting buddy for Path of Exile 2, version 0.31. The items and prices in the pictures are examples. All odds and costs are estimates.
+Your crafting buddy for Path of Exile 2, version 0.32. The items and prices in the pictures are examples. All odds and costs are estimates.
 
 [Download the newest version](https://github.com/Tooshort14/RollsOfExile/releases/latest) · Free to download and free to use
 
@@ -9,6 +9,10 @@ Your crafting buddy for Path of Exile 2, version 0.31. The items and prices in t
 **Craft planner.** Pick your stats and get the craft step by step, with a shopping list and what it costs.
 
 ![Craft planner with the steps, the shopping list and the average cost](docs/screenshots/safe_plan.png)
+
+**Start from a better item.** The planner also looks for blue and rare items on sale that already have some of your stats. Often you need far fewer of them than white bases.
+
+![Craft planner: rare boots with three of the four stats bring the average cost from 2.3 Divine to 39 Exalted Orbs](docs/screenshots/safe_better.png)
 
 **My build.** Load your guide's build: does the whole set fit? It adds up resistances, attributes and Spirit, and says what is still missing.
 
@@ -25,6 +29,10 @@ Your crafting buddy for Path of Exile 2, version 0.31. The items and prices in t
 **Build.** Paste your Path of Building 2 code and copy an item: how much damage and survivability you would gain or lose, what each line on your gear gives you, and what to look for next.
 
 ![Build page: a copied ring against the two rings of the build, and the worth of each line on the boots](docs/screenshots/safe_build.png)
+
+**Tablets.** What tablets with each affix ask for. Copy one of yours, and it says if it's worth keeping.
+
+![Tablets page in Safe: prices and marks for each affix, and a copied tablet to keep](docs/screenshots/safe_tablets.png)
 
 **Upgrades.** Load the build you follow and your own character: it says what to replace next, what to look for, and what the new item has to keep.
 

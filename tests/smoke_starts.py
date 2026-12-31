@@ -84,16 +84,18 @@ ask = lambda policy, base, idx=index, **k: ST.questions(policy, base, EX.names, 
 qs = ask(pol, RING[1]); fams = [(q["rarity"], sorted(w.family for w in q["wants"])) for q in qs]
 check(len(qs) == 5 and [f[0] for f in fams] == ["magic"] * 2 + ["rare"] * 3 and ("magic", ["FireResistance", "IncreasedLife"]) in fams and ("rare", ["ColdResistance", "FireResistance"]) in fams, fams)
 check(all(TR.cost(q["small"]) <= TR.ROOM and TR.cost(q["query"]) <= TR.ROOMS[0] for q in qs) and 2 * len(qs) + 2 <= ST.TRIPS, [(TR.cost(q["small"]), TR.cost(q["query"])) for q in qs])
-full = ask(pol, RING[1], level=63)[-1]; fl = full["query"]["query"]["filters"]
-check(fl["type_filters"]["filters"] == {"rarity": {"option": "rare"}} and fl["misc_filters"]["filters"] == {"ilvl": {"min": 63}, **TR.CLEAN} and "filters" not in full["small"]["query"] and full["small"]["query"]["stats"] == full["query"]["query"]["stats"], "all that the site can look at, and the same without what an item shows by itself")
+full = dict(ask(pol, RING[1])[-1]); full["query"]["query"]["filters"]["misc_filters"]["filters"]["ilvl"]["min"] = full["level"] = 40; fl = full["query"]["query"]["filters"]
+check(fl["type_filters"]["filters"] == {"rarity": {"option": "rare"}} and fl["misc_filters"]["filters"] == {"ilvl": {"min": 40}, **TR.CLEAN} and "filters" not in full["small"]["query"] and full["small"]["query"]["stats"] == full["query"]["query"]["stats"], "all that the site can look at, and the same without what an item shows by itself")
 low_g, low_p = setup(*RING, 60, (*LIFE, 3), (*FIRE, 3), (*COLD, 3)); lp = SV.route(low_g, low_p, "Rings", price, 5.0, ESS, runs=100).policy
-check(all(q["query"]["query"]["filters"]["misc_filters"]["filters"]["ilvl"] == {"min": 40, "max": 64} for q in ask(lp, RING[1], level=40)), "worked out for level 60: basic Forgemark materials do nothing on items above 64")
+check(all(q["query"]["query"]["filters"]["misc_filters"]["filters"]["ilvl"] == {"min": q["level"], "max": 64} for q in ask(lp, RING[1])), "worked out for level 60: basic Forgemark materials do nothing on items above 64")
+lv = lambda *ws: max(P_[2] for w in ws for P_ in [pool.by_id[i][1] for i in w.ids]); need1 = {tuple(sorted(w.family for w in q["wants"])): q["level"] for q in ask(pol, RING[1])}
+check(need1 == {tuple(sorted(w.family for w in q["wants"])): lv(*[w for w in goal.wants if w not in q["wants"]]) for q in ask(pol, RING[1])} and len(set(need1.values())) > 1, ("only what it still needs has to be able to roll", need1))
 class One:
     def __init__(s, room): s.r, s.q = room, []
     def room(s): return s.r
     def entries(s, q, league, n): s.q.append(q); return 3, [item(*RING, [(*FIRE, 3), (*COLD, 3)], ilvl=l) for l in (39, 40, 64, 65)]
 for room_, which in ((None, "query"), (100, "query"), (50, "small")):
-    o_ = One(room_); x_ = ST._offers(o_, "x", full, 10, ST.Reader(low_p, PO.data[RING[0]][RING[1]], EX.desecrated_pool(*RING), EX.names), 40, to_price); check(o_.q == [full[which]] and [o["entry"]["item"]["ilvl"] for o in x_[2]] == [40, 64], ("the large question while the site takes it, and the item levels the cost was worked out for", room_, [o["entry"]["item"]["ilvl"] for o in x_[2]]))
+    o_ = One(room_); x_ = ST._offers(o_, "x", full, 10, ST.Reader(low_p, PO.data[RING[0]][RING[1]], EX.desecrated_pool(*RING), EX.names), to_price); check(o_.q == [full[which]] and [o["entry"]["item"]["ilvl"] for o in x_[2]] == [40, 64], ("the large question while the site takes it, and the item levels the cost was worked out for", room_, [o["entry"]["item"]["ilvl"] for o in x_[2]]))
 two = next(q for q in qs if q["rarity"] == "rare" and all(w.side == "suffix" for w in q["wants"])); f = {x["id"]: x["value"]["min"] for x in two["query"]["query"]["stats"][0]["filters"]}
 worst = lambda fam: int(ST.re.search(r"\((\d+)-", EX.names[by(*RING, "suffix", fam, 3)[1]][1])[1])
 check(two["open"] == {"prefix": 1} and f == {"explicit.fire": worst("FireResistance"), "explicit.cold": worst("ColdResistance"), TR.EMPTY["prefix"]: 1}, ("the lowest roll of the lowest tier that will do, and the open prefix for the Life", two["open"], f))
@@ -128,7 +130,7 @@ check(abs(sum(rng_costs) / 4 - k["mean"]) < .12 * k["mean"], (rng_costs, k["mean
 check(k["res"].uses[GD.BASE] >= k["res"].done, "every one of them is paid for")
 # what must never count
 mix = [res(1, corrupted=True), res(1, ilvl=20), item(*RING, [(*FIRE, 3), (*COLD, 3)], cost=(1, "mirror")), res(0), res(7), res(5)]; need_ = GD.needed_ilvl(goal, pool)
-total, n, ok = ST._offers(Site({RES: (3000, mix)}, pol, RING[1]), "Test", two, 10, R, need_, to_price)
+total, n, ok = ST._offers(Site({RES: (3000, mix)}, pol, RING[1]), "Test", two, 10, R, to_price)
 check((total, n) == (3000, 6) and [o["price"] for o in ok] == [5, 7] and need_ > 20, ("corrupted, a too low item level, a currency without a rate, for nothing: left out", need_, [o["price"] for o in ok]))
 r, s = find({RES: (3000, [res(500 + i) for i in range(10)])}); check(r["kinds"] == [] and r["starts"] == [], "dearer than white bases: not shown")
 r, s = find({RES: (1, [res(1)])}); check(r["kinds"] == [], "a single one isn't something to buy again and again")
@@ -146,11 +148,14 @@ for rows in (plain4, plain4[:8] + [item(*RING, [(*FIRE, 1), (*COLD, 1), ("suffix
     r = ST.find(Site4(rows), "T", c4, g4, p4, "Rings", RING[1], 82, index, EX.names, to_price, price, ESS, one=PO.data["Rings"][RING[1]], des=EX.desecrated_pool("Rings", RING[1]), white=5.0)
     s4[len(s4)] = [(len(k["wants"]), max(len(g4.satisfied(i["mods"])) for i in k["items"])) for k in r["kinds"]]
 check(all(has <= n for v in s4.values() for n, has in v), ("the items of a kind have the stats it's named for, not more", s4))
+# the site adds up what two weak modifiers give, and then it's no better than a stat that is missing: each item has to have the very stats
+weak = [item(*RING, [(*FIRE, 3), (*LIFE, 3), (*JUNK, 4)], cost=(1 + i / 10, "exalted")) for i in range(9)]
+r, s = find({RES: (3000, weak)}); check(all(w in goal.satisfied(i["mods"]) for k in r["kinds"] for i in k["items"] for w in k["wants"]) and not r["kinds"], [k["label"] for k in r["kinds"]])
 # nobody knows what a white base costs: a single item that needs some when it goes wrong has no cost, and isn't free
 r, s = find({RES: (1, [item(*RING, [(*FIRE, 1), (*COLD, 1), (*JUNK, 4)], cost=(2, "exalted"))])}, white=None); check(r["starts"] == [], ("white bases without a price aren't free", r["starts"]))
 r, s = find({RES: (1, [item(*RING, [(*LIFE, 1), (*FIRE, 1), (*COLD, 1)], cost=(300, "exalted"))])}, white=None); check(len(r["starts"]) == 1, "a finished one needs none")
 # a blue one isn't of the rare kind
-o_ = One(50); o_.entries = lambda q, league, n: (2, [item(*RING, [(*LIFE, 3), (*FIRE, 3)], rarity="Magic"), res(1)]); check([o["item"]["rarity"] for o in ST._offers(o_, "x", two, 10, R, 1, to_price)[2]] == ["rare"], "only the rarity it asked for")
+o_ = One(50); o_.entries = lambda q, league, n: (2, [item(*RING, [(*LIFE, 3), (*FIRE, 3)], rarity="Magic"), res(1)]); check([o["item"]["rarity"] for o in ST._offers(o_, "x", two, 10, R, to_price)[2]] == ["rare"], "only the rarity it asked for")
 # one stat: nothing is half done, so nothing is asked, and the page can say so
 g1, p1 = setup(*RING, 82, (*LIFE, 3)); c1 = SV.route(g1, p1, "Rings", price, 5.0, ESS, runs=100)
 r = ST.find(One(None), "T", c1, g1, p1, "Rings", RING[1], 82, index, EX.names, to_price, price, ESS, one=PO.data["Rings"][RING[1]], des=EX.desecrated_pool("Rings", RING[1]), white=5.0); check(r["asked"] == 0 and r["looked"] == 0, r)

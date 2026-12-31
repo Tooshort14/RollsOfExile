@@ -4,7 +4,7 @@
 **Never clicks, presses keys or moves your mouse**
 - **Upgrades:** paste your guide's PoB code and load your own character! It says what to replace next, tries real items for sale on YOUR build, and plans your budget.
 - **Build:** copy any item and see the damage and survivability you'd gain or lose.
-- **Craft planner:** craft it, or just buy it? Then every step, with the odds and what it usually costs.
+- **Craft planner:** craft it, or just buy it? It finds half-done items on sale to start from, then gives you every step, with the odds and what it usually costs.
 - **My build:** does your guide's whole set fit? It adds up resistances, attributes and Spirit.
 - **Live helper:** crafts along with you and tells you the next orb. *Only in Safe:* it says the result OUT LOUD and warns you before you use the wrong orb.
 - **Appraise:** found something good? It says: sell it now, or add this stat first.
@@ -13,6 +13,7 @@
 - **Price check:** how many sellers a price comes from, price fixers, and 3-to-1 swaps that pay today.
 - **Vaal:** every corruption your item can get, with its chance.
 - **Search regex:** click the mods you hate, paste, and bad waystones stand out.
+- **Tablets:** what each affix sells for today, and if yours is worth keeping.
 - **My shop and maps:** tells you when you're undercut, and times every map.
 
 # :red_circle: FULL
@@ -20,7 +21,7 @@
 - **Chaos spam:** rolls until YOUR stats land, then stops. Fast mode is about 3x faster.
 - **Transmute & Augment:** a whole tab of bases in one go.
 - **Waystone roller:** rolls until it has the mods you want.
-- **Tablets:** Transmute and Augment a whole tab. It can mark affixes by today's prices.
+- **Tablets:** Transmute and Augment a whole tab.
 - **Orb of Chance:** a whole tab of white belts, rings or amulets. Uniques stay.
 - **Forgemaster's Bench:** does your 3-to-1 swaps by itself.
 - **Stash scanner:** reads a whole tab and picks the best items to craft on.
