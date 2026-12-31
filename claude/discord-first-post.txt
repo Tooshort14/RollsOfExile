@@ -2,9 +2,9 @@
 
 # :green_circle: SAFE
 **Never clicks, presses keys or moves your mouse**
-- **Upgrades:** paste your guide's PoB code and load your own character! It says what to replace next, tries real items for sale on YOUR build, and plans your budget.
+- **Upgrades:** paste your guide's PoB code and load your own character! It says what to replace next and tries real items for sale on YOUR build.
 - **Build:** copy any item and see the damage and survivability you'd gain or lose.
-- **Craft planner:** craft it, or just buy it? It finds half-done items on sale to start from, then gives you every step, with the odds and what it usually costs.
+- **Craft planner:** craft it, or just buy it? It finds half-done items on sale to start from, then shows every step with odds and cost.
 - **My build:** does your guide's whole set fit? It adds up resistances, attributes and Spirit.
 - **Live helper:** crafts along with you and tells you the next orb. *Only in Safe:* it says the result OUT LOUD and warns you before you use the wrong orb.
 - **Appraise:** found something good? It says: sell it now, or add this stat first.
@@ -13,7 +13,7 @@
 - **Price check:** how many sellers a price comes from, price fixers, and 3-to-1 swaps that pay today.
 - **Vaal:** every corruption your item can get, with its chance.
 - **Search regex:** click the mods you hate, paste, and bad waystones stand out.
-- **Tablets:** what each affix sells for today, and if yours is worth keeping.
+- **Tablets:** what each affix asks for, and if yours is worth keeping.
 - **My shop and maps:** tells you when you're undercut, and times every map.
 
 # :red_circle: FULL
