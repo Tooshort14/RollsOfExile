@@ -4,6 +4,9 @@
 - **Fixed:** "Shop check failed: Query is too complex". The trade site now refuses large searches, and one rare item was enough to stop the whole check. The app asks smaller searches and checks the rest itself.
 - **One item can't stop the others any more:** if the site refuses every search for an item, its row says so, and the rest is still compared. The app suggests no lower price for that item.
 
+**All pages that ask for prices**
+- **Fewer unknown prices:** the trade site takes larger searches again than yesterday. The app now tries the larger one first and only then a small one.
+
 ### New in 0.31.0 (also today)
 
 **Tablets have their own page (Full only)**

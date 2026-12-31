@@ -258,14 +258,35 @@ ask_ = lambda one, r=six, odd=None: SH.market(one, SH.row_of(r), "League", conv,
 # others sell exactly the same: found with a smaller search, and what doesn't fit isn't counted
 cheap6 = [ring_(f"c{i}", f"C#{i}", 1 + i % 7, sorted(_rnd.Random(i).sample(range(6), 3))) for i in range(500)]
 s6, one6 = strict_([six], [six] + cheap6 + [ring_(f"s{i}", f"S#{i}", 500 + 10 * i) for i in range(5)] + [ring_("cor", "X#1", 2, corrupted=True)]); mk6 = ask_(one6)
-check(mk6 and mk6["n"] >= 3 and mk6["min"] == 500 and mk6["label"] == "all its stats" and s6.no <= 1, (mk6, s6.no))
-n6 = len(s6.asked); one6.brake.known.clear(); ask_(one6); check(s6.no <= 1 and len(s6.asked) - n6 <= 6, ("the limit is known by now, and one item takes no more requests than before", len(s6.asked) - n6))
+check(mk6 and mk6["n"] >= 3 and mk6["min"] == 500 and mk6["label"] == "all its stats" and s6.no <= 2, (mk6, s6.no))
+n6 = len(s6.asked); one6.brake.known.clear(); ask_(one6); check(s6.no <= 2 and len(s6.asked) - n6 <= 6, ("the limit is known by now, and one item takes no more requests than before", len(s6.asked) - n6))
+s6, one6 = strict_([six], [six] + cheap6 + [ring_(f"s{i}", f"S#{i}", 500 + 10 * i) for i in range(5)] + [ring_("cor", "X#1", 2, corrupted=True)], 100); mk6 = ask_(one6)
+check(mk6["n"] == 5 and mk6["min"] == 500 and s6.no == 1 and len(s6.asked) == 3, ("the site takes 100: refused once, and then the whole answer", mk6, len(s6.asked)))
 # nobody sells the same: then with one stat less, the commonest of them, and it says so
 s6, one6 = strict_([six], [six] + cheap6 + [ring_(f"f{i}", f"F#{i}", 300 + i, range(1, 6)) for i in range(5)]); mk6 = ask_(one6)
-check(mk6 and mk6["n"] >= 3 and mk6["min"] == 300 and mk6["label"] == "5 of its 6 stats" and all(TR.cost(q) <= 50 for q in s6.asked[1:] if q != "fetch"), (mk6, len(s6.asked)))
-check(len(s6.asked) <= 12, ("not a flood of requests", len(s6.asked)))
+check(mk6 and mk6["n"] >= 3 and mk6["min"] == 300 and mk6["label"] == "5 of its 6 stats" and s6.no <= 2 and all(TR.cost(q) <= 50 for q in s6.asked[2:] if q != "fetch"), (mk6, len(s6.asked)))
+check(len(s6.asked) <= 13, ("not a flood of requests", len(s6.asked)))
 # nobody sells anything like it, and it's sure: as before
-s6, one6 = strict_([six], [six]); check(ask_(one6) is None, "nobody else sells one like it")
+s6, one6 = strict_([six], [six], 500); check(ask_(one6) is None, "nobody else sells one like it")
+def says_(one, r=six):
+    try: return ask_(one, r)
+    except TR.TooComplex: return "unknown"
+# (found by the check before 0.31.1) five fixed ones of six found nobody: others may sell five other ones of them. That isn't "nobody"
+for more_ in ([], [ring_(f"r{i}", f"R#{i}", 300 + i, range(5)) for i in range(8)]):
+    s6, one6 = strict_([six], [six] + more_); got = says_(one6); check(got == "unknown" or got["min"] == 300, ("nobody knows", got))
+# the first twenty have one like his and more come later: no worse ones are looked at then, and one seller gives no price
+three_ = ring_("mine3", "Me#1234", 900, (0, 1, 2, 4)); near_ = [ring_(f"w{i}", f"W#{i}", 1 + i, (1, 2, 4)) for i in range(19)] + [ring_("n1", "N#1", 15.5, (0, 1, 2, 4))] + [ring_(f"g{i}", f"G#{i}", 880 + i, (0, 1, 2, 4)) for i in range(25)] + [ring_(f"x{i}", f"X#{i}", 40 + i, (1, 2, 4)) for i in range(40)]
+s6, one6 = strict_([three_], near_); got = says_(one6, three_); check(got == "unknown" or got["label"] == "all its stats", ("part of a list says nothing about the rest of it", got))
+if got != "unknown": check(SH.suggest(SH.row_of(three_), 900, got, 1)[2] is None or got["n"] >= 3, got)
+# the ten cheapest copies of a unique are all from one seller, or all his
+two_st = dict(UNIQUE, properties=[], explicitMods=UNIQUE["explicitMods"] + [{"description": "+16 to Intelligence", "hash": "stat.explicit.stat_328541901"}]); poor_ = dict(two_st, explicitMods=[{"description": "20% increased Energy Shield", "hash": "stat.explicit.stat_4015621042"}])
+for who_ in ("One#1", "Me#1234"):
+    su, oneu = strict_([], [listing(f"c{i}", who_, 85, "chaos", two_st) for i in range(12)] + [listing(f"p{i}", f"P#{i}", 50, "chaos", poor_) for i in range(9)] + [listing(f"d{i}", f"D#{i}", 90, "chaos", two_st) for i in range(5)], room=45)
+    got = says_(oneu, listing("mu", "Me#1234", 100, "chaos", two_st)); check(got == "unknown" or got["min"] == 85 and got["n"] == 1, (who_, "a badly rolled copy isn't one like his", got))
+    if got != "unknown": check(got.get("part") and "only 1 seller looked at" in SH.suggest(SH.row_of(listing("mu", "Me#1234", 100, "chaos", two_st)), 100, got, 1)[1], got)
+# what the smaller question left out is looked at on the item, also when the site has to check another part of the group itself (how many modifiers are open, a stat from the Well)
+base3 = ring_("mineb", "Me#1234", 900, (0, 1, 4)); junk3 = [ring_(f"j{i}", f"J#{i}", 5 + i % 3, (1, 4)) for i in range(40)]
+s6, one6 = strict_([base3], junk3 + [ring_(f"k{i}", f"K#{i}", 390 + i, (0, 1, 4)) for i in range(5)]); got = says_(one6, base3); check(got == "unknown" or got["min"] >= 390, ("one without the Life isn't like his", got))
 # the same one may be further down than it can look: that isn't "nobody", and a cheaper, worse one isn't its price
 four_ = ring_("mine4", "Me#1234", 900, (0, 1, 2, 4)); worse = [ring_(f"w{i}", f"W#{i}", 1 + i // 9, (1, 2, 4)) for i in range(400)]
 s6, one6 = strict_([four_], worse + [ring_(f"q{i}", f"Q#{i}", 1 + i // 9, (0, 1, 2, 4), base="Linen Belt", properties=[{"name": "Belt", "values": []}]) for i in range(200)] + [ring_("late", "L#1", 700, (0, 1, 2, 4))])
@@ -293,7 +314,20 @@ check(msgs[-1][0] == "shop_result", ("Shop check failed", msgs[-1])); check((a.s
 s7, msgs = whole([six, plain_], [ring_(f"e{i}", f"E#{i}", 60 + i, (0,)) for i in range(5)], room=25)              # his own listings are all it takes
 check(msgs[-1][0] == "shop_result" and all(a.shop_state.markets[k].get("hard") and a.shop_state.markets[k]["mk"] is None for k in ("mine6", "easy")), (msgs[-1][:1], a.shop_state.markets))
 a._shop_rows_from([SH.row_of(x) for x in (six, plain_)]); got = {r["id"]: r for r in a.shop_rows}
-check(all(r["status"] in ("unknown", "slow") and r["new"] is None and "refuses" in r["reason"] and "nobody" not in r["reason"] for r in got.values()), [(r["status"], r["reason"], r["new"]) for r in got.values()])
+check(all(r["status"] in ("unknown", "slow") and r["new"] is None and "not compared" in r["reason"] and "nobody" not in r["reason"] for r in got.values()), [(r["status"], r["reason"], r["new"]) for r in got.values()])
+# another refusal of one item doesn't stop the others, either; and an older version of the app doesn't read "unknown" as "nobody"
+class Odd(Strict):
+    code = 400
+    def __call__(s, req, timeout=0):
+        if req.data and "stat_2891184298" in req.data.decode(): raise urllib.error.HTTPError(req.full_url, s.code, "no", {}, _io3.BytesIO(b'{"error":{"code":2,"message":"Unknown stat provided"}}'))
+        return super().__call__(req, timeout)
+keep_s, Strict = Strict, Odd; s7, msgs = whole([six, plain_], [ring_(f"e{i}", f"E#{i}", 60 + i, (0,)) for i in range(5)])
+check(msgs[-1][0] == "shop_result" and a.shop_state.markets["mine6"].get("hard") and (a.shop_state.markets["easy"]["mk"] or {}).get("n", 0) >= 3, (msgs[-1], a.shop_state.markets))
+Odd.code = 503; s7, msgs = whole([six, plain_], []); check(msgs[-1][0] == "shop_error" and "mine6" not in a.shop_state.markets, ("the site is down: that says nothing about the item", msgs[-1])); Strict = keep_s
+dh = tempfile.mkdtemp(); sh_ = SH.ShopState(dh); sh_.markets = {"a": {"ts": 1, "mk": None, "odd": 0, "own": None, "hard": True}, "b": {"ts": 1, "mk": None, "odd": 0, "own": None}, "c": {"ts": 1, "mk": None, "odd": 0, "own": "divine", "hard": True}}; sh_.save()
+file_ = json.load(open(os.path.join(dh, "shop.json"))); check(list(file_["markets"]) == ["b"] and not file_["markets_own"] and SH.ShopState(dh).markets == sh_.markets, file_)
+a.shop_state.markets["old7"] = {"ts": 1, "mk": None, "odd": 2, "own": None}; a._shop_rows_from([dict(SH.row_of(plain_), id="old7", indexed="2026-12-01T10:00:00Z")]); got = a.shop_rows[0]
+check(got["status"] == "slow" and got["new"] is None and "can't be read" in got["reason"], ("listed for long, and the others ask something nobody can read: no lower price", got["reason"], got["new"]))
 a._conv_known = keep_c
 # screen position of the item: middle of its cells in the calibrated stash grid
 for k, v in (("stash_x1", 100), ("stash_y1", 200), ("stash_x2", 650), ("stash_y2", 750)):
