@@ -15296,19 +15296,22 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 head("SINGLE ITEMS THAT ARE BETTER STILL" if kinds else "SINGLE ITEMS", pady=(10 if kinds else 0, 4))
             price, mean = s.get("price"), s.get("mean")
             left = None if price is None or mean is None else mean - price
-            notes = [(f"The seller asks {s['asks'] or 'an unknown price'}" + ("." if left is None else ", and nothing is left to craft." if left <= 0 else f", then about {self._g_money(left).replace('≈ ', '')} to craft."), TEXT)]
+            done = left is not None and left < 1e-9                       # not by the number of stats: three of the "Any of" can be there and a must-have missing
+            asks = f"he seller asks {s['asks'] or 'an unknown price'}"
+            notes = [(f"Finished already: t{asks}." if done else f"T{asks}." if left is None else f"T{asks}, then about {self._g_money(left).replace('≈ ', '')} to craft.", TEXT)]
             for some, color in ((("want",), GREEN), (("fixed", "other"), MUTED)):                  # his stats first
                 mods = [text.replace("\n", ", ") for text, kind in s["mods"] if kind in some]
                 notes += [("  ·  ".join(mods), color)] if mods else []
             self._g_better_row(box, next(at), s["name"], [(f"{self.BLUE.get(s['rarity'], s['rarity'].capitalize())} {s['base']}", MUTED),
-                                                          ("has all of your stats" if s["have"] >= s["of"] else f"has {s['have']} of your {s['of']} stats", GREEN)],
-                               notes, s, white, instead, now["league"], "I have it: show the steps", lambda s=s: self._g_better_take(s))
+                                                          ("has all of your stats" if done else f"has {s['have']} of your {s['of']} stats" if s["have"] < s["of"] else f"has {s['have']} of the stats you want", GREEN)],
+                               notes, dict(s, lo=None) if done else s, white, instead, now["league"], "I have it: show the steps", None if done else lambda s=s: self._g_better_take(s))
         say(" ".join(x for x in (f"Looked at {n:,} item{'s' if n != 1 else ''} at {now['at']}." if n else "", "A single one can be sold before you get there." if starts else "", note) if x), pady=(8, 0))
         if now.get("oops"):
             say(now["oops"], ORANGE, pady=(4, 0))
 
     def _g_better_row(self, box, row, name, marks, notes, x, white, instead, league, words, act):
-        """Something to begin with: what it is on the left, what the whole craft comes to from there, and the two buttons. x: its "mean", "lo", "hi" (Divine Orbs) and "query"."""
+        """Something to begin with: what it is on the left, what the whole craft comes to from there, and the two buttons. x: its "mean", "lo", "hi" (Divine Orbs) and "query".
+        act: what the second button does, None: there is none."""
         bg = "#171a20"
         f = tk.Frame(box, bg=bg, padx=12, pady=10, highlightthickness=1, highlightbackground=BORDER)
         f.grid(row=row, column=0, columnspan=2, sticky="ew", pady=(0, 6))
@@ -15331,7 +15334,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         do = tk.Frame(f, bg=bg)
         do.grid(row=0, column=2, sticky="ne", padx=(16, 0))
         ttk.Button(do, text="Open on the trade site", command=lambda: self._open_url(TR.search_url(x["query"], league))).pack(fill="x")
-        ttk.Button(do, text=words, style="Accent.TButton", command=act).pack(fill="x", pady=(6, 0))
+        if act:
+            ttk.Button(do, text=words, style="Accent.TButton", command=act).pack(fill="x", pady=(6, 0))
 
     def _g_better_take(self, s):
         """He has it now: it's "My item", and the routes go on from there."""

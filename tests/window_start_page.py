@@ -64,11 +64,13 @@ def once(goal, pool, cls, price, base=0.0, *x, **k):
 m.SV.route = once
 ask, blue = ({"query": {"status": {"option": "securable"}, "type": "Tasalian Greaves", "term": n}} for n in ("rare", "blue"))
 kinds = lambda want, other: [(l, "want") for l, _t in want] + [(l, "other") for l, _t in other]
+DONE = item("Victory Spur", "Tasalian Greaves", "rare", [speed, life, fire])
 def single(name, rarity, asks, price, mods, have, mean, lo, hi, text): return dict(name=name, base="Tasalian Greaves", rarity=rarity, asks=asks, price=price, mods=mods, have=have, of=3, mean=mean, lo=lo, hi=hi, text=text, query=ask)
 TAKEN = item("Ghoul Road", "Tasalian Greaves", "rare", [speed, armour, fire, cold, stren])
 def singles(m_):
     return [single("Ghoul Road", "rare", "4 chaos", .16, kinds([speed, fire], [armour, cold, stren]), 2, .7 * m_, .3 * m_, 2 * m_, TAKEN),
             single("Agony Stride", "rare", "30 exalted", .12, [("+15% to Chaos Resistance", "fixed")] + kinds([life, fire], [cold]), 2, .85 * m_, .2 * m_, None, item("Agony Stride", "Tasalian Greaves", "rare", [life, cold, fire])),
+            single("Victory Spur", "rare", "100 exalted", .4, kinds([speed, life, fire], []), 3, .4, .4, .4, DONE),               # finished already: nothing to craft on it
             single("Dread Trail", "rare", "1 mirror-shard", None, kinds([life], [cold]), 1, None, None, None, item("Dread Trail", "Tasalian Greaves", "rare", [life, cold]))]
 what, go, gone, again = ["all"], threading.Event(), [], []
 def find(client, league, calc, goal, pool, cls, base, ilvl, index, names, to_price, price, essences=None, allowed=None, local=False, one=None, des=None, white=None, told=None, stop=None):
@@ -111,10 +113,12 @@ check("Buy magic Tasalian Greaves bases" in words(a.g_steps) and "magic bases" i
 for t in (m.App.G_BETTER, "BUY THESE INSTEAD OF WHITE BASES", "Blue Tasalian Greaves | 288 for sale", "with " + R["part_label"], "About 12 ex each, and you need about ", "instead of " + a._g_money(white), "% less)", "usually ", "Showing the steps", "Show the steps", "Rare Tasalian Greaves | 12 for sale",
           "The price is from only 2 sellers: rough.", "SINGLE ITEMS THAT ARE BETTER STILL", "Ghoul Road | Rare Tasalian Greaves | has 2 of your 3 stats", "The seller asks 4 chaos, then about ", " to craft.", "or far more", "Dread Trail",
           "The seller asks 1 mirror-shard.", "unknown", "Looked at 47 items at ", "can be sold before"): check(t in said, (t, said))
-check(said.count("instead of") == 4 and "fixed" not in said and "None" not in said and "nan" not in said, ("no word about how much less when it isn't known", said))
+check(said.count("instead of") == 5 and "fixed" not in said and "None" not in said and "nan" not in said, ("no word about how much less when it isn't known", said))
 green = [str(w.cget("text")) for w in every(a.g_better) if w.winfo_class() == "Label" and str(w.cget("fg")) == m.GREEN]; check(any(speed[0] in g and fire[0] in g and cold[0] not in g for g in green), ("the wanted ones are green", green))
 check(a.g_steps.winfo_rooty() >= a.g_better.winfo_rooty() + a.g_better.winfo_height(), "it covers nothing"); check(not whole(), whole()); shot(a, "start_found", a.g_cards)
 button("Open on the trade site").invoke(); button("Open on the trade site", 2).invoke(); check(opened == [m.TR.search_url(q, "Test") for q in (blue, ask)], opened)
+spur = said[said.index("Victory Spur"):said.index("Dread Trail")]
+check("has all of your stats" in spur and "Finished already: the seller asks 100 exalted." in spur and "≈ 100 ex" in spur and "instead of" in spur and "to craft" not in spur and "usually" not in spur and "steps" not in spur and "Open on the trade site" in spur, spur)
 rests("found"); size(a, 1300, 1360); settle()
 
 # ---- the steps of the other kind; the live helper that is open keeps its own way
@@ -151,7 +155,7 @@ a.g_routes["better"]["got"].update(looked=1, note="Not everything was looked at:
 check("try again in 4 minutes. Looked at 1 item at" in words(a.g_better) and "Nothing for sale" not in words(a.g_better) and button("Look for one"), words(a.g_better))
 
 # ---- the trade site takes only a few more questions: a button
-Site.left = 3; a._g_find(); check(until(a, lambda: state() == "ask", 200), state()); settle(); check("Not looked yet: it asks the trade site up to 9 times" in words(a.g_better) and button("Look for one"), words(a.g_better)); shot(a, "start_button", a.g_cards)
+Site.left = 3; a._g_find(); check(until(a, lambda: state() == "ask", 200), state()); settle(); check(f"Not looked yet: it asks the trade site up to {m.ST.TRIPS} times" in words(a.g_better) and button("Look for one"), words(a.g_better)); shot(a, "start_button", a.g_cards)
 rests("the button"); size(a, 1300, 1360); what[0] = m.TR.RateLimited("too many requests: try again in 4 minutes"); button("Look for one").invoke(); check(until(a, lambda: state() == "ask", 10), state()); settle()
 check("Trade site busy (too many requests: try again in 4 minutes)." in words(a.g_better) and "STEPS" in words(a.g_steps), words(a.g_better)); shot(a, "start_busy", a.g_cards)
 what[0] = "all"; button("Look for one").invoke(); check(until(a, lambda: state() == "done", 10) and (settle() or "Ghoul Road" in words(a.g_better)) and a.g_routes["part"] is again[0], words(a.g_better))
