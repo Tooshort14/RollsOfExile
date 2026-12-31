@@ -1834,8 +1834,9 @@ class Best(GD.Policy):
         low = [x for x in res.uses if res.uses[x] and p.pool.ilvl <= GD.PLAIN_MAX_ILVL and (x.startswith("Gnawed ") or x == GD.forge_material(p.cls, "Forgemark") and p.cls != "Jewels")]
         top = GD.PLAIN_MAX_ILVL if low else None                  # they don't work on items above that level
         level = f"{need} to {top}" if top else f"{need} or higher"
-        if start_label:
-            kind = ((res.start[0] if isinstance(res.start, list) else res.start) or {}).get("rarity", "magic")
+        if start_label and res.uses.get(GD.BASE):
+            again = getattr(res, "again", None) or res.start
+            kind = ((again[0] if isinstance(again, list) else again) or {}).get("rarity", "magic")
             steps.append({"id": "buy", "title": f"Buy {kind} {base_name} bases that already have {start_label}, item level {level}", "ilvl": need, "ilvl_max": top, "uses": {GD.BASE: res.per_item(GD.BASE)},
                           "short": [("note", need_)], "lines": [("note", f"{need_} Those that go wrong get thrown away."),
                                     ("basics", f"{'Rare is yellow' if kind == 'rare' else 'Magic is blue'}. A failed base can't be wiped in PoE2: put it aside.")]})
@@ -2027,7 +2028,7 @@ def route(goal, pool, cls, price, base_price=0.0, essences=None, crafts=1, allow
     base_price None: nobody knows what a white base costs. It then counts as nothing in the cost (the caller says so), but the way is chosen as if one cost a few
     Exalted Orbs: with free bases it would throw thousands away. progress(done, of) may raise to stop. start: a base that isn't white (an item, or several
     that it can be): base_price is what one of those costs, and a craft that goes wrong takes another one. own: the player's item to begin with; when that goes
-    wrong it goes on with white bases. ease: also look for the easiest way that costs at most this much more (1.0: twice as much). It's the answer's .easier, or None."""
+    wrong it goes on with white bases, or with start. ease: also look for the easiest way that costs at most this much more (1.0: twice as much). It's the answer's .easier, or None."""
     if own and own.get("slots", pool.slots) != pool.slots:
         return None
     if not available() or not fits(goal, pool):
@@ -2047,7 +2048,8 @@ def route(goal, pool, cls, price, base_price=0.0, essences=None, crafts=1, allow
         pol.log, pol.noting = {}, True
         # a craft with little to do is played more often: 250 plays leave the average 6% to and fro, 1,000 half of that
         res = GD.simulate(pol, runs=runs or int(min(1000, max(250, 300000 / max(1.0, s.todo)))), seed=seed, price=price, base_price=base_price or 0.0, max_actions=100000, max_bases=10 ** 7, work=work, record=False,
-                          start=own or start, start_repeat=bool(start), then_white=bool(own))
+                          start=own or start, start_repeat=bool(start) and not own, then_white=bool(own) and not start, then=([start] if isinstance(start, dict) else start) if own and start else None)
+        res.again = start
         pol.noting = False                            # the live helper asks it, too: that isn't part of the craft
         for k, c in pol.log.items():                  # for the card: how many different things there are to do
             if k[0] == "use":

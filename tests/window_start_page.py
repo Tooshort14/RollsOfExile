@@ -83,10 +83,10 @@ def find(client, league, calc, goal, pool, cls, base, ilvl, index, names, to_pri
     if not again:
         start = [m.GD.item_from_analysis(m.AX.analyze_item(item("Hellion's Tasalian Greaves of the Magma", "", "magic", mods), a.affixes, a.pool, a.extra), pool) for mods in ([speed, fire],)]
         again.append(m.SV.route(goal, pool, cls, price, .048, essences, allowed=allowed, start=start))
-        dear = copy.copy(again[0]); dear.costs = [c + .9 for c in dear.costs]; dear.spent += .9 * dear.done; dear.start = [dict(x, rarity="rare") for x in dear.start]; again.append(dear)
+        dear = copy.copy(again[0]); dear.costs = [c + .9 for c in dear.costs]; dear.spent += .9 * dear.done; dear.start = dear.again = [dict(x, rarity="rare") for x in dear.start]; again.append(dear)
     label = {w.family: w.label for w in goal.wants}
     for r, rarity, words, each, listed, few in ((again[0], "magic", ("MovementVelocity", "FireResistance"), .048, 288, 0), (again[1], "rare", ("MovementVelocity",), .008, 12, 2)):
-        lo, hi = m.CH.span(r); out["kinds"].append({"rarity": rarity, "label": " and ".join(label[w] for w in words), "each": each, "listed": listed, "few": few, "query": blue, "res": r, "mean": r.mean_cost(), "lo": lo, "hi": hi})
+        lo, hi = m.CH.span(r); out["kinds"].append({"rarity": rarity, "label": " and ".join(label[w] for w in words), "each": each, "listed": listed, "few": few, "query": blue, "res": r, "mean": r.mean_cost(), "lo": lo, "hi": hi, "items": r.start})
     if what[0] == "singles": out["kinds"] = []
     return dict(out, starts=singles(again[0].mean_cost()))
 m.ST.find = find
@@ -135,9 +135,13 @@ check("Not worth crafting" in words(a.g_cards) and a.g_steps.winfo_height() < 5 
 check(not whole(), whole()); button("Show the steps").invoke(); settle(); check(a.g_steps.winfo_height() > 300 and "Showing the steps" in words(a.g_better), "shown when he asks for them"); a._g_bought.clear(); a._g_show_routes(); settle()
 
 # ---- "I have it: show the steps"
-button("I have it: show the steps").invoke(); check(v["g_start"].get() == "item" and v["g_item_text"].get() == TAKEN and "Ghoul Road: Rare, 5 mods" in str(a.g_start_lbl.cget("text")), a.g_start_lbl.cget("text"))
-size(a, 1300, 940); check(until(a, lambda: a.g_routes is not None, 200), a.g_status.cget("text")); settle()
+size(a, 1300, 940); settle(); button("I have it: show the steps").invoke(); check(v["g_start"].get() == "item" and v["g_item_text"].get() == TAKEN and "Ghoul Road: Rare, 5 mods" in str(a.g_start_lbl.cget("text")), a.g_start_lbl.cget("text"))
+check(until(a, lambda: a.g_routes is not None, 200), a.g_status.cget("text")); settle()
 check(a.g_routes["own"] and not a.g_better.winfo_ismapped() and "What you pay for the item (4 chaos) isn't in these costs." in a.g_status.cget("text") and "unknown" not in a.g_status.cget("text") and a.g_steps.winfo_height() > 100, a.g_status.cget("text")); shot(a, "start_taken")
+# its cost in the box was worked out with: when it goes wrong, on with the best kind. The same here, in every word
+now_, best_ = words(a.g_cards) + words(a.g_steps), again[0]
+check(a.g_routes["then"] and "When your item goes wrong: on with a magic base that already has " + R["part_label"] in now_ and "Buy magic Tasalian Greaves bases that already have" in now_ and "hite base" not in now_, now_[:900])
+check(a.g_routes["cheapest"].mean_cost() < 1.25 * best_.mean_cost() and a._g_base_div(a.g_routes, a.g_routes["cheapest"]) == .048, ("no more than with the best kind from the start", a.g_routes["cheapest"].mean_cost(), best_.mean_cost()))
 top = page.canvas.winfo_rooty(); check(top <= a.g_status.winfo_rooty() and a.g_cards.winfo_rooty() + 200 < top + page.canvas.winfo_height(), ("what it says and the new routes are where he looks", a.g_status.winfo_rooty(), a.g_cards.winfo_rooty()))
 import tkinter.messagebox; tkinter.messagebox.askyesno = lambda *x, **k: True; size(a, 1300, 1360)
 a._g_reset(); settle(); check(v["g_start"].get() == "white" and not v["g_item_text"].get() and not a.g_better.winfo_ismapped() and a.g_start_lbl.cget("text") == "", "Start over")

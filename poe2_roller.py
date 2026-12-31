@@ -14822,7 +14822,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             auto = float(self.vars["g_base_auto"].get() or -1)
         except ValueError:
             auto = -1.0
-        paid = self.__dict__.get("_g_paid")                      # an item from "Start from a better item": (its text, the white base and level it was held against, what the seller asks)
+        paid = self.__dict__.get("_g_paid")                      # an item from "Start from a better item": (its text, the white base and level it was held against, what the seller asks, the kind of item to go on with when it goes wrong or None)
         paid = paid if own and paid and paid[:2] == (self.vars["g_item_text"].get(), (base, ilvl)) else None
         if bpx > 0 and bpx == auto and not paid:                 # for that one the price is minutes old, and nobody looks it up again
             bpx = 0.0
@@ -14890,7 +14890,11 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 listed = self._g_base_listed if look_base else None
                 ways, todo, at = {}, {}, {}
                 blank = base_unknown or start is not None and not base_div
-                todo["calc"] = (pool, None if blank else base_div, dict(own=start, crafts=(start or {}).get("crafts", 1), ease=SV.EASE, most=CH.most_bases(listed)))
+                then = paid[3] if paid else None                 # that's what its cost in the box was worked out with: the same here
+                if then:
+                    todo["calc"] = (pool, then["each"], dict(own=start, start=then["items"], ease=SV.EASE, most=CH.most_bases(then["listed"])))
+                else:
+                    todo["calc"] = (pool, None if blank else base_div, dict(own=start, crafts=(start or {}).get("crafts", 1), ease=SV.EASE, most=CH.most_bases(listed)))
                 if part:
                     todo["part"] = (pool, part[1], dict(start=part[0]))
                 alt = getattr(self, "_g_alt_base", None) if look_base else None
@@ -14923,10 +14927,11 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                     if isinstance(x, Exception):
                         raise x
                 calc = ways["calc"]
-                if calc and start is not None and not base_div and calc.uses.get(GD.BASE):
+                then = then if calc else None
+                if calc and start is not None and not base_div and calc.uses.get(GD.BASE) and not then:
                     base_unknown = True
                 if calc and start is not None and calc.policy.next_action(start)[0] == "restart":
-                    notes.append(f"With your item it isn't worth going on: a new white {base} gets there cheaper.")
+                    notes.append(f"With your item it isn't worth going on: a new {then['rarity'] if then else 'white'} {base} gets there cheaper.")
                 R = SV.join({} if calc else GD.best_routes(goal, pool, cls, price=price, base_price=base_div, essences=ess, start=start, allowed=allowed,
                                                            progress=lambda i, n: prog(n + i, 2 * n)), calc)
                 if part:                                         # the same from a magic base that already has the hardest stat, at the price he typed
@@ -14940,6 +14945,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 R["asked"], R["sums"] = asked, dict(price=price, essences=ess, allowed=allowed, white=None if blank else base_div)            # sums: what _g_better_look goes on with
                 R["base_listed"] = listed
                 R["notes"], R["base_unknown"], R["base_div"], R["base_few"] = notes, base_unknown, base_div, self._g_base_few if look_base else 0
+                if then:
+                    self._g_better_kind(R, then)
+                    R["part"], R["then"], R["base_unknown"] = None, True, False
                 self.after(0, lambda: self._g_found(seq, R))
             except Exception as e:
                 self.after(0, lambda e=e: self._g_failed(seq, e))
@@ -15035,7 +15043,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         cost: "At least 12.4 div". cost: another figure of the same route (a bad run)."""
         R = self.g_routes or {}
         text = self._g_money(res.mean_cost() if cost is None else cost)
-        bought = any(R.get(k) is res for k in ("part", "lowil"))              # these start from a base with a price
+        bought = R.get("then") or any(R.get(k) is res for k in ("part", "lowil"))              # these start from a base with a price
         if res.cost_unknown - {GD.BASE} or R.get("base_unknown") and not bought:
             return "At least " + text.replace("≈ ", "", 1)
         return text
@@ -15252,6 +15260,11 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         threading.Thread(target=work, daemon=True).start()
 
     @staticmethod
+    def _g_from_part(R, res):
+        """Whether this route's bases are the magic or rare ones that have some of the stats. R["then"]: it begins with his own item and goes on with those."""
+        return res is not None and (res is R.get("part") or bool(R.get("then")))
+
+    @staticmethod
     def _g_better_kind(R, k):
         """This kind of item is what the planner's way from half-done bases starts from."""
         R["part_rarity"], R["part"], R["part_label"], R["part_div"], R["part_q"], R["part_n"] = k["rarity"], k["res"], k["label"], k["each"], k["query"], (k["listed"], k["few"])
@@ -15359,7 +15372,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             self.g_routes["better"]["oops"] = f"{s['name']} can't be read from here. Copy it in the game ({copy_name()}) and use \"My item\" at the top."
             self._g_better_draw()
             return
-        self._g_paid = s["text"], (self.g_routes["base"], self.g_routes["ilvl"]), s["asks"] or "an unknown price"
+        self._g_paid = s["text"], (self.g_routes["base"], self.g_routes["ilvl"]), s["asks"] or "an unknown price", (self.g_routes["better"]["got"]["kinds"] or [None])[0]
         self._g_my_item(s["text"], info)
         self._g_find()
         self._up_scroll(self.g_status)                               # what it says now, and right under it the new routes
@@ -15381,6 +15394,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
     @staticmethod
     def _g_bases_of(R, way):
         """(how many of a route's bases are for sale now or None, how many sellers when that's too few for a market price else 0). way: poe2_choice.two's key."""
+        way = "part" if R.get("then") else way
         return R.get(f"{way}_n") or (None, 0) if way in ("part", "lowil") else (R.get("base_listed"), R.get("base_few") or 0)
 
     def _g_rough(self, R, way, res):
@@ -15390,12 +15404,12 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         if need < 0.5:
             return ""
         if few:
-            return f"The price of the {R.get('part_rarity', 'magic') + ' ' if way == 'part' else ''}bases is from only {self._sellers(few)}."
+            return f"The price of the {R.get('part_rarity', 'magic') + ' ' if way == 'part' or R.get('then') else ''}bases is from only {self._sellers(few)}."
         return f"It takes about {need:,.0f} bases, and {CH.for_sale(listed)}." if listed is not None and listed < need else ""
 
     def _g_unpriced(self, R, res):
         """What a route uses that has no price: its cost is then the least it takes."""
-        bought = any(R.get(k) is res for k in ("part", "lowil"))              # these start from a base with a price
+        bought = R.get("then") or any(R.get(k) is res for k in ("part", "lowil"))              # these start from a base with a price
         return sorted(x for x in res.cost_unknown if x != GD.BASE) + ([f"white {R.get('base', 'base')}"] if R.get("base_unknown") and not bought else [])
 
     def _g_span(self, res):
@@ -15469,6 +15483,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         grid.columnconfigure(1, weight=1)
         if way == "part":
             text(f"Starts from a {R.get('part_rarity', 'magic')} base that already has {R.get('part_label', 'the hardest stat')} ({self._g_money(R.get('part_div'))} each).", pady=(8, 0))
+        elif R.get("then"):
+            text(f"When your item goes wrong: on with a {R['part_rarity']} base that already has {R['part_label']} ({self._g_money(R['part_div'])} each).", pady=(8, 0))
         elif way == "lowil":
             lv, lpx, _hit = R["lowil_info"]
             text(f"Starts from item level {lv}+ bases ({lpx:.1f} ex each). Not every top tier can come on them, but they cost a lot less.", pady=(8, 0))
@@ -15658,7 +15674,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
 
     def _g_base_div(self, R, res):
         """What one base of this route costs in Divine Orbs: the price it was worked out with. None: unknown."""
-        if res is not None and res is R.get("part"):
+        if self._g_from_part(R, res):
             return R.get("part_div")
         if res is not None and res is R.get("lowil"):
             return self._g_ex_to_div(R["lowil_info"][1])
@@ -15682,7 +15698,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         R = self.g_routes
         box = self.g_steps
         box.columnconfigure(0, weight=1)
-        self._g_part_view = res is R.get("part")
+        self._g_part_view = self._g_from_part(R, res)
         steps = GD.guide(res, R["base"], R["ilvl"], start_label=R.get("part_label") if self._g_part_view else None)
         self.g_steps_list = steps
         left = tk.Frame(box, bg=BG)
@@ -22803,7 +22819,7 @@ class GuideHelper(tk.Toplevel):
         if base_div is None:
             self.luck.unknown.add("the white base")
         self.steps = GD.guide(res, R["base"], R["ilvl"],
-                              start_label=R.get("part_label") if res is R.get("part") else None)
+                              start_label=R.get("part_label") if app._g_from_part(R, res) else None)
         self.last_text = self.item = self.adv = None       # the item of the last copy, and what comes next for it
         self._tell("")
         self._show(None)
