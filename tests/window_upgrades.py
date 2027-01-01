@@ -1,6 +1,6 @@
 """The Upgrades page in the real window, with the real engine and a stand-in for the trade site. Started by smoke_upgrades.py on a screen of its own, twice:
 the second time with the settings the first one left behind. Usage: python tests/window_upgrades.py FOLDER [again]"""
-import json, os, sys, time
+import json, os, re, sys, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.environ.setdefault("POE2ROLLER_EDITION", "safe")
 sys.path.insert(0, ROOT); sys.dont_write_bytecode = True
@@ -450,6 +450,14 @@ check("your own character" in str(a.bd_note.cget("text")), a.bd_note.cget("text"
 a._clip_get = lambda: BD.encode(OWN.replace('level="80"', 'level="81"', 1)); a.bd_text.delete("1.0", "end"); a._bd_paste(); a.update()
 check(a.build.level == 81 and a.pb.level == 95 and v["own_file"].get() == "" and "From a pasted code" in a.up_onote.cget("text"), ("a code pasted on the Build page is his character, too, and the file isn't read any more", a.build.level, a.pb.level, v["own_file"].get()))
 a.tabs.select(page["Upgrades"]); check(done(), ""); a._up_mine(BD.encode(OWN)); check(done(), "")
+# an import from the game: the first skill on the list is the main one, a small one (1 Jan 2027: bows for Blazing Vortex instead of Ice Shot)
+i, j = OWN.index("<Skill "), OWN.index("</Skill>") + 8; SMALL = OWN[:i] + re.sub(r'\blevel="\d+"', 'level="2"', OWN[i:j]) + OWN[i:]; was_ = v["build_skill"].get(); v["build_skill"].set("")
+a._up_mine(BD.encode(SMALL)); check(done(), ""); check(a.en_label == "Spark (2)" and "Counted for Spark (2), your skill with the most damage" in a.up_which.cget("text") and "has Spark as its main skill" in a.up_which.cget("text") and a.up_which.winfo_ismapped(),
+                                                       (a.en_label, a.up_which.cget("text")))
+check(v["build_skill"].get() == "" and a.up_all["now"] == a.en_now and until(lambda: len(a.en_skills) == 2), "nothing is kept that he didn't pick"); shot(a, "upgrades_which", a.up_which)
+a.tabs.select(page["Build"]); a.update(); check(a.en_which.winfo_ismapped() and a.en_which.cget("text") == a.up_which.cget("text"), a.en_which.cget("text")); a.tabs.select(page["Upgrades"]); a.update()
+a.up_skill.current(next(i for i, s in enumerate(a.en_skills) if s["label"] == "Spark")); a._en_pick_skill(a.up_skill); check(done() and a.en_label == "Spark" == v["build_skill"].get() and not a.up_which.winfo_ismapped() and not a.en_which.cget("text"), ("his own pick counts", a.en_label, a.up_which.cget("text")))
+v["build_skill"].set(was_); a._up_mine(BD.encode(OWN)); check(done() and not a.up_which.winfo_ismapped(), "")
 a._up_got("Ring 1", U.listing_text(SALE[0]["item"])); check(done(), ""); a._save_config(quiet=True)
 check(not os.path.exists(m.ERROR_LOG), open(m.ERROR_LOG).read()[-900:] if os.path.exists(m.ERROR_LOG) else "")
 a._close(); time.sleep(0.5); check(a.en.p is None, "the engine ends with the app")

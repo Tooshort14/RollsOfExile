@@ -955,12 +955,14 @@ class Engine:
         self.q, self.p, self.version = queue.Queue(), None, ""
         self.build = None                 # the question that loads the build, asked again after a new start
         self.skill = None
+        self.every = (None, None)         # every skill's damage, and the build it is of
         threading.Thread(target=self._run, daemon=True).start()
 
     def load(self, xml, then, saved=None, change=None, skill="", rewards=()):
         """saved: the numbers that came with the code (poe2_build.Build.stats). change(xml): the build is calculated with what this makes of it (the
         guide's enemy and charges, poe2_upgrades.same_fight); the answer's "own" then has the numbers without the change. skill: the one the player picked
-        last, by name. If he has it and it isn't the build's main one, the answer's "picked" has its numbers, and every question from then on is for it.
+        last, by name. If he has it and it isn't the build's main one, the answer's "picked" has its numbers, and every question from then on is for it. Without such a pick
+        it is another one than the build's main one only when that one is far behind (best_skill); "picked" then has "instead": the label and the damage of the build's own.
         rewards: names of rewards from the Logbooks he says he has. They only count for a code that says nothing about the campaign's rewards: then the answer's "asks" lists them all."""
         self.q.put(("load", {"xml": xml, "saved": saved or {}, "change": change, "skill": skill, "rewards": list(rewards)}, then, True))
 
@@ -1049,13 +1051,27 @@ class Engine:
             return dict(self._one(n, *plain), own=answer.get("own") or answer["now"], asks=answer.get("asks") or [])
 
     def _picked(self, n, answer, label):
-        """The skill he picked, in one go with the load: nothing that's already waiting is answered for the build's main one."""
-        all_ = self._one(n, "skills", {"names": True}) if label else {"skills": []}
-        i = next((s["index"] for s in all_["skills"] if s["label"] == label), None)
+        """The skill he picked, or the one that counts in place of a build's small main one, in one go with the load: nothing that's already waiting is answered for the
+        build's main one."""
+        all_, instead = self._one(n, "skills", {"names": True}), None
+        i = next((s["index"] for s in all_["skills"] if s["label"] == label), None) if label else None
+        if i is None and len(all_["skills"]) > 1:
+            all_ = self._all(n)
+            best = best_skill(all_)
+            if best:
+                i, label = best["index"], best["label"]
+                own = next(s for s in all_["skills"] if s["index"] == all_["main"])
+                instead = {"label": own["label"], "damage": damage(own["now"])}
         if i is None or i == all_["main"]:
             return answer
         self.skill = ("skill", {"index": i})
-        return dict(answer, picked=dict(self._one(n, *self.skill), label=label))
+        return dict(answer, picked=dict(self._one(n, *self.skill), label=label, **({"instead": instead} if instead else {})))
+
+    def _all(self, n):
+        """Every skill with its numbers, worked out once for a build: that takes a few seconds."""
+        if self.every[0] is not self.build:
+            self.every = self.build, self._one(n, "skills", {})
+        return self.every[1]
 
     def _look(self, n, with_):
         mine, skill = self.build, self.skill
@@ -1113,7 +1129,8 @@ class Engine:
                             answer = self._changed(n, answer, with_["change"])
                         answer = self._picked(n, answer, with_.get("skill"))
                     else:
-                        answer = self._look(n, with_) if what == "look" else self._why(n, with_) if what == "why" else self._one(n, what, with_)
+                        answer = self._look(n, with_) if what == "look" else self._why(n, with_) if what == "why" else \
+                            self._all(n) if what == "skills" and not with_ and self.build else self._one(n, what, with_)
                     error = ""
                     break
                 except ValueError as e:                    # the engine's own answer: asking again won't change it
@@ -1213,6 +1230,20 @@ def damage(n):
         if (n.get(k) or 0) > 0:
             return n[k]
     return 0.0
+
+
+FAR = 3                   # so many times the damage of the build's main skill
+
+
+def best_skill(all_):
+    """The skill that counts when nobody picked one and the build's main one is far behind: an import from the game makes the first skill on the list the main one, whatever it is (a player's bow
+    character, 1 Jan 2027: 301 damage a second from a unique in the second weapon set, where his Ice Shot had 35,050; the page looked for bows for the wrong one). all_: the engine's answer to
+    "skills", with the numbers. None: the build's main one stays. Hits aren't compared with damage a second."""
+    own = next((s for s in all_["skills"] if s["index"] == all_["main"]), None)
+    others = [s for s in all_["skills"] if s is not own and not s["average"] and damage(s["now"]) > 0]
+    best = max(others, key=lambda s: damage(s["now"]), default=None)
+    has = damage(own["now"]) if own else 0
+    return best if best and (has <= 0 or not own["average"] and damage(best["now"]) > FAR * has) else None
 
 
 def change(new, old):

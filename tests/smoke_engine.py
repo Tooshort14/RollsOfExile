@@ -181,6 +181,19 @@ check("picked" not in main_ and "picked" not in three_ and one["now"] == main_["
 check(two_["picked"]["label"] == "Spark (2)" and two_["picked"]["now"] == other["now"] != one["now"] and "Weapon 1" not in two_["picked"]["slots"], ("asked at once, answered for the picked one", EN.damage(other["now"]), EN.damage(one["now"])))
 e.close(); e.t.join(5) if hasattr(e, "t") else None; e = EN.Engine(); two_, other = first_("Spark (2)"); check(two_["picked"]["now"] == other["now"], "also when the engine has just been started")
 r = loaded(NEW.replace(' weaponSet="1"', ' useSecondWeaponSet="true"'), {}); check(r["set"] == 2, "an older code says it in other words")
+# a character imported from the game has the first skill on the list as its main one: a small one of the other weapon set (a player's bow character, 1 Jan 2027: Blazing Vortex with 301 a second, Ice Shot with 35,050)
+WEAK = BOTH.replace('mainSocketGroup="1"', 'mainSocketGroup="2"')
+def weak_(xml, skill=""):
+    ev, got = threading.Event(), []; e.load(xml, lambda r, err: got.append((r, err)), {}, skill=skill); e.ask("item", {"text": stick(150)}, lambda r, err: (got.append((r, err)), ev.set())); check(ev.wait(90), "no answer"); check(not got[0][1] and not got[1][1], got); return got[0][0], got[1][0]
+loaded(BOTH, {}); many, _err = ask(e.ask, "skills", {}); far = EN.damage(many["skills"][0]["now"]) / EN.damage(many["skills"][1]["now"]); check(far > EN.FAR, ("the two skills of the test are far enough apart", far))
+low, item = weak_(WEAK); check(low["main"] == 2 and low["picked"]["label"] == "Spark" and low["picked"]["instead"]["label"] == "Spark (2)" and low["picked"]["now"] == item["now"] and EN.damage(low["picked"]["now"]) > EN.FAR * low["picked"]["instead"]["damage"] > 0, ("the skill with much more damage counts", low.get("picked")))
+his, item = weak_(WEAK, "Spark (2)"); check("picked" not in his and item["now"] == his["now"], "the one he picks himself counts, however small")
+gone, _i = weak_(WEAK, "Nobody has it"); check(gone["picked"]["label"] == "Spark" and "instead" in gone["picked"], "a pick from another character")
+t = time.time(); again, err = ask(e.ask, "skills", {}); check(time.time() - t < .2 and [x["label"] for x in again["skills"]] == ["Spark", "Spark (2)"] and "now" in again["skills"][0], "it knows every skill's damage already")
+one = lambda i, d, avg=False: {"index": i, "label": f"S{i}", "now": {"CombinedDPS": d}, "average": avg}
+check(EN.best_skill({"main": 1, "skills": [one(1, 100), one(2, 250)]}) is None and EN.best_skill({"main": 1, "skills": [one(1, 100), one(2, 5000, True)]}) is None, "not far enough; a hit isn't compared with damage a second")
+check(EN.best_skill({"main": 1, "skills": [one(1, 0), one(2, 5), one(3, 9)]})["label"] == "S3" and EN.best_skill({"main": 1, "skills": [one(1, 0), one(2, 0)]}) is None and EN.best_skill({"main": 1, "skills": [one(1, 10, True), one(2, 5000)]}) is None
+      and EN.best_skill({"main": 1, "skills": []}) is None, "no damage at all: the one that has some")
 # the guide's numbers, once, for one skill; then the player's own build is there again
 loaded(OLD)
 a, err = ask(lambda x, then: e.look(x, then, BD.Build(NEW).stats, "Spark"), NEW)

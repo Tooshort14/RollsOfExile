@@ -4264,8 +4264,12 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         self.en_note.grid(row=2, column=0, sticky="ew", pady=(10, 0))
         self._fit_wrap(self.en_note)
         self.en_get = ttk.Button(f, text="Get the missing file (about 7 MB)", command=self._en_fetch)
+        self.en_which = tk.Label(f, text="", bg=CARD, fg=ORANGE, font=("Segoe UI", 9), justify="left", anchor="w", wraplength=grown(700))
+        self.en_which.grid(row=4, column=0, sticky="ew", pady=(6, 0))
+        self._fit_wrap(self.en_which)
+        self.en_which.grid_remove()
         self.en_box = tk.Frame(f, bg=CARD)
-        self.en_box.grid(row=4, column=0, sticky="ew")
+        self.en_box.grid(row=5, column=0, sticky="ew")
         c2, g = self._card(root, "YOUR GEAR, LINE BY LINE")
         c2.grid(row=4, column=0, sticky="ew", pady=(0, 12))
         g.columnconfigure(0, weight=1, uniform="en")
@@ -4284,6 +4288,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         self.en_look.grid(row=2, column=1, sticky="new", pady=(12, 0))
         self.en, self.en_ready, self.en_slots, self.en_skills, self.en_unit, self.en_now, self.en_level = None, "", {}, [], "", None, 0
         self.en_parts, self.en_asks = None, []                                        # the skills his damage is added up from, and campaign rewards his code can't mention
+        self.en_auto = None                                                           # the skill that counts in place of his file's own main one: {"label", "instead"}
         self.en_names, self.en_label, self.en_listed = [], "", None                   # his skills, the one the numbers are for, and for which build the list has every skill's damage
         self.why_open, self.why_got = set(), {}                                       # the arrows that are open, and what the engine said for them
         self.en_shown = {}                                                            # the items on the Build page and on Item check: {box: how to work one out again}
@@ -4332,7 +4337,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         if self.en_ready == key:
             self._en_list()
             return True
-        self.en_ready, self.en_now, self.en_names, self.en_skills, self.en_listed, self.why_got = key, None, [], [], None, {}
+        self.en_ready, self.en_now, self.en_names, self.en_skills, self.en_listed, self.why_got, self.en_auto = key, None, [], [], None, {}, None
         if self.en is None:
             self.en = EN.Engine()
         self.en_note.config(text="Starting Path of Building's engine: a few seconds...", fg=MUTED)
@@ -4367,6 +4372,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             self.en_note.config(text=f"Path of Building's engine can't read this build: {err[:200]}", fg=RED)
             return
         his = r.get("picked") or r                                   # the skill he picked last, or the build's main one
+        self.en_auto = {k: his[k] for k in ("label", "instead")} if "instead" in his else None
         self.en_parts, self.en_asks = his.get("parts"), r.get("asks") or []
         self._up_show_rewards()
         self.en_now, self.en_level = his["now"], r["level"]
@@ -4403,9 +4409,24 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             return
         self.en_names = r["skills"]
         self.en_label = next((s["label"] for s in r["skills"] if s["index"] == r["main"]), "")
-        want = self.vars["build_skill"].get()
+        want = self.en_auto["label"] if self.en_auto else self.vars["build_skill"].get()
         if want == self.en_label or not self._en_use(want):
             self._up_ready()
+            self._en_say_which()
+
+    def _en_say_which(self):
+        text = self._en_which()
+        self.en_which.config(text=text)
+        self.en_which.grid() if text else self.en_which.grid_remove()
+
+    def _en_which(self):
+        """Why it counts for another skill than his file's main one, or ""."""
+        a = self.en_auto
+        if not a or a["label"] != self.en_label:
+            return ""
+        now = f" ({self._en_short(EN.damage(self.en_now))} a second)" if self.en_now else ""
+        was = f"{self._en_short(a['instead']['damage'])} a second" if a["instead"]["damage"] else "no damage"
+        return f"Counted for {a['label']}, your skill with the most damage{now}. Your file has {a['instead']['label']} as its main skill, with {was}. Not the one you play? Pick yours in the list."
 
     def _en_use(self, label, then=None):
         """From here on the numbers are for this skill. then(): they are there. False: he has no such skill."""
@@ -4425,6 +4446,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             self._en_listed_as(label)
             self._en_slot_show()
             self._en_again()
+            self._en_say_which()
         self._en_ask(self.en.pick_skill, i, then=got)
         return True
 
@@ -4866,9 +4888,10 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             new = tk.Label(f, text="", bg=CARD, fg=GREEN, font=("Segoe UI", 9), anchor="w")
             new.grid(row=1 + i, column=4, sticky="w", padx=(14, 0))
             self.up_bars[name] = (bar, pct, num, new)
-        self.up_pnote = self._up_text(f, 3, 5)
-        self.up_parts = self._up_text(f, 4, 5)                                         # what the damage is made of
-        self.up_hint = self._up_text(f, 5, 5)                                          # a weapon set that does less, points not spent
+        self.up_which = self._up_text(f, 3, 5)                                         # why it counts for another skill than his file's main one
+        self.up_pnote = self._up_text(f, 4, 5)
+        self.up_parts = self._up_text(f, 5, 5)                                         # what the damage is made of
+        self.up_hint = self._up_text(f, 6, 5)                                          # a weapon set that does less, points not spent
         Tooltip(self.up_hint, "Points of a weapon set can't take keystones or jewel sockets, and a jewel socket needs a normal passive beside it. Points of one set cost nothing extra up to the number the other set uses.")
 
         c, f = self._card(root, "WHAT YOUR BUILD HAS TO HAVE")
@@ -5329,7 +5352,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
     def _up_looked(self, r, err):
         self.up_guide = {"error": err} if err else {"now": r["now"], "label": r["label"], "gear": UG.guide_gear(r["worn"]), "spirit": r.get("spirit")}
         seq = self.up_seq
-        if not err and self.vars["build_skill"].get() != self.en_label != r["label"]:      # he hasn't picked a skill: the guide's, if he has it
+        small = self.en_auto["instead"]["label"] if self.en_auto else ""
+        if not err and self.vars["build_skill"].get() != self.en_label != r["label"] != small:      # he hasn't picked a skill: the guide's, if he has it
             if self._en_use(r["label"], lambda: self._up_work() if seq == self.up_seq else None):
                 self.vars["build_skill"].set(r["label"])
                 self.up_key = self._up_what()
@@ -5536,15 +5560,15 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             self.up_skill.config(state="disabled", values=())
             self.up_skill.set("")
             self._up_say(self.up_pnote, "Load your character: then you see how close it is to the guide." if self._up_what() is None else "")
-            self._up_say(self.up_hint, "")
-            self._up_say(self.up_parts, "")
-            self._up_say(self.up_spirit_note, "")
+            for w in (self.up_which, self.up_hint, self.up_parts, self.up_spirit_note):
+                self._up_say(w, "")
             return
         labels = list(self.en_skill.cget("values") or ()) if self.en_skills else []
         self.up_skill.config(state="readonly" if labels else "disabled", values=labels)
         i = next((i for i, x in enumerate(self.en_skills) if x["label"] == self.en_label), None)
         self.up_skill.current(i) if i is not None else self.up_skill.set(self.en_label)
         g = self.up_guide or {}
+        self._up_say(self.up_which, self._en_which() if g.get("label") != self.en_label else "", ORANGE)
         for name, a, b, p in UG.progress(self.up_all["now"], g.get("now")):
             bar, pct, num, new = self.up_bars[name]
             bar.config(value=min(100, p or 0))
