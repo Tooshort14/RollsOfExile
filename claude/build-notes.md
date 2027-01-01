@@ -155,6 +155,6 @@ Added on 1 Jan 2027, from looking for the next buy:
 
 Added on 1 Jan 2027, from a player who used 7,000 Chaos Orbs on a sword without a hit:
 
-49. **Long odds need a limit before the run, not a number beside it.** The page said 3,590 on average and 9 in 10 within 7,910, and he was surprised all the same. Ask once when the average is over about 1,000 orbs: stop after how many, or take T2 as well
+49. **(built, 1 Jan 2027) Long odds need a limit before the run, not a number beside it.** The page said 3,590 on average and 9 in 10 within 7,910, and he was surprised all the same. Ask once when the average is over about 1,000 orbs: stop after how many, or take T2 as well
     (three times as likely here), or Perfect Chaos Orbs (three times).
-50. **The estimate should be for the item in the slot.** His page was set to another base with a fractured prefix; the sword has a fractured suffix and one other modifier. Here that is 1 in 4,500, not 3,590.
+50. **(built, 1 Jan 2027) The estimate should be for the item in the slot.** His page was set to another base with a fractured prefix; the sword has a fractured suffix and one other modifier. Here that is 1 in 4,500, not 3,590.

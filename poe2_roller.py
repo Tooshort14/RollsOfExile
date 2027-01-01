@@ -71,6 +71,7 @@ import poe2_rounds as RO
 import poe2_tablets as TB
 import poe2_chance as OC
 import poe2_look as LO
+import poe2_longrun as LR
 
 # Game input. Missing libraries leave the window usable and say what to do.
 INPUT_ERROR = None
@@ -2593,8 +2594,19 @@ class App(tk.Tk):
         self.est_lbl.grid(row=4, column=0, columnspan=3, sticky="w", pady=(2, 10))
         self._fit_wrap(self.est_lbl)
         self.est_tip = Tooltip(self.est_lbl, "")
+        # a goal that takes very many orbs: how likely it is within the player's limit, and what else would do (poe2_longrun)
+        self.rare_box, self.rare_on = tk.Frame(f3, bg=CARD), False
+        self.rare_lbl = tk.Label(self.rare_box, text="", bg=CARD, fg=ORANGE, font=("Segoe UI Semibold", 10), anchor="w", justify="left")
+        self.rare_lbl.pack(fill="x")
+        self._fit_wrap(self.rare_lbl)
+        self.rare_row = tk.Frame(self.rare_box, bg=CARD)
+        self.rare_row.pack(fill="x", pady=(6, 0))
+        self.rare_box.grid(row=5, column=0, columnspan=3, sticky="ew", pady=(0, 10))
+        self.rare_box.grid_remove()
+        for k in ("max_chaos", "chaos_per_div", "orb_prices"):
+            self.vars[k].trace_add("write", lambda *a: self._rare_text())
         brow = ttk.Frame(f3, style="Card.TFrame")
-        brow.grid(row=5, column=0, columnspan=3, sticky="ew")
+        brow.grid(row=6, column=0, columnspan=3, sticky="ew")
         b = ttk.Button(brow, text="Choose stats...", style="Accent.TButton", command=self.open_picker)
         b.pack(side="left")
         Tooltip(b, "The T1/T2 list for your item type, with odds and roll cost. Pick 1 to 10 stats.")
@@ -18669,6 +18681,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         """Works out the roll cost for the chosen stats in the background and shows it on the main tab."""
         self._est_seq = seq = self.__dict__.get("_est_seq", 0) + 1
         self._est_mean = self._est_res = None
+        self._rare_show(None)
         self.est_tip.text = ""
         if not self.targets:
             self.est_lbl.config(text="")
@@ -18704,6 +18717,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         w = getattr(self, "_est_weighted", False)
         self._est_mean = res["mean"] if res and w else None      # a best case is no average to be lucky against
         self._est_res = res if res and w else None
+        self._rare_show(res)
         self.est_lbl.config(fg=ACCENT if res else RED)
         if not res:
             self.est_lbl.config(text="Can't roll on this base at this item level.")
@@ -18723,6 +18737,86 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         self.est_lbl.config(text="  ·  ".join(parts))
         self.est_tip.text = (f"Average from simulated rolls. Half the time within {n(res['median'])}, "
                               f"9 in 10 within {n(res['p90'])}. " + (WEIGHTED_NOTE if w else WEIGHT_WARN))
+
+    def _rare_show(self, res):
+        """Shows or hides the lines under the cost: this goal takes very many orbs (poe2_longrun.rare). res: the cost, as _show_estimate has it."""
+        self._rare_res = res if LR.rare(res) else None
+        self.rare_on = self._rare_res is not None
+        for w in self.rare_row.winfo_children() if self.rare_on else ():
+            w.destroy()
+        if not self.rare_on:
+            self.rare_box.grid_remove()
+            return
+        tier, self._rare_btns = self.vars["est_chaos_tier"].get(), []
+        for i, way in enumerate(LR.ways(self.targets, tier)):
+            b = ttk.Button(self.rare_row, text=way.label, command=lambda way=way: self._rare_way(way))
+            b.grid(row=0, column=i, sticky="w", padx=(0, 6))
+            Tooltip(b, "Takes T2 for your stats as well. The cost above is worked out again." if way.kind == "t2" else
+                    f"Works out the cost with {way.label}. For the run, put a stack of them at the Chaos Orb position.")
+            self._rare_btns.append(b)
+        self._rare_text()
+        self.rare_box.grid()
+
+    def _rare_text(self):
+        """The words of those lines: they follow the limit and the prices."""
+        res = self.__dict__.get("_rare_res")
+        if not res:
+            return
+        limit, tier = self._num("max_chaos", 1, 100000), self.vars["est_chaos_tier"].get()
+        money = self.chaos_money(limit, short=True).split(" (")[0]          # how old the prices are stands in the line above
+        self.rare_lbl.config(text=f"Very rare. With your limit of {limit:,} {self.chaos_name()} Orb{'s' * (limit != 1)}"
+                                  + (f" (≈ {money})" if money else "") + f", {LR.in_hundred(LR.share(LR.mean_of(res), limit))} runs hit (estimate). "
+                                  + ("Better odds with:" if LR.ways(self.targets, tier) else "The rest use them all for nothing."))
+
+    def _rare_way(self, way):
+        """One of the other ways: T2 as well, or a better kind of Chaos Orb."""
+        if way.kind == "t2":
+            self.set_targets(self.vars["item_class"].get(), way.targets)
+        else:
+            self.vars["est_chaos_tier"].set(way.tier)
+            self._save_config(quiet=True)
+            self.refresh_cost("chaos")
+            self._log(f"The cost goes by {way.label} now. Put a stack of them at the Chaos Orb position before you start.", ACCENT)
+
+    def _rare_goal(self, cfg, goal, targets, text):
+        """The result that ends a Chaos spam run before its first orb because the goal takes very many on this very item, or None. Asked once for each
+        goal: the next Start goes on. goal: the run's poe2_regex.Goal, or None for picked stats."""
+        if not cfg.get("ask") or cfg["dry_run"]:
+            return None
+        tier = cfg.get("tier", "Orb")
+        base = AX.find_base(text, AX.parse_item(text), self.pool) or ""
+        key = (goal.search.text if goal else tuple(sorted(t.describe() for t in targets)), cfg["need"], base, tier)
+        if key in self.__dict__.setdefault("_rare_ok", set()):
+            return None
+        self.q.put(("status", "LOOKING", ACCENT, "Working out how many orbs this item takes. Nothing is used yet."))
+        stop = self.stop_event.is_set
+        if goal:
+            rec = goal.on(text)
+            res = None if rec.status() not in ("exact", "atleast") else AX.summarize(
+                rec.simulate(trials=300, max_rolls=LR.BUDGET, budget=LR.BUDGET, min_level=AX.CHAOS_TIERS.get(tier, 0), stop=stop))
+        else:
+            res = LR.own_odds(self.pool, self.extra.names, text, targets, cfg["need"], AX.CHAOS_TIERS.get(tier, 0), stop=stop)
+        if self.stop_event.is_set():
+            raise _Stopped()
+        if not LR.rare(res):
+            return None
+        self._rare_ok.add(key)
+        n, orb, limit = lambda x: f"{AX.about(x, res['hits']):,}", "Chaos Orbs" if tier == "Orb" else f"{tier} Chaos Orbs", cfg["max_chaos"]
+        most = f"more than {res['floor']:,.0f} {orb} on average" if res["mean"] is None else f"about {n(res['mean'])} {orb} on average, and 1 in 10 runs needs more than {n(res['p90'])}"
+        known = self.pool.is_weighted(AX.parse_item(text)["item_class"], base)
+        other = [w.label for w in LR.ways(targets, tier)] if not goal else []
+        fill = None if goal else LR.fill_first(self.pool, self.extra.names, text, targets, cfg["need"], AX.CHAOS_TIERS.get(tier, 0), stop=stop)
+        if self.stop_event.is_set():
+            self._rare_ok.discard(key)
+            raise _Stopped()
+        full, tip = fill and LR.mean_of(fill[1]), ""
+        if full and fill[1]["mean"] and full < .85 * LR.mean_of(res):
+            tip = (f" It has {fill[0]} open place{'s' * (fill[0] != 1)}: fill {'them' if fill[0] != 1 else 'it'} with Exalted Orbs first, and it takes "
+                   f"about {AX.about(full, fill[1]['hits']):,} instead.")
+        return "VERY RARE", ORANGE, (
+            f"This item takes {most} ({'estimate' if known else 'estimate, and the real odds are worse: nobody knows the weights of this base'}). "
+            f"With your limit of {limit:,}, {LR.in_hundred(LR.share(LR.mean_of(res), limit))} runs hit.{tip} Nothing was used yet: press Start again to go on anyway"
+            + (f", or try {' or '.join([', '.join(other[:-1])] * (len(other) > 1) + other[-1:])} first." if other else "."))
 
     def chaos_more_than(self, floor):
         """For a goal too rare to give an average: 'More than 280,000 Chaos  ·  more than 5,600 Divine'."""
@@ -19647,6 +19741,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         targets, card = list(self.targets), self.rxg["chaos"]
         cfg["orb_name"] = self.chaos_name() + " Orb"     # replaced by the stack's own name once it is read
         cfg["tier"] = self.vars["est_chaos_tier"].get()
+        cfg["ask"] = True                                # a goal that takes very many orbs: _rare_goal
         self._run_rx = None
         self._run_goal = dict(self._luck_goal(), res=self.__dict__.get("_est_res"))        # for the luck card
         if card.on():
@@ -20635,7 +20730,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             if info["rarity"] and info["rarity"].lower() != "rare":
                 result = ("NOT RARE", RED, f"The item is {info['rarity']}. Chaos Orbs only work on rare items.")
                 return
-            refused = self._cant_reach(goal, targets, cfg["need"], text)
+            refused = self._cant_reach(goal, targets, cfg["need"], text) or self._rare_goal(cfg, goal, targets, text)
             if refused:
                 result = refused
                 return

@@ -1703,3 +1703,14 @@ unique. Tests: smoke_checks (real engine, made-up characters from tests/made_bui
 - *Planner:* "What does a finished one cost?" beside Find routes is the search the Buy it card had. Prices older than an hour are fetched from poe.ninja before a craft is worked out, once in ten minutes.
 - **Not tried in the game or with the real trade site:** all of it. Not known: the name of the gold fee in the site's answer (`gold_fee` takes "fee" when it's there, else shows nothing); the game's own BuildPlanner folder on a
   real PC; whether both explosions always hit.
+
+**The question before a very long Chaos run** (1 Jan 2027, a player used 7,000 Chaos Orbs overnight for T1 Physical Damage on a greatsword without a hit; the owner: "Yeah we need a warning"; not released).
+`poe2_longrun.py` (no window), `App._rare_goal` (before the first orb), `_rare_show` / `_rare_text` / `_rare_way` (the orange lines under the cost), tests/smoke_longrun.py and window_longrun.py.
+
+- **What was wrong:** nothing in the app missed a hit. With his settings (the page on another base, a fractured prefix) the released 0.32.0 stopped on the T1 in a fake game. The page said 3,590 on average, 9 in 10 within 7,910,
+  so 1 in 7 runs of 7,000 end without one. His own sword (a fractured suffix, one other modifier) takes about 4,500: with open places on both sides the whole pool is in the draw.
+- **Asks from 1,000 orbs on average**, by the item in the slot and not by the page (`LR.own_odds`: the item's mods, base, level, fractured mods, rune). The run ends with VERY RARE before its first orb; the next Start goes on, as with
+  CHECK THE REGEX, so it works with the hotkey in the game. Once for each goal, base and kind of orb until the app closes (`_rare_ok`). My regex asks, too. Not a dry run, not the Craft planner's or the Custom route's Chaos steps.
+- **Time:** a goal of 100 orbs takes .1 s, one of 4,500 about three seconds (1.2 million simulated orbs, about 6% off either way).
+- **Not tried in the game.** Full only: Safe doesn't show the page.
+
