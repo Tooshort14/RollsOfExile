@@ -61,21 +61,6 @@ def own_odds(pool, names, text, targets, need, floor=0, trials=300, budget=BUDGE
                                     budget=budget, room=item.slots, stop=stop, start=start))
 
 
-def fill_first(pool, names, text, targets, need, floor=0, trials=300, budget=BUDGET, seed=None, stop=None):
-    """(open places, AX.summarize's result for the same item once they are filled), or None when it is full. With open places on both
-    sides a Chaos Orb adds a prefix or a suffix, whichever comes; on a full item it only gives back the side it took from. What the
-    Exalted Orbs bring isn't known, so this is a random full rare with a fractured mod on the same side."""
-    on = _on(pool, names, text, targets)
-    if not on or not on[1].mods:
-        return None
-    mods, item, level = on
-    left, fixed = sum(item.slots) - len(item.mods), [side for side, _m, frac, _l in item.mods if frac]
-    if left < 1 or len(fixed) > 1:
-        return None
-    return left, AX.summarize(AX.simulate(mods, targets, need, level, fixed[0].title() if fixed else "None", trials=trials, max_rolls=budget,
-                                          seed=seed, min_level=floor, budget=budget, room=item.slots, stop=stop))
-
-
 def ways(targets, tier):
     """What else would do for these stats with this kind of Chaos Orb: [Way]."""
     out, tiers = [], list(AX.CHAOS_TIERS)

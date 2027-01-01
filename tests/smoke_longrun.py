@@ -58,23 +58,6 @@ per = LR.own_odds(a.pool, a.extra.names, SWORD, [T1], 1, floor=50, seed=4)
 check(abs(per["mean"] / one(T1, 50) - 1) < .3, (per["mean"], one(T1, 50)))
 check(LR.own_odds(a.pool, a.extra.names, SWORD.replace("Greatsword", "Nobody's Blade"), [T1], 1) is None, "a base it doesn't know: no number, and no question")
 
-# ---------------------------------------------------------------- open places: filled first, far fewer Chaos Orbs
-def full_share():                             # a full rare with a fractured suffix: three of the five mods that can go are prefixes
-    rows = AX.eligible(pool["prefix"], 82, 0)
-    return sum(r[3] for r in rows) / sum(r[3] for r in rows if r[1] in AX.target_ids(T1)) / .6
-n, filled = LR.fill_first(a.pool, a.extra.names, SWORD, [T1], 1, trials=600, budget=3_000_000, seed=4)
-check(n == 4 and abs(filled["mean"] / full_share() - 1) < .2 and filled["mean"] < .75 * res["mean"], (n, filled["mean"], full_share(), res["mean"]))
-FULL = SWORD.replace("{ Fractured", '''{ Prefix Modifier "Cremating" (Tier: 1) }
-Adds 100(95-120) to 180(160-190) Fire Damage
-{ Prefix Modifier "Entombing" (Tier: 1) }
-Adds 90(80-110) to 160(140-180) Cold Damage
-{ Suffix Modifier "of the Leviathan" (Tier: 2) }
-+30(28-30) to Strength
-{ Suffix Modifier "of Infamy" (Tier: 1) }
-30(28-32)% increased Critical Hit Chance
-{ Fractured''')
-check(LR.fill_first(a.pool, a.extra.names, FULL, [T1], 1) is None, "nothing open")
-
 # ---------------------------------------------------------------- when it asks
 check(LR.rare({"mean": 3590.0}) and not LR.rare({"mean": 900.0}) and LR.rare({"mean": None, "floor": 90000.0}) and not LR.rare(None), "over 1,000 on average")
 ways = LR.ways([T1], "Orb")
@@ -105,7 +88,7 @@ a.vars["chaos_per_div"].set("18"); a.vars["ex_per_chaos"].set("18"); a.vars["max
 done, used, msgs = go(SWORD, [T1])
 check(used == 0 and done[1] == 0 and done[2] == "VERY RARE", done)
 check("press Start again" in done[4] and "Nothing was used" in done[4] and "estimate" in done[4] and "T1 or T2" in done[4] and "With your limit of 3" in done[4] and "fewer than 1 in 100" in done[4], done[4])
-check("4 open" in done[4] and "Exalted" in done[4], ("filling it first helps", done[4]))
+check("Exalted" not in done[4], ("open places can be on purpose: the player goes on crafting after the hit", done[4]))
 done, used, _ = go(SWORD, [T1])
 check(used == 3 and done[2] == "STOPPED", ("the second Start goes on", done))
 done, used, _ = go(SWORD, [T1])

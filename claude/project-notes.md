@@ -1711,6 +1711,8 @@ unique. Tests: smoke_checks (real engine, made-up characters from tests/made_bui
   so 1 in 7 runs of 7,000 end without one. His own sword (a fractured suffix, one other modifier) takes about 4,500: with open places on both sides the whole pool is in the draw.
 - **Asks from 1,000 orbs on average**, by the item in the slot and not by the page (`LR.own_odds`: the item's mods, base, level, fractured mods, rune). The run ends with VERY RARE before its first orb; the next Start goes on, as with
   CHECK THE REGEX, so it works with the hotkey in the game. Once for each goal, base and kind of orb until the app closes (`_rare_ok`). My regex asks, too. Not a dry run, not the Craft planner's or the Custom route's Chaos steps.
+- **No "fill the item first" tip** (built and taken out the same day). Four Exalted Orbs would bring this sword from 1 in 4,500 to 1 in 2,700, but the owner: "They are spamming for one modifier because they want to continue a craft
+  after". Open places are there on purpose: after the hit only the fractured mod and the wanted one are on the item.
 - **Time:** a goal of 100 orbs takes .1 s, one of 4,500 about three seconds (1.2 million simulated orbs, about 6% off either way).
 - **Not tried in the game.** Full only: Safe doesn't show the page.
 

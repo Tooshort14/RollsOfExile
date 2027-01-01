@@ -18805,17 +18805,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         most = f"more than {res['floor']:,.0f} {orb} on average" if res["mean"] is None else f"about {n(res['mean'])} {orb} on average, and 1 in 10 runs needs more than {n(res['p90'])}"
         known = self.pool.is_weighted(AX.parse_item(text)["item_class"], base)
         other = [w.label for w in LR.ways(targets, tier)] if not goal else []
-        fill = None if goal else LR.fill_first(self.pool, self.extra.names, text, targets, cfg["need"], AX.CHAOS_TIERS.get(tier, 0), stop=stop)
-        if self.stop_event.is_set():
-            self._rare_ok.discard(key)
-            raise _Stopped()
-        full, tip = fill and LR.mean_of(fill[1]), ""
-        if full and fill[1]["mean"] and full < .85 * LR.mean_of(res):
-            tip = (f" It has {fill[0]} open place{'s' * (fill[0] != 1)}: fill {'them' if fill[0] != 1 else 'it'} with Exalted Orbs first, and it takes "
-                   f"about {AX.about(full, fill[1]['hits']):,} instead.")
         return "VERY RARE", ORANGE, (
             f"This item takes {most} ({'estimate' if known else 'estimate, and the real odds are worse: nobody knows the weights of this base'}). "
-            f"With your limit of {limit:,}, {LR.in_hundred(LR.share(LR.mean_of(res), limit))} runs hit.{tip} Nothing was used yet: press Start again to go on anyway"
+            f"With your limit of {limit:,}, {LR.in_hundred(LR.share(LR.mean_of(res), limit))} runs hit. Nothing was used yet: press Start again to go on anyway"
             + (f", or try {' or '.join([', '.join(other[:-1])] * (len(other) > 1) + other[-1:])} first." if other else "."))
 
     def chaos_more_than(self, floor):
