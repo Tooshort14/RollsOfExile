@@ -145,3 +145,10 @@ The Life a cast costs: 704 in the engine, 603 in the game. The engine doubles th
   157,117 gold, with The Vertex and the amulet he had bought himself not counted. Engine: 1,543k with Elemental Weakness alone, 795k this morning (with both curses 937k); survivability +4.5%. The guide's Mid set on his character: 622k, High: 1,032k.
   Not tried in a map. Open: two more jewel sockets (five passives), another Vertex with 29 Spirit (25 Divine), cheaper casts (Idol of Eeshta 0.2 Divine, Tecrod's Gaze 33 Divine).
 - 31 Dec 2026, 14:20: six passives refunded (33,054 gold), Ruin and one jewel socket taken, the curse passives moved to weapon set 1. Engine with both conditions on: 853k this morning, 1,646k after the gear, 1,907k now.
+
+Added on 1 Jan 2027, from looking for the next buy:
+
+45. **Every listing tried, not the ones with the nicest stat.** About 45 wands went through the engine. The best one cost 15 Divine, and wands at 48 to 50 did less: the one modifier that looked best (one more level) took the place of three others. Try what's for sale as a whole, sort by what it brings for the price, and say what the next one like it costs.
+46. **A socket that is one point away can be shut.** It hangs on points of a weapon set, and sockets and keystones need normal ones beside them. Say so, with the number of refunds and the gold. Path of Building doesn't.
+47. **Look into the player's own shop first.** An item he sells can be the best one for a new place: it costs nothing.
+48. **How old is the link?** A build link made after an import can still be yesterday's character. Compare it with the last one: the same is worth a line.
