@@ -13,3 +13,12 @@ nothing is looked at twice.
 - **Decided against:** profit finder, moving stash items, profit per hour, random waits (the owner); flip finder (the trade site allows 30 questions in ten minutes); phone control (a new website).
 - **Only PoE1:** Alterations, Horticrafting, essences there, fossils, influences, Recombinator, map device, recipe sets.
 - **Not checked:** in the real game whether a stash tab's first column lacks its left line (Fast mode); at which level the log lists an area inside a map (the Map tracker goes by it).
+
+## The other way round: what the PoE1 app could take from this one (looked at 31 Dec 2026: PoE1 1.6.1, commit ec2052b, against 0.32.0 and the unreleased branch)
+
+The owner got a prompt for the PoE1 chat; nothing was changed there. PoE1 1.6.0 already has this app's ideas up to 0.22.0.
+
+- **Missing there, useful:** Appraise, what can still roll, the calculated planner with half-done items for sale and a cost range, Upgrades with goals, "Keep it" and the budget plan, does the whole set fit, the Vaal page,
+  DPS and like-with-like prices, the Guide page, the Ready check, games in other languages.
+- **No use there:** waystones, tablets, bones and the Well of Souls, omens, Forgemarks, the Forgemaster's Bench, runes and soul cores in gear, Spirit, Liquid Emotions on jewels, weapon set passives, the game's own build files.
+- **Not checked:** whether the PoE1 trade site refuses large searches, too ("Query is too complex").
