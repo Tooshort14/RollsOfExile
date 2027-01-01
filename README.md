@@ -79,7 +79,8 @@ themselves; they are identical (same SHA-256). New downloads: take the RollsOfEx
   through it on your item, stopping the moment your stats land.
 - **Search regex**: stash search text for waystones, tablets and gear stats, with saved searches.
 - **Waystone roller** (full edition): makes a whole tab of waystones ready: Alchemy, Exalted Orbs up to 6 mods, and a Vaal Orb if you
-  like. One with a mod you avoid gets no more orbs.
+  like. One with a mod you avoid gets no more orbs. "Price them" says which ones of the tab are worth selling,
+  for about how much, and where they are, with about ten questions to the trade site.
 - **Tablets**: look up what tablets with each affix ask for on the trade site (asking prices, an estimate), and mark each affix as "Always keep", "Want"
   or dead, by hand or by price. **Safe edition:** copy a tablet with Ctrl+Alt+C, and it says whether to keep it, what it still needs, or that it's one for
   3 to 1. **Full edition:** it transmutes a whole tab, then augments it, and looks. Good ones can get a Regal and an Exalted Orb, bad ones an Alchemy, or

@@ -1736,3 +1736,17 @@ not released). `App._wr_run` (`orbs_on`, `kept_out`), `_wr_end`, `_wr_cost`, tic
   the stats that help him: not for casters, uniques, or a weapon of another type. Left out in the simplest question (`lean` 2), then the page doesn't claim it.
 - **The page says it:** "... and at least 434 physical DPS as yours has". Nobody sells one: "Try a higher price".
 - **Not tried with the real trade site** in this search. Appraise has used the same filters since 28 Dec 2026.
+
+**What a tab of waystones is worth** (1 Jan 2027, a player: "im supposed to price check 300 waystones huh"; the owner said yes, with the new trade site searches; not released).
+`poe2_waystones.py` (no window), the card WHAT ARE THEY WORTH? on the Waystone roller (`_wr_worth`, `_wr_price`, `_wr_priced`), tests/smoke_wayprices.py, and the card in smoke_waystones.py and window_waystones.py.
+
+- **Ten questions, not 300:** players pay for the five totals at the top. The site is asked what ones with at least so much of a total cost (`map_filters`: map_magic_monsters is Monster Effectiveness, map_rare_monsters Monster
+  Rarity, map_iir, map_packsize, map_bonus), in steps of 10%, from the tab's best one down, where the most waystones are for the most money. Each waystone gets the price of the best step it reaches. 11 at most (`ASKS`), two requests each:
+  that's most of the 26 the app allows itself in ten minutes. Two of them are for waystones with two good totals.
+- **The price:** the five cheapest sellers on average (`TradeClient.prices`, one listing for each seller). Fewer than 3 sellers: no price. "Worth selling" from twice what any waystone of that tier costs.
+- **Seen on the site on 1 Jan 2027**, Tier 15 or higher, the cheapest: any 1 Chaos, Tier 16 3, Monster Effectiveness 60% 40 (3,300 for sale), 50% 15 (21,000), 40% 1 to 2; Item Rarity 80% 15 (840); Waystone Drop Chance 150% 17, 130% 1;
+  Pack Size 40% 6; Monster Rarity 60% 1. The app has none of these numbers in it. It works without a login, and with "one listing for each seller".
+- **Reading:** after a run with orbs the texts are known (`wr_texts`) and are used once. Else the button reads the chosen cells first: `start(kind="wr", look=True)`, no click, no orb, no goal needed.
+- **The app doesn't list anything.** The player asked for that, too ("price check and post them"): at Ange a listing sells at once, so a wrong price costs the waystone.
+- **Not tried in the game.** Full only: Safe doesn't show the page. An idea for Safe: price the waystones he copies himself.
+
