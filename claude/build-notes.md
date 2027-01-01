@@ -83,6 +83,10 @@ From the passive tree and the "per 10 Divine" list (31 Dec 2026):
 26. **Weakest hit.** Largest hit survived: physical 6,200, all others 24,000 to 26,000. One line that says what kills him first.
 27. **A socket that opens another.** A ring with chaos resistance frees the helmet's socket for "Enemies you Curse take 6% increased Damage" (0.1 Divine, +6%). Look for such chains, not only at one item at a time.
 
+28. **Spirit: what a support gem adds.** Clarity II on a buff took 18 Spirit for 27 Mana a second. "Spirit" should list what each support gem adds and what taking it out frees, and name the free rewards he doesn't have yet (Uhtred's Boon, +10 Spirit).
+29. **Keep this one, and why.** Nothing on the page said that the off hand can't get better (a corrupted unique with four levels, the most it can have). A line "looked at, nothing beats it" for each place saves the question.
+30. **Dearer isn't better.** Of 17 wands for 10 to 21 Divine the best was 16, and the ones for 20 were worse than one for 10. Show gain per Divine and the gold fee in one list.
+
 Weapon set points, tried in the game: they can't take jewel sockets or keystones; a socket or normal point needs a normal passive beside it; points of one set are free up to what the other set uses (18 and 22 used: four more for the
 first set cost nothing). A refund cost 5,509 gold a point at level 91.
 
