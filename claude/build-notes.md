@@ -87,6 +87,10 @@ From the passive tree and the "per 10 Divine" list (31 Dec 2026):
 29. **Keep this one, and why.** Nothing on the page said that the off hand can't get better (a corrupted unique with four levels, the most it can have). A line "looked at, nothing beats it" for each place saves the question.
 30. **Dearer isn't better.** Of 17 wands for 10 to 21 Divine the best was 16, and the ones for 20 were worse than one for 10. Show gain per Divine and the gold fee in one list.
 
+31. **What he won't give up.** A wand with +17% damage took 10% of his casts a second with it, and the page's two numbers didn't show it. Casts a second belong beside damage for a caster, with "keep this" for cast speed the way movement speed has it.
+32. **A buff he needs.** "Turn Mana Remnants off" was no answer: it keeps him alive. Spirit needs a mark for the buffs that stay, and then the items that give the missing Spirit (a Vertex with +26 to +30 from a Vaal Orb was 25 Divine, and his own sells for about as much).
+33. **A file with the campaign's rewards switched off.** His new code from Path of Building has every reward cleared and says Spirit 73 in place of 173, and resistances 10 and 15 too low. The app believes the file. It should ask: "Level 91 and no campaign rewards: count them?" With them counted, Life, mana and all resistances were exactly those of the character sheet.
+
 Weapon set points, tried in the game: they can't take jewel sockets or keystones; a socket or normal point needs a normal passive beside it; points of one set are free up to what the other set uses (18 and 22 used: four more for the
 first set cost nothing). A refund cost 5,509 gold a point at level 91.
 
