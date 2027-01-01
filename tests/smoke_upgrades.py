@@ -5,6 +5,7 @@ Usage: python tests/smoke_upgrades.py"""
 import json, os, sys, tempfile, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT); sys.dont_write_bytecode = True
+import random
 import poe2_affixes as AX, poe2_build as BD, poe2_dps as DP, poe2_engine as EN, poe2_pobcraft as PC, poe2_trade as TR, poe2_upgrades as U
 checks = 0
 def check(ok, what):
@@ -235,6 +236,46 @@ check(bow_(HARD, good=("Adds 40 to 60 Cold Damage",))["dps"] == {"dps": {"min": 
 for why_, none_ in (("a caster", bow_(HARD, good=("80% increased Spell Damage",))), ("only speed helps", bow_(HARD, good=("20% increased Attack Speed",))), ("a unique", bow_(HARD, rarity="UNIQUE")), ("no weapon that hits", bow_(HARD, cls="Wands")),
                     ("another kind of weapon", bow_(HARD, cls="Crossbows")), ("a base the app doesn't know", bow_(HARD, n_={})), ("an empty hand", dict(b_, worn=None, dps=U.as_hard(dict(b_, worn=None), P.data["Bows"], BASES)))):
     check(none_["dps"] == {} and U.hard_words(none_) == "" and "equipment_filters" not in U._filters(none_, 90, None, None), (why_, none_["dps"]))
+# the search for a weapon: 14,000 bows for sale, the site shows 50 of them, and the cheapest ones are weak. With 100 Divine to spend a player saw bows for 1 Divine (1 Jan 2027)
+class Bows:
+    """The trade site with a market of bows: [(physical DPS, price in Exalted Orbs)]. simple: how complex a question may be."""
+    def __init__(s, market, room=100, dry=99): s.market, s.room, s.dry, s.asked, s.tried = market, room, dry, [], 0
+    def search(s, q, league):
+        s.asked.append(q)
+        if TR.cost(q) > s.room: raise TR.TooComplex("Query is too complex.")
+        f = q["query"]["filters"]; top, least = f["trade_filters"]["filters"]["price"]["max"], f["equipment_filters"]["filters"]["pdps"]["min"]
+        fits_ = [i for i, (dps, price) in enumerate(s.market) if dps >= least and price <= top]
+        key, way = next(iter(q["sort"].items())); fits_.sort(key=lambda i: s.market[i][key == "price"], reverse=way == "desc")
+        return len(fits_), fits_[:50], "q"
+    def fetch(s, ids, search):
+        check(len(ids) <= 10, "ten at a time"); s.tried += 1
+        if s.tried > s.dry: raise TR.RateLimited("too many requests: try again in 9 minutes")
+        return list(ids)
+rnd = random.Random(5); MARKET = [(d, max(1, round(2 ** ((d - 300) / 22) * rnd.uniform(.5, 6)))) for d in (rnd.randint(150, 520) for _ in range(14000))]
+b_ = dict(bow_(HARD), dps={"pdps": {"min": 350}}); MONEY = 2000
+def hunted(shop, r_=b_, locks=(), lean=0): return U.hunt(shop, "x", lambda order, share, lean: U.strongest(r_, phys_, 90, MONEY * share, locks, None, lean, order), lean)
+shop = Bows(MARKET); got = hunted(shop); tried = [MARKET[i] for i in got["found"]]
+best = max(d for d, c in MARKET if c <= MONEY); check(max(d for d, _c in tried) == best and got["total"] == sum(d >= 350 and c <= MONEY for d, c in MARKET) and got["by"] == "hard", ("the strongest he can pay for is among them", best, sorted(tried)[-3:]))
+check(len(tried) == len(set(got["found"])) == 40 and len(shop.asked) + shop.tried == 7 and all(d >= 350 and c <= MONEY for d, c in tried), ("40 different ones, seven requests", len(tried), len(shop.asked), shop.tried))
+check(max(d for d, c in tried if c <= MONEY / 2) == max(d for d, c in MARKET if c <= MONEY / 2) and min(c for _d, c in tried) == min(c for d, c in MARKET if d >= 350), "the strongest for half the money, and the cheapest")
+check(shop.asked[0]["sort"] == {"pdps": "desc"} and "count" not in json.dumps(shop.asked) and "weight" not in json.dumps(shop.asked), shop.asked[0])
+few = [(360 + i, 10 * i + 5) for i in range(30)]; shop = Bows(few); got = hunted(shop); check(len(got["found"]) == 30 and (len(shop.asked), shop.tried) == (1, 3) and got["total"] == 30, ("all there are: one question", len(got["found"]), len(shop.asked)))
+shop = Bows([(200, 5)]); got = hunted(shop); check(got["found"] == [] and got["total"] == 0 and len(shop.asked) == 1, "nobody sells one that strong: none, and no weaker ones")
+# every line of his bow kept, and it is never too complex: what the question leaves out is looked at on the items
+six = ["170% increased Physical Damage", "Adds 30 to 50 Physical Damage", "20% increased Attack Speed", "+3 to Level of all Projectile Skills", "+40 to Dexterity", "30% increased Accuracy Rating"]
+check(U.to_keep(b_, six) == six[2:] and U.to_keep(dict(b_, dps={}), six) == six and U.to_keep({}, None) == [], ("physical damage lines are kept by the damage a second", U.to_keep(b_, six)))
+stats_ = TR.StatIndex({"entries": [{"id": f"explicit.s{i}", "text": t, "type": "explicit"} for i, t in enumerate(("#% increased Attack Speed", "+# to Level of all Projectile Skills", "+# to Dexterity", "#% increased Accuracy Rating", "# to Dexterity", "# to Level of all Projectile Skills"))]})
+for room in (100, 75, 50):
+    shop = Bows(MARKET, room); got = U.hunt(shop, "x", lambda order, share, lean: U.strongest(dict(b_, needs={"Fire": 20, "Cold": 15}), stats_, 90, MONEY * share, U.to_keep(b_, six), now, lean, order))
+    check(len(got["found"]) == 40 and all(TR.cost(q) <= room for q in shop.asked[got["lean"]:]), (room, got["lean"], [TR.cost(q) for q in shop.asked]))
+try: hunted(Bows(MARKET, 30)); check(False, "no error")
+except TR.TooComplex: check(True, "")
+shop = Bows(MARKET, dry=2); got = hunted(shop); check(len(got["found"]) == 20 and "9 minutes" in got["cut"], ("the site gets tired: what it has counts", got["cut"]))
+try: hunted(Bows(MARKET, dry=0)); check(False, "no error")
+except TR.RateLimited: check(True, "")
+# other items: when there are more than the 50 it shows, the dearest he can pay for as well
+q = U.search(row, index, 90, most=1000, enough=3); dear = U.beyond(q, 1000)
+check([x["sort"] for x in dear] == [{"price": "desc"}] * 2 and [x["query"]["filters"]["trade_filters"]["filters"]["price"]["max"] for x in dear] == [1000, 500] and q["sort"] == {"price": "asc"} and dear[0]["query"]["stats"] == q["query"]["stats"], dear)
 check(U.best_first(dict(row, weights=[]), index, 90) is None and U.best_first(dict(row, weights=[("+5 to Nothing", 1)]), index, 90) is None, "nothing to look for")
 many = TR.StatIndex({"entries": [{"id": f"explicit.s{i}", "text": f"# to Thing{'x' * i}", "type": "explicit"} for i in range(60)]})
 check(len(U.search(dict(row, good=[f"+5 to Thing{'x' * i}" for i in range(60)]), many, 90, enough=3)["query"]["stats"][0]["filters"]) == 6, "never too many")
@@ -287,6 +328,14 @@ class Picky(Shop):                                                  # or finds t
 check(len(U.offers(Picky({4: 900}), "x", lambda enough, lean: {"enough": enough, "lean": lean})["found"]) == 20, "a question too complex after a good one")
 try: U.offers(Dry({}), "x", lambda enough, lean: {"enough": enough, "lean": lean}); check(False, "no error")
 except TR.RateLimited: check(True, "")
+class Wide(Shop):                                                    # {"dear": so much money}: the 50 dearest for it
+    def search(self, q, league):
+        if "dear" not in q: return super().search(q, league)
+        self.asked.append(q); return 900, [f"4-{i}" for i in range(899, -1, -1) if i <= q["dear"]][:50], f"dear{q['dear']}"
+more_ = lambda q: [{"enough": 4, "lean": 0, "dear": 899}, {"enough": 4, "lean": 0, "dear": 450}]
+shop = Wide({4: 300}); got = U.offers(shop, "x", four, more=more_); ids = [int(x["id"].split("-")[1]) for x in got["found"]]
+check(got["by"] == "range" and len(ids) == len(set(ids)) == 40 and 899 in ids and 450 in ids and got["total"] == 300, ("the dearest, and the dearest for half the money", sorted(ids)))
+shop = Wide({4: 40}); got = U.offers(shop, "x", four, more=more_); check(got["by"] == "price" and len(got["found"]) == 20 and len(shop.asked) == 1, "it has seen them all: no more questions")
 # for a budget plan: every place gets its turn, in so many questions
 class Market(Shop):                                                 # have: {place: {so many good stats: so many items}}; "u": the guide's unique
     def search(self, q, league):

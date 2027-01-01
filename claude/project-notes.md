@@ -1728,14 +1728,20 @@ not released). `App._wr_run` (`orbs_on`, `kept_out`), `_wr_end`, `_wr_cost`, tic
 - **Not tried in the game.** Not known: whether a waystone's text after a Vaal Orb has anything the reader doesn't know (more than 6 mods, all of them prefixes).
 - Open: the WAYSTONE CHECK on Item check still says "Reroll it" for one with a no-go mod. With nobody rolling them, "3 to 1" would be the better word.
 
-**Upgrades: a weapon for sale has to hit as hard as his own** (1 Jan 2027, a player: "it's telling me to upgrade bow but it's finding pretty poor ones, much lower phys damage than mine"; the owner said yes to the fix; not released).
-`UG.as_hard` (the least, as the trade site's `pdps`, `dps` and `edps`), `hard_words`, used in `_filters`, so also by the budget plan and "Open the whole list".
+**Upgrades finds weapons the way the owner's wands were found** (1 Jan 2027, a player: "finding pretty poor ones, much lower phys damage than mine", "too complex" with every line kept, and with 100 Divine to spend a list of
+bows for 1 Divine, 1 Divine and 2 Chaos; the owner: "remember what you did to find my wands for my build and this is where it gets implemented"; not released). `UG.as_hard`, `strongest`, `hunt`, `to_keep`, `hard_words`, and `beyond`
+for all other items.
 
-- **What was wrong:** the search asks for a number of good stats, each at its third best tier. Armour had to have 60% of the worn piece's defences, a weapon nothing. With a good bow and the 5 Divine the price starts at, only weaker ones came.
-- **The least:** the worn weapon without its runes at 20% quality, as the site counts (a new one gets his runes). Physical DPS when three quarters of it are physical, else all of it and the elemental part. Only when damage on the weapon is among
-  the stats that help him: not for casters, uniques, or a weapon of another type. Left out in the simplest question (`lean` 2), then the page doesn't claim it.
-- **The page says it:** "... and at least 434 physical DPS as yours has". Nobody sells one: "Try a higher price".
-- **Not tried with the real trade site** in this search. Appraise has used the same filters since 28 Dec 2026.
+- **What was wrong:** the site shows 50 of what it finds, the cheapest first, and the app looked no further: for a bow, of 14,000. Armour had to have 60% of the worn piece's defences, a weapon nothing. Every kept line went into the question.
+  And "Open the whole list" put single stats in order (a weighted sum), which is wrong for a weapon: "% increased" and added damage multiply.
+- **Now, for a weapon that hits:** the question is only its damage a second (at least what his does, without runes, at 20% quality, as the site counts) and the price. Three times: the strongest he can pay for (20 items), the strongest for
+  half of that (10), the cheapest (10). The engine tries all 40. Seven requests. On the site on 1 Jan 2027, bows with 300 physical DPS and more for up to 6 Divine: 14,038, the strongest 499 for 6 Divine, 485 for 3, the cheapest 302 for 3 Exalted.
+- **Order:** `"sort": {"pdps": "desc"}` (or `dps`) works without a login. Complexity 65 by the site's own count, 100 is what it takes.
+- **Kept lines:** physical and elemental damage lines are kept by the damage a second. Of the others as many go into the question as the site takes (all, two, none); what is left out is looked at on the items (`_broken`), so "too complex" doesn't end it.
+- **Which kind of damage:** physical DPS when three quarters of his are, else all of it and the elemental part. Only when damage on the weapon is among the stats that help him: not for casters, uniques, or a weapon of another type.
+  Those go the old way, and so does the budget plan (with the least damage in its questions).
+- **All other items:** when there are more than the 50 it shows, also the dearest he can pay for and the dearest for half of it, ten of each (`more`, "from the cheapest to the dearest").
+- **Tried on the site by hand in the browser, without a login.** The app's own run was tested with a made-up market of 14,000 bows, not with the real site and not in the game.
 
 **What a tab of waystones is worth** (1 Jan 2027, a player: "im supposed to price check 300 waystones huh"; the owner said yes, with the new trade site searches; not released).
 `poe2_waystones.py` (no window), the card WHAT ARE THEY WORTH? on the Waystone roller (`_wr_worth`, `_wr_price`, `_wr_priced`), tests/smoke_wayprices.py, and the card in smoke_waystones.py and window_waystones.py.

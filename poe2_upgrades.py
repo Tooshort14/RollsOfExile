@@ -861,6 +861,12 @@ def as_hard(row, pool, bases):
     return out
 
 
+def to_keep(row, locks):
+    """The lines he keeps, for an item in this place. On a weapon that has to hit as hard as his (as_hard), his damage lines are kept by that: "170% increased Physical Damage" can come
+    back as more added damage."""
+    return [l for l in locks or [] if not (row.get("dps") and DP.is_damage(l) and "Attack Speed" not in l)]
+
+
 def hard_words(row):
     """as_hard() for the player: "434 physical DPS", or ""."""
     f = row.get("dps") or {}
@@ -911,6 +917,62 @@ def search(row, index, level, most=None, locks=(), leave_out=(), attributes=None
             "sort": {"price": "asc"} if enough > 2 else {f"stat.{good[0][0]['id']}": "desc"}}       # three good ones: the cheapest of them first; fewer: the best rolls
 
 
+def strongest(row, index, level, most, locks=(), attributes=None, lean=0, order="hard"):
+    """The trade query for a weapon: what hits at least as hard as his (as_hard), and nothing about single stats, because on a weapon they multiply. order: "hard" puts the strongest
+    first (the site can do that without a login, tried on 1 Jan 2027), "price" the cheapest. lean: 1: two of the lines he keeps at most, and no needs; 2: only the damage and the price. What
+    it leaves out is looked at on the items themselves (rate)."""
+    f = _filters(dict(row, dps={}), level, most, attributes, lean)
+    f["equipment_filters"] = {"filters": dict(row["dps"])}
+    if lean > 1:
+        f.pop("req_filters")
+    stats = _need_groups(row["needs"] if not lean else {}, index, list(locks)[:2] if lean == 1 else [] if lean else locks, TR.own_lines(row["cls"]), row.get("cant") or ())
+    return {"query": {"status": {"option": TR.MARKET_STATUS}, "filters": f, "stats": stats or [{"type": "and", "filters": []}]},
+            "sort": {"price": "asc"} if order == "price" else {"pdps" if "pdps" in row["dps"] else "dps": "desc"}}
+
+
+def hunt(client, league, make, lean=0):
+    """Weapons to try, the way a player would look for one (and the way the owner's wands were found, 1 Jan 2027): the strongest he can pay for, the strongest for half of that, because dearer
+    isn't always better, and the cheapest that hit as hard as his. About 40 of them; the engine says which one is the best. make(order, share, lean): strongest() for that share of his money.
+    The answer is offers()'s, with "by": "hard"."""
+    found, seen, total, cut = [], set(), 0, ""
+    for order, share, want in (("hard", 1, 20), ("hard", 0.5, 10), ("price", 1, 10)):
+        try:
+            while True:
+                try:
+                    n, ids, which = client.search(make(order, share, lean), league)
+                    break
+                except TR.TooComplex:
+                    if lean > 1:
+                        raise
+                    lean += 1
+            first = not total
+            total = total or n
+            new = [i for i in ids if i not in seen]
+            new = evenly(new, 40) if first and n <= len(ids) else new[:want] if order == "hard" else evenly(new, want)       # all there are
+            for i in range(0, len(new), 10):
+                got = client.fetch(new[i:i + 10], which)
+                seen.update(new[i:i + 10])
+                found += got
+            if first and n <= len(ids):
+                break
+        except (TR.RateLimited, TR.TooComplex, OSError) as e:            # what it has counts
+            if not found:
+                raise
+            cut = f"{e}" if isinstance(e, TR.RateLimited) else "" if isinstance(e, TR.TooComplex) else "it didn't answer"
+            break
+    return {"found": found, "total": total, "least": 0, "enough": 0, "by": "hard", "lean": lean, "cut": cut}
+
+
+def beyond(q, most):
+    """A search() again for what its first answer can't show: the site gives 50 of each, the cheapest. So the dearest he can pay for, and the dearest for half of it."""
+    out = []
+    for price in (most, most / 2):
+        x = json.loads(json.dumps(q))
+        x["query"]["filters"]["trade_filters"]["filters"]["price"]["max"] = _most(price)
+        out.append(dict(x, sort={"price": "desc"}))
+    return out
+
+
 def some(ids, most):
     """As many of a list sorted by price as can be tried: the cheapest ones and the dearest ones, because the best are often at the top of what he wants to pay."""
     return ids if len(ids) <= most else ids[:most - most // 2] + ids[len(ids) - most // 2:]
@@ -921,14 +983,16 @@ def pick(ids, most, enough):
     return some(ids, most) if enough > 2 else ids[:most]
 
 
-def offers(client, league, make, lean=0, want=20):
+def offers(client, league, make, lean=0, want=20, more=None):
     """Ask the trade site for items to try, those with the most of the good stats, in as few requests as possible: it allows 30 in ten minutes. First for
     four of the stats; with hundreds of those for five, with under ten for three, two, one. The ones with a stat less are only taken when there are under ten:
     of a hundred real items (25 Dec 2026) none of those came near the best ones. make(enough, lean): the query or None.
     The answer: {"found": the site's entries, those with more of the stats first, "total": how many the last search they are from found, "least": how many of
     the good stats that one asked for, "enough": the most any of them has, "by": the last ones are the cheapest and the dearest ("price") or have the best
     "rolls" (search's order), "lean": how simple the questions had to be, "cut": why there is more it didn't get to see, or ""}. Mostly one search and two
-    times ten items."""
+    times ten items.
+    more(query): beyond(), for when there are more than the 50 the site shows: ten of each of those, too ("by" is "range" then). Until 0.32.0 a player with 100 Divine to spend saw bows for
+    1 Divine."""
     hits, few, cut = {}, want // 2, ""
 
     def search_(enough):
@@ -968,8 +1032,21 @@ def offers(client, league, make, lean=0, want=20):
                 if not found:
                     raise
                 cut = cut or (f"{e}" if isinstance(e, TR.RateLimited) else "it didn't answer")
-    return {"found": found, "total": hits[last][0] if hits else 0, "least": last, "enough": max([k for k, h in hits.items() if h[1]], default=0),
-            "by": "price" if last > 2 or not found else "rolls", "lean": lean, "cut": cut}
+    by = "price" if last > 2 or not found else "rolls"
+    if more and found and not cut and hits[last][0] > len(hits[last][1]):
+        for q in more(make(last, lean)):
+            try:
+                _n, ids, which = client.search(q, league)
+                ids = [i for i in ids if i not in seen][:10]
+                found += client.fetch(ids, which) if ids else []
+                seen.update(ids)
+                by = "range" if by == "price" else by
+            except TR.TooComplex:
+                break
+            except (TR.RateLimited, OSError) as e:
+                cut = f"{e}" if isinstance(e, TR.RateLimited) else "it didn't answer"
+                break
+    return {"found": found, "total": hits[last][0] if hits else 0, "least": last, "enough": max([k for k, h in hits.items() if h[1]], default=0), "by": by, "lean": lean, "cut": cut}
 
 
 def jobs(rows, index, level, most, keep, attributes):

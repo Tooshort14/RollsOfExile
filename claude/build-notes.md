@@ -148,7 +148,7 @@ The Life a cast costs: 704 in the engine, 603 in the game. The engine doubles th
 
 Added on 1 Jan 2027, from looking for the next buy:
 
-45. **Every listing tried, not the ones with the nicest stat.** About 45 wands went through the engine. The best one cost 15 Divine, and wands at 48 to 50 did less: the one modifier that looked best (one more level) took the place of three others. Try what's for sale as a whole, sort by what it brings for the price, and say what the next one like it costs.
+45. **(built for weapons, 1 Jan 2027: `UG.hunt`) Every listing tried, not the ones with the nicest stat.** About 45 wands went through the engine. The best one cost 15 Divine, and wands at 48 to 50 did less: the one modifier that looked best (one more level) took the place of three others. Try what's for sale as a whole, sort by what it brings for the price, and say what the next one like it costs.
 46. **A socket that is one point away can be shut.** It hangs on points of a weapon set, and sockets and keystones need normal ones beside them. Say so, with the number of refunds and the gold. Path of Building doesn't.
 47. **Look into the player's own shop first.** An item he sells can be the best one for a new place: it costs nothing.
 48. **How old is the link?** A build link made after an import can still be yesterday's character. Compare it with the last one: the same is worth a line.

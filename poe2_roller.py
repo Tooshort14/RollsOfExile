@@ -4746,9 +4746,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
     UP_LIST_TIP = ("For each place: the gain with a good rare, not a perfect one: up to five stats at the third best tier, in the middle of their rolls, with everything "
                    "your build has to keep. It counts 20% quality, your runes and your amulet's anointed passive: on a new item those cost extra.\n\nCalculated by Path of Building's own engine on this PC. "
                    "It's an estimate: Path of Building doesn't know every effect.")
-    UP_SALE_TIP = ("Asks the trade site for items with what you have to keep and as many as possible of the stats that help you most, for no more than you want to pay. A weapon has to hit at least as hard as yours. Up to 20 "
-                   "of them go on your build one by one, the cheapest and some dearer ones, and you see what each would do. There can be better ones it didn't try.\n\n"
-                   "The trade site allows 30 questions in ten minutes, your browser included, and one place takes about three. When they are used up the app waits and goes on by itself.\n\n"
+    UP_SALE_TIP = ("Asks the trade site for items with what you have to keep and as many as possible of the stats that help you most, from the cheapest to the dearest you can pay for. For a weapon it asks for its damage instead: at least as much as "
+                   "yours, the strongest first. Up to 40 of them go on your build one by one, and you see what each would do. There can be better ones it didn't try.\n\n"
+                   "The trade site allows 30 questions in ten minutes, your browser included, and one place takes three to seven. When they are used up the app waits and goes on by itself.\n\n"
                    "Each is counted with 20% quality, your runes and your amulet's anointed passive: on a new item those cost extra. Prices are what sellers ask: an item can "
                    "be gone when you get there.")
     UP_WEIGHT = (("damage", "Damage"), ("both", "Both"), ("survivability", "Survivability"))
@@ -5267,7 +5267,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             out = isinstance(key, tuple) and (out.get("was") or out)                     # being looked for again: what was found before
             if out and out.get("rows"):
                 row = self._up_places().get(key[0]) or {"needs": {}}
-                same = (self.up_all["now"], goals, weight, self._up_json("up_keep", {}).get(key[0], []), row["needs"].get("Speed") or 0)
+                same = (self.up_all["now"], goals, weight, UG.to_keep(row, self._up_json("up_keep", {}).get(key[0], [])), row["needs"].get("Speed") or 0)
                 self.up_found[key] = dict(out, fixed=UG.fixed_again(out["fixed"], *same), rows=UG.rate_again(out["rows"], *same))
 
     def _up_again(self):
@@ -5846,7 +5846,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             self._up_show_slot()
             return
         goals, weight = self._up_goals(), self.vars["up_weight"].get()
-        locks, passives, level = self._up_json("up_keep", {}).get(slot, []), self.up_all["passives"], self.en_level
+        locks, passives, level = UG.to_keep(row, self._up_json("up_keep", {}).get(slot, [])), self.up_all["passives"], self.en_level
         key = (slot, kind)
         spare = UG.spare_passives(now, row["bare"] or now, row["needs"], passives, goals) if kind == "rare" else {}
         self.up_trading = key
@@ -5881,15 +5881,17 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                     out["total"], got = client.entries(q, league, 20)
                 else:
                     make = lambda enough, lean, **k: UG.search(row, index, level, most, locks, attributes=now, enough=enough, lean=lean, **k)
-                    q = UG.best_first(row, index, level, most, locks, now)
-                    if q is None or not any(make(1, x) for x in (0, 1, 2)):
+                    hard = bool(row.get("dps"))                      # a weapon that hits: by its damage, the strongest first
+                    q = UG.strongest(row, index, level, most, locks, now) if hard else UG.best_first(row, index, level, most, locks, now)
+                    if q is None or not hard and not any(make(1, x) for x in (0, 1, 2)):
                         raise ValueError("there is no stat here that the trade site can look for")
                     out["url"] = TR.search_url(q, league)
-                    r = UG.offers(client, league, make, self.up_lean)
+                    r = UG.hunt(client, league, lambda order, share, lean: UG.strongest(row, index, level, most * share, locks, now, lean, order), self.up_lean) if hard else \
+                        UG.offers(client, league, make, self.up_lean, more=lambda q_: UG.beyond(q_, most))
                     out.update(total=r["total"], least=r["least"], by=r["by"], cut=r["cut"])
                     got, self.up_lean = r["found"], r["lean"]
-                    out["hard"] = UG.hard_words(row) if r["lean"] < 2 else ""       # the simplest question doesn't ask for it
-                    if spare and len(got) < 20:                      # what he needs keeps better ones out
+                    out["hard"] = UG.hard_words(row)
+                    if spare and len(got) < 20 and not hard:                      # what he needs keeps better ones out
                         q2 = next(((q_, n) for n in (r["enough"] or 2, 1) for q_ in [make(n, self.up_lean, leave_out=set(spare))] if q_), None)
                 found = tried(got)
                 out["total"] -= sum(1 for e in got if UG.listing(e, to_div)) - len(found)
@@ -6006,10 +6008,12 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         n, uni = out["tried"], out["kind"] == "unique"
         odd = out["got"] - n                                         # Path of Building doesn't know their base yet
         of, asks = max(n + odd, out["total"]), f"for up to {out['budget']}"
-        some = "" if uni else f" with {dict(enumerate(('one', 'two', 'three', 'four', 'five'), 1)).get(out['least'], 'some')} or more of the stats that help you" + (f", and at least {out['hard']} as yours has (without runes, at 20% quality)" if out.get("hard") else "")
+        some = "" if uni else f" with {dict(enumerate(('one', 'two', 'three', 'four', 'five'), 1)).get(out['least'], 'some')} or more of the stats that help you" if out["by"] != "hard" else \
+            f" with at least {out['hard']}, as yours has (without runes, at 20% quality)"
         what = f"Tried on your build at {out['when']}: " + (f"the only one{'' if uni else ' that fits'}, {asks}{some}." if of == 1 else f"all {n}{'' if uni else ' that fit'}, {asks}{some}." if n >= of else
                 f"{n} of the {of:,}{'' if uni else ' that fit'}, {asks}{some}." if n + odd >= of else
-                f"the {n + odd} cheapest of {of:,}, {asks}." if uni else f"{n} of the {of:,} that fit, {asks}{some}" + ("." if out["cut"] else ", the cheapest and some dearer ones." if out["by"] == "price" else
+                f"the {n + odd} cheapest of {of:,}, {asks}." if uni else f"{n} of the {of:,} that fit, {asks}{some}" + ("." if out["cut"] else ", the cheapest and some dearer ones." if out["by"] == "price" else ", from the cheapest to the dearest." if out["by"] == "range" else
+                                                                                                                  ": the strongest, the strongest for half the money, and the cheapest." if out["by"] == "hard" else
                                                                                                                   ", the best rolls first."))
         what += f" Path of Building doesn't know the base of {odd} more yet: what {'that one does' if odd == 1 else 'those do'} for you is unknown." if odd and n else ""
         lack = " and ".join(dict(UG.ATTRIBUTES)[k] for k in out["spare"])
@@ -6078,8 +6082,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         b = whole(foot)
         b.pack(side="left")
         if out["kind"] == "rare":
-            Tooltip(b, "Opens the trade site in your browser with everything that fits, the best for your build first (a weighted sum). Log in there first: without a login the site "
-                       "refuses this kind of search.")
+            Tooltip(b, "Opens the trade site in your browser with all of them, the strongest first." if out["by"] == "hard" else
+                    "Opens the trade site in your browser with everything that fits, the best for your build first (a weighted sum). Log in there first: without a login the site "
+                    "refuses this kind of search.")
 
     def _up_hidden(self, who, r_):
         """Under an item for sale: a dearer cast, a step in Spirit, the gold fee, an amulet that can't be anointed."""
