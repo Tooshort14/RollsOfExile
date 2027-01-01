@@ -91,6 +91,10 @@ From the passive tree and the "per 10 Divine" list (31 Dec 2026):
 32. **A buff he needs.** "Turn Mana Remnants off" was no answer: it keeps him alive. Spirit needs a mark for the buffs that stay, and then the items that give the missing Spirit (a Vertex with +26 to +30 from a Vaal Orb was 25 Divine, and his own sells for about as much).
 33. **A file with the campaign's rewards switched off.** His new code from Path of Building has every reward cleared and says Spirit 73 in place of 173, and resistances 10 and 15 too low. The app believes the file. It should ask: "Level 91 and no campaign rewards: count them?" With them counted, Life, mana and all resistances were exactly those of the character sheet.
 
+34. **Two crafted modifiers cost the socket.** A wand with an alloy (+1 level) and a crafted "more Spell Damage" holds Astrid's Creativity in its only socket, and that can't be replaced: no level rune. Wrath Cry looked like +13% and was -3%. "One more level" says that alloy and rune add up: wrong for such a wand.
+    Trying an item for sale has to see what is in its sockets and whether a rune fits. Seen only in the seller's tab.
+35. **Sockets he has set.** "Chaos resistance on gear, not in sockets." A way to lock the runes, and then one item that carries all missing resistances: one ring for 2 Divine closed lightning and chaos together. Gloves with two sockets were 10 to 20.
+
 Weapon set points, tried in the game: they can't take jewel sockets or keystones; a socket or normal point needs a normal passive beside it; points of one set are free up to what the other set uses (18 and 22 used: four more for the
 first set cost nothing). A refund cost 5,509 gold a point at level 91.
 
