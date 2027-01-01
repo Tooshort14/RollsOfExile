@@ -73,6 +73,7 @@ import poe2_tablets as TB
 import poe2_chance as OC
 import poe2_look as LO
 import poe2_longrun as LR
+import poe2_temple_page as TG
 
 # Game input. Missing libraries leave the window usable and say what to do.
 INPUT_ERROR = None
@@ -218,6 +219,20 @@ def game_rect():
         r, p = T.RECT(), T.POINT(0, 0)
         if not title.value.strip().lower().startswith("path of exile 2") or not u.GetClientRect(win, ctypes.byref(r)) \
                 or not u.ClientToScreen(win, ctypes.byref(p)) or r.bottom < 400:
+            return None
+        return p.x, p.y, p.x + r.right, p.y + r.bottom
+    except Exception:
+        return None
+
+
+def window_rect(win):
+    """The inside of a window of the game that needn't be in front (left, top, right, bottom), or None when it is minimised."""
+    try:
+        import ctypes
+        from ctypes import wintypes as T
+        u, r, p = ctypes.WinDLL("user32"), T.RECT(), T.POINT(0, 0)
+        u.GetClientRect.argtypes, u.ClientToScreen.argtypes, u.IsIconic.argtypes = [T.HWND, ctypes.POINTER(T.RECT)], [T.HWND, ctypes.POINTER(T.POINT)], [T.HWND]
+        if u.IsIconic(win) or not u.GetClientRect(win, ctypes.byref(r)) or not u.ClientToScreen(win, ctypes.byref(p)) or r.bottom < 400:
             return None
         return p.x, p.y, p.x + r.right, p.y + r.bottom
     except Exception:
@@ -508,6 +523,15 @@ def log_error(where, exc_type, exc, tb):
         pass
 
 
+def log_text(where, text):
+    """One line in errors.log about something that went wrong without an error of this program's own."""
+    try:
+        with open(ERROR_LOG, "a", encoding="utf-8") as f:
+            f.write(f"--- {time.strftime('%Y-%m-%d %H:%M:%S')} {APP_VERSION} {where}\n{text}\n\n")
+    except OSError:
+        pass
+
+
 def _thread_error(args):
     log_error(f"thread {getattr(args.thread, 'name', '?')}", args.exc_type, args.exc_value, args.exc_traceback)
 
@@ -594,6 +618,7 @@ DEFAULTS = {
     "shop_layout": "Auto",           # Ange's tab: Auto / Normal / Quad (for the reprice key)
     "hk_reprice": "Off",
     "hk_odds": "f11",                # Craft odds overlay on the hovered item
+    "temple_key": "F3",              # reads the Temple Console from the screen
     "vaal_targets": "[]",            # wanted Vaal enchantment ids (Vaal page), JSON
     "item_rune": "",                 # socket-bound rune in the planned item (adds its mod pool)
     # Craft planner (step-by-step guide)
@@ -1088,12 +1113,12 @@ NAV_SECTIONS = (("craft", "CRAFT", ACCENT), ("items", "ITEMS", BLUE), ("market",
 NAV_ICONS = {"Home": "⌂", "Guide": "?", "Chaos spam": "◈", "Transmute & Augment": "✧", "Waystone roller": "⬢", "Tablets": "▤", "Orb of Chance": "☘", "Forgemaster's Bench": "⚒",
              "Craft planner": "⎔", "Custom route": "✎", "Item check": "◎", "Appraise": "⚖", "Vaal": "Ψ", "Stash scanner": "▦", "Stash sweep": "▦", "Search regex": DK.sign("⌕"),
              "Build": "⚔", "Upgrades": "▲", "Prices": "◆", "Net worth": "◔", "Sales": "✉", "My shop": "¤",
-             "Map tracker": DK.sign("⌖"), "Hotkeys": "⌨", "Is it safe?": "✓", "Settings": "⚙"}
+             "Temple": "◇", "Map tracker": DK.sign("⌖"), "Hotkeys": "⌨", "Is it safe?": "✓", "Settings": "⚙"}
 NAV_PAGES = {"Home": "top", "Guide": "top", "Chaos spam": "craft", "Transmute & Augment": "craft", "Waystone roller": "craft",
              "Tablets": "craft", "Orb of Chance": "craft", "Forgemaster's Bench": "craft", "Craft planner": "craft", "Custom route": "craft",
              "Item check": "items", "Appraise": "items", "Vaal": "items", "Stash scanner": "items", "Stash sweep": "items", "Search regex": "items", "Build": "items", "Upgrades": "items",
              "Prices": "market", "Net worth": "market",
-             "Sales": "trade", "My shop": "trade", "Map tracker": "trade", "Hotkeys": "trade",
+             "Sales": "trade", "My shop": "trade", "Temple": "trade", "Map tracker": "trade", "Hotkeys": "trade",
              "Is it safe?": "bottom", "Settings": "bottom"}
 
 
@@ -2469,6 +2494,7 @@ class App(tk.Tk):
         self._build_networth_tab()
         self._build_sales_tab()
         self._build_shop_tab()
+        self.temple = TG.TemplePage(self, sys.modules[__name__], DATA_DIR)
         self._build_maps_tab()
         self._build_hotkeys_tab()
         self._build_trust_tab()
@@ -3676,7 +3702,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                   ("Search regex", "Stash search text and your waystone no-go list"),
                   ("Waystone roller", "Fill and corrupt a tab of waystones"),
                   ("Prices", "What anything is worth"),
-                  ("Map tracker", "Map times, deaths, maps per hour"))
+                  ("Temple", "Which card goes where, read from your screen"))
 
     SAFE_TILES = (("Craft planner", "Pick your stats, get the craft step by step"),
                   ("Item check", "Tiers, what can still roll and the best next orb"),
@@ -3685,7 +3711,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                   ("Prices", "What anything is worth"),
                   ("Upgrades", "What to get next for your character"),
                   ("Sales", "Buyers and their whispers"),
-                  ("Map tracker", "Map times, deaths, maps per hour"))
+                  ("Temple", "Which card goes where, read from your screen"))
 
     def _build_home_tab(self):
         self._sec = "top"
@@ -9359,6 +9385,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             self.hk_note.config(text=("Same key twice: " + ", ".join(clash)) if clash else
                                 (f"{len(keys)} key(s) on." if keys else "No keys on."),
                                 foreground="#e0a050" if clash else MUTED)
+        if getattr(self, "temple", None) is not None:
+            self.temple.key_changed(first=True)
         self._save_config(quiet=True)
 
     def _is_weapon(self, info):
@@ -19885,6 +19913,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 self._mk_refresh()
         if page == "Is it safe?":
             self._tu_sites()
+        if page == "Temple":
+            self.temple.opened()
         if page == "Upgrades":
             self._up_changed()
         if page == "Build":
@@ -20178,6 +20208,10 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         if not name:
             return
         name = str(name).lower()
+        if name == self.__dict__.get("temple_key") and not self._running():
+            if game_rect():             # only with the game in front; the picture is taken at once, before anything else covers the board
+                self.q.put(("temple",))
+            return
         if SAFE:                        # only the keys that read what the player copied
             if name == HOTKEYS["check"]:
                 self.q.put(("hotkey", "check"))
@@ -22408,6 +22442,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                     self._tu_sites()
                 elif kind == "engine":
                     msg[1]()
+                elif kind == "temple":
+                    self.temple.key_pressed()
                 elif kind.startswith("upd_"):
                     self._update_msg(kind, msg[1:])
                 elif kind == "check":
@@ -22569,6 +22605,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         self._save_config(quiet=True)
         if getattr(self, "en", None) is not None:
             self.en.close()
+        if getattr(self, "temple", None) is not None:
+            self.temple.close()
         self.destroy()
 
 
