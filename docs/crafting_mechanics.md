@@ -203,7 +203,7 @@ raises the chance isn't published; the guide treats it as unknown and doesn't co
   Tried on the trade site, 27 Dec 2026: every +4 amulet for sale has that fractured prefix (5,464 Melee from 12 Divine, 8,335 Spell from 5, 4,399 Minion
   from 40 Chaos), with 34% to 40% quality; the site counts them as +4. Minion takes the Necrotic Catalyst. Projectile and Trap: none, those mods have no
   type in the game's data, so no catalyst fits. The +3 is a suffix: with a prefix on the amulet, Omen of Sinistral Crystallisation keeps it safe.
-  Open: one catalyst seems to give 1% on a rare (34, 35, 36 and 39% are common), not confirmed in the game.
+  One catalyst gives 1% quality on a rare ring (seen in the game with three Neural Catalysts, 31 Dec 2026).
 
 ## League: Reforging (Conquerors of Wraeclast, 1.0)
 Forgemark a mod → the Reforging Bench turns it into a random *fractured* mod from the normal pool (Greater
