@@ -156,6 +156,7 @@ m.game_at = lambda x, y: True                           # on Windows it asks whi
 m.KY.copy_taken, m.KY.settings_file = lambda: False, lambda: ""          # not what this PC really has: another program with Ctrl+Alt+C, the player's own keys
 m.VO.game_in_front = lambda: True                                       # nor another window in front of the game that isn't there
 a = m.App()
+a._rare_goal = lambda *x: None                          # the question before a very long run has a test of its own: smoke_longrun.py
 a._sleep = nap
 a._clock = lambda: GAME.ms
 real_nap, real_thread = m.time.sleep, m.threading.Thread
