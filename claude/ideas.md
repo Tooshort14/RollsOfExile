@@ -50,3 +50,18 @@ One line each, with the date.
 - (31 Dec 2026, not decided) My shop reads the player's items from the game instead of the trade site: Safe by copying each one, Full with one click. Needs to know first whether Ctrl+C on an item in Ange's shop has its price in the text.
 - 31 Dec 2026, the owner's wish: notes on how a build upgrade gets worked out by hand, with ideas and two bugs from it: claude/build-notes.md.
 - 31 Dec 2026, flaw seen, not fixed: on the Craft planner the heading "STATS YOU WANT" is cut off by the Start over button on a 1,300 pixel window.
+
+## Craft planner: the same thinking as on a whole character (owner, 31 Dec 2026: "carry this same logic to the craft planner")
+
+Not built. The owner sees the design before anything is made. What went wrong by hand on his character is what the planner does today: it looks at one item and at the stats typed in, and at nothing else.
+
+1. **Everything that changes, gains and losses, worst first.** With a character loaded, each route's finished item is put on in the engine: damage with casts counted, casts a second, area, Life a cast costs, resistances, Spirit, Life, mana, movement speed. Never one number alone.
+2. **"Keep this."** The player marks what he won't give up (cast speed, area, a buff, the runes in his sockets). A goal or a route that loses it says so in red, before the price.
+3. **"Cheaper somewhere else."** A wished stat that makes the craft dear is looked for in the other places first: another item, a rune, a catalyst, an open suffix, passives in reach. Chaos and lightning resistance were one ring for 2 Divine.
+4. **The guide's order.** From the build file or the pasted guide: what's required, then the order. A goal that leaves out something required gets a line.
+5. **Targets with an end**, and the fewest orbs to get there (16 catalysts do what 20 do).
+6. **Net cost.** Finished one, crafted one, and what the item it replaces sells for, with the number of sellers.
+7. **Half-made items.** Two right modifiers bought, the last one put on: five Sapphires with spell and triggered spell damage (8 to 20 Exalted or 3 to 5 Chaos) and one Concentrated Liquid Fear each (0.5 Divine) kept both modifiers five times out of five. The like of them is asked for at 4 to
+   10 Divine. Five tries and asking prices: an idea to price, no promise.
+
+Order: 1 and 2 first (they stop wrong advice), then 4 and 5, then 6, 3 and 7. 3 and 6 need new trade searches: ask first.

@@ -100,6 +100,11 @@ From the passive tree and the "per 10 Divine" list (31 Dec 2026):
 38. **Before and after, all of it, in one table.** Since the morning he had gained damage, Spirit and movement speed and lost casts, blast size, mana on kill and cheap casts. Each step named two numbers and never the sum. A page "what changed since ...": every number that moved, worst first, and the item or passive that did it.
 39. **"Keep this, find it elsewhere."** Asked for chaos resistance the page offered to trade cast speed for it. Lock what he likes, then look through every source of the missing stat: gear, jewels' useless modifiers, catalysts, passives in reach. Found that way: three passives for three, +8% casts and no loss of resistances or Life.
 40. A condition put in the wrong part of a build file is ignored in silence. Read it back: the same numbers with and without it mean it didn't count.
+41. **The guide's own order first.** The guide says that without Windscream faster Curse Activation is required, and names it first for jewels. Our jewel search ranked by damage only and bought triggered damage and critical damage, last on that list. Read what a guide
+    calls required and its order of stats, and say it when a goal or an item leaves it out.
+42. **Targets with an end.** Faster Curse Activation pays up to about 99% (players; three jewels of 8% beside 70% from passives), skill levels up to 40, catalysts up to the next whole number (19% cast speed: 22% at 16% quality and at 20%, too). Say how much is still missing and stop there.
+43. **The passive tree's text can be older than the game's.** Potent Incantation: 30% Spell Damage and 5% reduced Cast Speed in Path of Building 0.27, in the game 25% and "25% increased Mana Cost Efficiency while on Low Mana". The swap was +8% casts on paper and +5% in truth.
+44. **What the old item is worth belongs to the cost.** The old Vertex sold for 25 Divine, the price of the new one. Three replaced jewels (about 0.9 Divine each to make) are listed at 3.6 to 5. The net price decides, not the price.
 
 Weapon set points, tried in the game: they can't take jewel sockets or keystones; a socket or normal point needs a normal passive beside it; points of one set are free up to what the other set uses (18 and 22 used: four more for the
 first set cost nothing). A refund cost 5,509 gold a point at level 91.
