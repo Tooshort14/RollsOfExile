@@ -64,4 +64,4 @@ Not built. The owner sees the design before anything is made. What went wrong by
 7. **Half-made items.** Two right modifiers bought, the last one put on: five Sapphires with spell and triggered spell damage (8 to 20 Exalted or 3 to 5 Chaos) and one Concentrated Liquid Fear each (0.5 Divine) kept both modifiers five times out of five. The like of them is asked for at 4 to
    10 Divine. Five tries and asking prices: an idea to price, no promise.
 
-Order: 1 and 2 first (they stop wrong advice), then 4 and 5, then 6, 3 and 7. 3 and 6 need new trade searches: ask first.
+Order: 1 and 2 first (they stop wrong advice), then 4 and 5, then 6, 3 and 7. 3 and 6 need new trade searches: ask first. The design of 1, 2, 4 and 5: claude/craft-planner-design.md.
