@@ -1,5 +1,5 @@
-"""The Waystone roller's two ways in the real window: each shows its own settings, every text fits, also with larger text and in a small window.
-Started by smoke_wrvaal.py. Usage: python tests/window_wrvaal.py FOLDER"""
+"""The Waystone roller in the real window: only the ticked orbs get a position, every text fits, also with larger text and in a small window.
+Started by smoke_waystones.py. Usage: python tests/window_waystones.py FOLDER"""
 import json, os, sys, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.environ.setdefault("POE2ROLLER_EDITION", "full")
@@ -28,17 +28,14 @@ def shown(w, out=None):
             except m.tk.TclError: pass
             shown(c, out)
     return out
-box = a.wr_roll_box.master
-heads = lambda: [v.head.cget("text") for v in a.views["wr"]["stats"]]
-until(a, lambda: a.wr_roll_box.winfo_ismapped(), 5)
-check("Chaos per item" in shown(box) and not a.wr_vaal_box.winfo_ismapped() and heads() == ["Items", "Done", "Chaos", "Alchemy"], (shown(box), heads()))
-check("Vaal" not in " ".join(shown(a.wr_pos_frame)) and "Chaos 1" in shown(a.wr_pos_frame), shown(a.wr_pos_frame))
-shot(a, "wr_chaos")
-a.vars["wr_way"].set("Vaal"); a._wr_mode_changed(); until(a, lambda: a.wr_vaal_box.winfo_ismapped(), 5)
-check(not a.wr_roll_box.winfo_ismapped() and "Chaos per item" not in shown(box) and heads() == ["Items", "Done", "Exalted", "Vaal"], (shown(box), heads()))
-check("Chaos" not in " ".join(x for x in shown(a.wr_pos_frame)) and "Vaal" in " ".join(shown(a.wr_pos_frame)), shown(a.wr_pos_frame))
-check("About 5.2 Exalted" in a.wr_vaal_lbl.cget("text") and "every waystone" in a.wr_goal_lbl.cget("text"), (a.wr_vaal_lbl.cget("text"), a.wr_goal_lbl.cget("text")))
-shot(a, "wr_vaal"); shot(a, "wr_vaal_orbs", at=box)
+box = a.wr_cost_box.master
+where = lambda: " ".join(shown(a.wr_pos_frame))
+until(a, lambda: a.wr_cost_box.winfo_ismapped(), 5)
+check("Alchemy 1" in where() and "Exalted 1" in where() and "Vaal" not in where() and "Chaos" not in where() + " ".join(shown(box)), where())
+check("About 2.2 Exalted" in a.wr_cost_lbl.cget("text") and "every waystone" in a.wr_goal_lbl.cget("text"), (a.wr_cost_lbl.cget("text"), a.wr_goal_lbl.cget("text")))
+a.vars["wr_use_vaal"].set(True); a._wr_mode_changed(); until(a, lambda: "Vaal 1" in where(), 5)
+check("Vaal 1" in where() and "About 5.2 Exalted" in a.wr_cost_lbl.cget("text") and "3 to 1" in a.wr_cost_lbl.cget("text"), (where(), a.wr_cost_lbl.cget("text")))
+shot(a, "waystones"); shot(a, "waystones_orbs", at=box)
 for wide in (1300, 1100, 1000):
     size(a, wide, 1000); until(a, lambda: False, 0.5)
     for card in (box, a.wr_goal_lbl.master):

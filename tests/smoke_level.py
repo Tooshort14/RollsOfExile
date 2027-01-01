@@ -169,50 +169,25 @@ for steps, item, targets in (([chaos], Low(82), (phys,)), ([chaos, essence], Low
     check(end == "STOPPED" and len(GAME.used) == 5, ("this one can go on", steps, item.level, end, text, GAME.used))
     check(len(said(log)) == (len(targets) > 1), ("and says which of them can't come", log))
 
-# ---- the Waystone roller: 62 of the 86 tablet mods roll on one kind of tablet only, and Abyssal mods come from the Well of Souls, not from an orb ----
-class Slab(Stone):
-    """A rare tablet; every Chaos Orb brings another number."""
-    def __init__(s, base="Irradiated Tablet"): super().__init__(); s.base = base
-    def text(s): return f"Item Class: Tablet\nRarity: Rare\nLegendary Rite\n{s.base}\n--------\nItem Level: 80\n--------\n" + mod("Prefix", "Challenger's", 1, f"{10 + s.n % 9}% increased Pack Size in Map")
-def goal(table, *keys, both=False, avoid=()):
-    a.vars["wr_table"].set(table); a.vars["wr_goal"].set("stats"); a.rxg["wr"].mode_changed(); a.vars["rx_any"].set("All" if both else "Any")
-    a.rx_sel.clear(); a.rx_sel[table] = {**{k: "want" for k in keys}, **{k: "avoid" for k in avoid}}
-fams = {t: a.mapmods[t].fams for t in ("Tablet", "Waystones")}
-beacon = next(f["key"] for f in fams["Tablet"] if "Vaal Beacon" in f["text"])
-gold = next(f["key"] for f in fams["Tablet"] if f["text"].endswith("increased Gold found in Map"))
-abyss = next(f["key"] for f in fams["Waystones"] if f["desecrated"])
-cold = next(f["key"] for f in fams["Waystones"] if "as Extra Cold" in f["text"])
-a.vars["wr_max_chaos"].set(6)
-for table, item, keys, both, stop in (("Tablet", Slab(), (beacon,), False, True), ("Tablet", Slab(), (beacon, gold), True, True), ("Waystones", Stone(), (abyss,), False, True),
-                                      ("Tablet", Slab("Temple Tablet"), (beacon,), False, False), ("Tablet", Slab(), (beacon, gold), False, False), ("Tablet", Slab("Tablet of Next League"), (beacon,), False, False),
-                                      ("Waystones", Stone(), (cold, abyss), False, False)):
-    goal(table, *keys, both=both)
-    end, text, log, st = run(a._wr_launch, Game(item))
-    check((not GAME.used and not GAME.takes and end == "SKIPPED" and "Can't come" in text and "Nothing was used" in text) if stop else GAME.used and end != "SKIPPED", ("no orb for a mod that none can bring", table, item.text().split("\n")[3], keys, both, end, text, GAME.used))
-    if stop: check(("Irradiated Tablet" in text) if table == "Tablet" else "Well of Souls" in text, ("and why", text))
-    elif len(keys) > 1: check(len(said(log)) == 1, ("the other one can come: the log says which can't", log))
-# a tab with two kinds of tablets: the one that can't have the mod is left out, picked or by My regex
-class Slabs(Game):
-    def __init__(s, *bases):
-        super().__init__(Slab()); s.cells = {(x, y): Slab(b) for (_r, _c, x, y), b in zip(a._wr_cells_xy(), bases)}
-    def here(s): s.item = s.cells.get(s.at, s.item)
-    def click(s, b): s.here(); s.places.clear(); super().click(b)
-    def down(s, k): s.here(); super().down(k)
-goal("Tablet", beacon); a.vars["wr_mode"].set("stash"); a.vars["wr_on_hit"].set("Keep going"); a.wr_cells["stash"] = {(0, 0), (0, 1), (0, 2)}
-for how in ("stats", "regex"):
-    a.vars["wr_goal"].set(how); a.rxg["wr"].mode_changed(); a.rxg["wr"].set_text('"vaal beacon"')
-    for bases in (("Temple Tablet", "Irradiated Tablet", "Temple Tablet"), ("Irradiated Tablet", "Temple Tablet", "Ritual Tablet"))[:2 if how == "stats" else 1]:
-        end, text, log, st = run(a._wr_launch, Slabs(*bases))
-        check([x.n > 0 for x in GAME.cells.values()] == [b == "Temple Tablet" for b in bases], ("only the tablets that can have it", how, bases, end, text, st, log))
-        check(sum(x.startswith("Skipping") for x in log) == len(set(bases)) - 1, log)
-a.vars["wr_mode"].set("single")
-# a mod that no orb brings, and it's on the waystone together with one to avoid: it rolls as long as it's there
+# ---- the Waystone roller: Abyssal mods come from the Well of Souls, not from an orb ----
+def goal(*keys, both=False, avoid=()):
+    a.vars["wr_goal"].set("stats"); a.rxg["wr"].mode_changed(); a.vars["rx_any"].set("All" if both else "Any")
+    a.rx_sel.clear(); a.rx_sel["Waystones"] = {**{k: "want" for k in keys}, **{k: "avoid" for k in avoid}}
+fams = a.mapmods["Waystones"].fams
+abyss = next(f["key"] for f in fams if f["desecrated"])
+cold = next(f["key"] for f in fams if "as Extra Cold" in f["text"])
+chilled = next(f["key"] for f in fams if "Chilled Ground" in f["text"])
+for keys, both, stop in (((abyss,), False, True), ((cold, abyss), True, True), ((cold, abyss), False, False)):
+    goal(*keys, both=both)
+    end, text, log, st = run(a._wr_launch, Game(Stone()))
+    check((not GAME.used and not GAME.takes and end == "SKIPPED" and "Can't come" in text and "Well of Souls" in text and "Nothing was used" in text) if stop else len(GAME.used) == 3 and end == "DONE",
+          ("no orb for a mod that none can bring", keys, both, end, text, GAME.used))
+    if not stop: check(len(said(log)) == 1, ("the other one can come: the log says which can't", log))
+# one that has it already gets its orbs: nothing takes it off
 class Abyss(Stone):
-    lines = a.mapmods["Waystones"].by_key[abyss]["text"], a.mapmods["Waystones"].by_key[cold]["text"]
-    def text(s): return super().text().split("{ Prefix")[0] + "".join('{ Prefix Modifier "X" }\n' + l.replace(" / ", "\n") + "\n" for l in (s.lines if s.n < 2 else ("1% increased Nothing", )))
-goal("Waystones", abyss, avoid=(cold,))
-end, text, log, st = run(a._wr_launch, Game(Abyss()))
-check((end, st["chaos"], len(GAME.used)) == ("GAVE UP", 2, 2) and "Well of Souls" in text, ("the second orb took it off: no more orbs", end, text, st))
-goal("Waystones", avoid=(cold,))
-end, text, log, st = run(a._wr_launch, Game(Stone())); check(end == "DONE", ("only mods to avoid: always within reach", end, text))
+    def text(s): return super().text().replace(LIFE, a.mapmods["Waystones"].by_key[abyss]["text"].replace(" / ", "\n"))
+goal(abyss)
+end, text, log, st = run(a._wr_launch, Game(Abyss())); check((end, len(GAME.used)) == ("DONE", 3), ("the mod is on it", end, text, GAME.used))
+goal(avoid=(chilled,))
+end, text, log, st = run(a._wr_launch, Game(Stone())); check((end, len(GAME.used)) == ("DONE", 3), ("only mods to avoid: always within reach", end, text))
 print(ok, "checks passed")

@@ -578,11 +578,13 @@ exec(_tools[_tools.index("FIRE ="):_tools.index("G = None")])
 a.vars["wr_goal"].set("regex")
 w.mode_changed()
 a.vars["wr_table"].set("Waystones"); a.vars["wr_mode"].set("single")
-for k in ("wr_chaos", "wr_alch"):
-    a.vars[f"{k}_x"].set(30 if k == "wr_chaos" else 10); a.vars[f"{k}_y"].set(40 if k == "wr_chaos" else 20)
+for k, x, y in (("wr_exalt", 50, 60), ("wr_alch", 10, 20)):
+    a.vars[f"{k}_x"].set(x); a.vars[f"{k}_y"].set(y)
 a.vars["wr_item_x"].set(100); a.vars["wr_item_y"].set(100)
 w.set_text("")
-check(not a._wr_ready_check() and status("wr")[0] == "NO REGEX", status("wr"))
+check(a._wr_ready_check(), "no regex is no goal: every waystone gets its orbs")
+w.set_text('"!')
+check(not a._wr_ready_check() and status("wr")[0] == "BROKEN REGEX", status("wr"))
 w.set_text('"extra cold"')
 check(a._wr_ready_check(), "ready without any mods picked on the Search regex page")
 
@@ -594,9 +596,9 @@ def stones(text, items, **over):
     pg.click = lambda button="left": G.click(button)
     pg.hotkey = lambda *k: G.copy()
     w.set_text(text)
-    cfg = {"wr_max_chaos": 10, "wr_max_total": 100, "action_ms": 1, "copy_ms": 1, "mode": "stash",
+    cfg = {"action_ms": 1, "copy_ms": 1, "mode": "stash",
            "cells": [(0, i, x, y) for i, (x, y) in enumerate(items)], "table": "Waystones",
-           "stacks": {"alch": [(10, 20)], "chaos": [(30, 40)]}, "use_alch": True, "use_exalt": False,
+           "stacks": {"alch": [(10, 20)], "exalt": [(50, 60)]}, "use_alch": True, "use_exalt": True, "use_vaal": False,
            "stop_on_hit": False, "dry_run": False, "goal": w.goal()}
     cfg.update(over)
     a.stop_event.clear(); drain()
@@ -609,12 +611,12 @@ P1, P2 = (100, 100), (110, 100)
 cold = "extra cold"
 done, cells, msgs = stones(f'"{cold}"', {P1: {"rarity": "Normal"}, P2: {"rarity": "Rare", "mods": [COLD, LIFE]}})
 check(cells == ["hit", "hit"] and COLD in G.items[P1]["mods"], (cells, G.items[P1]))
-used = G.n
-done, cells, msgs = stones(f'"{cold}" "!life"', {P2: {"rarity": "Rare", "mods": [COLD, LIFE]}}, wr_max_chaos=6)
-check((cells == ["hit"]) == (not any("life" in x.lower() for x in G.items[P2]["mods"]) and COLD in G.items[P2]["mods"]),
-      (cells, G.items[P2]))
+done, cells, msgs = stones(f'"{cold}" "!life"', {P2: {"rarity": "Rare", "mods": [COLD, LIFE]}})
+check(cells == ["miss"] and G.n == 0, ("it has what the regex keeps out: no orb", cells, G.n))
+done, cells, msgs = stones(f'"{cold}" "!life"', {P1: {"rarity": "Normal"}})
+check(cells == ["miss"] and G.n == 1, ("the Alchemy brought it: no Exalted Orb", cells, G.n))
 done, cells, msgs = stones('"m rar.*30%"', {P2: {"rarity": "Rare", "mods": [COLD, LIFE]}})
-check(cells == ["hit"] and G.n == 0, ("the header's totals count too", cells))
+check(cells == ["hit"] and G.n == 4, ("the header's totals count too", cells, G.n))
 done, cells, msgs = stones('"er 1[0-4]\\)" "extra cold"', {P2: {"rarity": "Rare", "mods": [LIFE]}})
 check(G.n == 0 and done[1] == "CAN'T MATCH", ("a tier 15 waystone stays tier 15", done))
 done, cells, msgs = stones('"extra cold" "zzz"', {P2: {"rarity": "Rare", "mods": [LIFE]}})

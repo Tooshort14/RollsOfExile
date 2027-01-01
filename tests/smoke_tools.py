@@ -20,8 +20,8 @@ FIRE = "Monsters deal 22(20-24)% of Damage as Extra Fire"
 COLD = "Monsters deal 12(10-14)% of Damage as Extra Cold"
 RES = "-9(-10--8)% maximum Player Resistances"
 LIFE = "28(26-30)% more Monster Life"
-ROLLS = [[RES, LIFE], [FIRE, RES], [LIFE, FIRE], [COLD, FIRE], [COLD, LIFE]]
-ORBS = {(10, 20): "alch", (30, 40): "chaos", (50, 60): "exalt"}
+BRINGS = [LIFE, FIRE, "Area has patches of Shocked Ground", "Area has patches of Ignited Ground", COLD, "Area has patches of Chilled Ground"]      # an Alchemy the first four
+ORBS = {(10, 20): "alch", (50, 60): "exalt"}
 class WGame:
     def __init__(s, items): s.items = items; s.pos = None; s.held = None; s.n = 0
     def move(s, x, y): s.pos = (x, y)
@@ -33,13 +33,13 @@ class WGame:
         if not it or not s.held:
             return
         if s.held == "alch" and it["rarity"] == "Normal":
-            it["rarity"] = "Rare"; it["mods"] = list(ROLLS[0]); it["k"] = 1
-        elif s.held == "chaos" and it["rarity"] == "Rare":
-            it["mods"] = list(ROLLS[it.get("k", 0) % len(ROLLS)]); it["k"] = it.get("k", 0) + 1
+            it["rarity"] = "Rare"; it["mods"] = BRINGS[:4]
+        elif s.held == "exalt" and it["rarity"] == "Rare" and len(it["mods"]) < 6:
+            it["mods"] = it["mods"] + [next(x for x in BRINGS if x not in it["mods"])]
         s.held = None; s.n += 1
     def copy(s):
         if s.pos in ORBS:   # an orb stack
-            name = {"alch": "Orb of Alchemy", "chaos": "Chaos Orb", "exalt": "Exalted Orb"}[ORBS[s.pos]]
+            name = {"alch": "Orb of Alchemy", "exalt": "Exalted Orb"}[ORBS[s.pos]]
             clip["t"] = f"Item Class: Stackable Currency\nRarity: Currency\n{name}\n--------\nStack Size: 40/40\n"; return
         it = s.items.get(s.pos)
         if not it:
@@ -56,6 +56,7 @@ pg.hotkey = lambda *k: (actions.append(("hotkey",) + k), G and G.copy())
 pg.keyDown = lambda k: pg.hotkey("ctrl", "alt", "c") if k == "c" else None   # send_copy: keys down, a hold, keys up
 pg.keyUp = lambda k: None
 
+import tempfile; m.DATA_DIR = tempfile.mkdtemp(); m.CONFIG_FILE = os.path.join(m.DATA_DIR, "config.json")   # its own settings, not what an earlier test left
 a = m.App()
 a.clog.enabled = False   # tests never write a craft log
 W = a.mapmods["Waystones"]
@@ -79,24 +80,25 @@ a.vars["rx_any"].set("Any"); a.vars["rx_min_rarity"].set(20)   # goal: cold or f
 a.vars["wr_mode"].set("stash"); a.vars["stash_x1"].set(100); a.vars["stash_y1"].set(100)
 a.vars["stash_x2"].set(210); a.vars["stash_y2"].set(210)
 a.wr_cells["stash"] = {(0, 0), (0, 1), (0, 2), (0, 3), (0, 4)}
-for k, (x, y) in (("alch", (10, 20)), ("chaos", (30, 40)), ("exalt", (50, 60))):
+for k, (x, y) in (("alch", (10, 20)), ("exalt", (50, 60))):
     a.vars[f"wr_{k}_x"].set(x); a.vars[f"wr_{k}_y"].set(y)
 cells = a._wr_cells_xy(); print("cells:", [(c[2], c[3]) for c in cells])
 items = {(c[2], c[3]): {"rarity": "Normal"} for c in cells}
-items[(cells[1][2], cells[1][3])] = {"rarity": "Rare", "mods": [COLD, LIFE]}          # already good
+items[(cells[1][2], cells[1][3])] = {"rarity": "Rare", "mods": [COLD, LIFE]}          # good already, with four open slots
 items[(cells[2][2], cells[2][3])] = {"rarity": "Rare", "mods": [FIRE], "corrupt": True}
 items[(cells[3][2], cells[3][3])] = {"rarity": "Normal", "cls": "Body Armours"}
 del items[(cells[4][2], cells[4][3])]                                                  # empty cell
 G = WGame(items)
 print("ready:", a._wr_ready_check())
 want, avoid, want_all, mins = a.rx_goal("Waystones")
-cfg = {"wr_max_chaos": 10, "wr_max_total": 100, "action_ms": 1, "copy_ms": 1, "mode": "stash", "cells": cells,
-       "table": "Waystones", "stacks": {"alch": [(10, 20)], "chaos": [(30, 40)]}, "use_alch": True,
-       "use_exalt": False, "stop_on_hit": False, "dry_run": False, "goal": (want, avoid, want_all, mins)}
+cfg = {"action_ms": 1, "copy_ms": 1, "mode": "stash", "cells": cells,
+       "table": "Waystones", "stacks": {"alch": [(10, 20)], "exalt": [(50, 60)]}, "use_alch": True,
+       "use_exalt": True, "use_vaal": False, "stop_on_hit": False, "dry_run": False, "goal": (want, avoid, want_all, mins)}
 a.stop_event.clear(); a._wr_run(cfg)
 msgs = []
 while not a.q.empty(): msgs.append(a.q.get())
-print("cells:", [mm[1:] for mm in msgs if mm[0] == "wcell" and mm[3] != "work"])
+seen = [mm[3] for mm in msgs if mm[0] == "wcell" and mm[3] != "work"]; print("cells:", seen)
+assert seen == ["hit", "hit", "skip", "skip", "empty"] and G.n == 7, (seen, G.n)      # 1 Alchemy + 2 Exalted, and 4 Exalted on the second one
 print("log:", [mm[1] for mm in msgs if mm[0] == "log"])
 print("done:", [mm for mm in msgs if mm[0] == "wr_done"], "| orbs used in game:", G.n)
 print("cell 1 now:", items[(cells[0][2], cells[0][3])])
@@ -107,7 +109,7 @@ G = WGame(items2); ORBS[(11, 20)] = "alch"
 _copy = WGame.copy
 WGame.copy = lambda s: None if s.pos == (10, 20) else _copy(s)     # the first stack's cell is empty
 actions.clear(); a.stop_event.clear()
-a._wr_run(dict(cfg, cells=cells[:1], stacks={"alch": [(10, 20), (11, 20)], "chaos": [(30, 40)]}))
+a._wr_run(dict(cfg, cells=cells[:1], stacks={"alch": [(10, 20), (11, 20)], "exalt": [(50, 60)]}))
 msgs = []
 while not a.q.empty(): msgs.append(a.q.get())
 WGame.copy = _copy; del ORBS[(11, 20)]
@@ -116,43 +118,6 @@ assert (10, 20) not in right_at and (11, 20) in right_at, right_at
 assert "Alchemy stack 1 is empty, using stack 2." in [mm[1] for mm in msgs if mm[0] == "log"]
 assert items2[(cells[0][2], cells[0][3])]["rarity"] == "Rare", items2
 print("waystone: empty stack skipped before any click OK")
-# 2026-12-22: a rare tablet is full with 4 mods (2 + 2). The run counted to 6, tried an Exalted Orb on a full one, which
-# the game refuses, and stopped with "Out of Exalted Orbs"
-TAB = ["Map has (15-20)% increased Monster Rarity", "(5-7)% increased Pack Size in Map", "Map contains an additional Shrine",
-       "Map contains an additional Strongbox"]
-class TabletGame(WGame):
-    room, exalts, refused = 4, 0, 0
-    def click(s, b):
-        it, held = s.items.get(s.pos), s.held
-        if b == "left" and it and held == "exalt":
-            s.held = None
-            if len(it["mods"]) < s.room:
-                it["mods"].append(TAB[len(it["mods"])]); s.exalts += 1
-            else:
-                s.refused += 1
-        elif b == "left" and it and held == "chaos":
-            s.held = None; s.n += 1; it["mods"] = [x.replace("(", f"{s.n}(") for x in TAB[:len(it["mods"])]]
-        else:
-            super().click(b)
-never = next(k for k, r in a.mapmods["Tablet"].by_key.items() if "Wombgift" in str(r))
-for start_, want_ex in ((4, 0), (3, 1)):
-    spot = (cells[0][2], cells[0][3])
-    G = TabletGame({spot: {"rarity": "Rare", "cls": "Tablet", "mods": TAB[:start_]}})
-    a.stop_event.clear()
-    a._wr_run(dict(cfg, table="Tablet", cells=cells[:1], use_exalt=True, wr_max_chaos=3, goal=([never], [], False, {}),
-                   stacks={"chaos": [(30, 40)], "exalt": [(50, 60)]}))
-    done = None
-    while not a.q.empty():
-        x = a.q.get(); done = x if x[0] == "wr_done" else done
-    assert (G.exalts, G.refused, G.n) == (want_ex, 0, 3) and done[1] == "DONE", (start_, G.exalts, G.refused, G.n, done)
-# with only one of the two Atlas passives a tablet holds 3: the game refuses the Exalted Orb, and the message says why
-G = TabletGame({spot: {"rarity": "Rare", "cls": "Tablet", "mods": TAB[:3]}}); G.room = 3
-a._wr_run(dict(cfg, table="Tablet", cells=cells[:1], use_exalt=True, wr_max_chaos=3, goal=([never], [], False, {}),
-               stacks={"chaos": [(30, 40)], "exalt": [(50, 60)]}))
-while not a.q.empty():
-    x = a.q.get(); done = x if x[0] == "wr_done" else done
-assert done[1] == "STOPPED" and "3 or 4 mods" in done[3], done
-print("tablets: no Exalted Orb on a full one OK")
 # ---- craft planner ----
 a.set_targets("Body Armours", [m.AX.Target(fams["+# to maximum Life"], ("T1", "T2")),
                                m.AX.Target(fams["+#% to Fire Resistance"], ("T1", "T2"))], a.pool.variants("Body Armours")[0])

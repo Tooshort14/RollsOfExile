@@ -78,8 +78,8 @@ themselves; they are identical (same SHA-256). New downloads: take the RollsOfEx
 - **Custom route** (full edition): build your own route of orbs, essences and omens; **Run route** clicks
   through it on your item, stopping the moment your stats land.
 - **Search regex**: stash search text for waystones, tablets and gear stats, with saved searches.
-- **Waystone roller** (full edition): rolls waystones until they have the mods you want, or fills a whole tab up to 6 mods and corrupts it
-  (Alchemy, Exalted, Vaal, no Chaos Orbs). One with a mod you avoid stays uncorrupted.
+- **Waystone roller** (full edition): makes a whole tab of waystones ready: Alchemy, Exalted Orbs up to 6 mods, and a Vaal Orb if you
+  like. One with a mod you avoid gets no more orbs.
 - **Tablets**: look up what tablets with each affix ask for on the trade site (asking prices, an estimate), and mark each affix as "Always keep", "Want"
   or dead, by hand or by price. **Safe edition:** copy a tablet with Ctrl+Alt+C, and it says whether to keep it, what it still needs, or that it's one for
   3 to 1. **Full edition:** it transmutes a whole tab, then augments it, and looks. Good ones can get a Regal and an Exalted Orb, bad ones an Alchemy, or

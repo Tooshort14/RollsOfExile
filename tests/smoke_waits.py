@@ -20,7 +20,7 @@ def check(c, msg):
         print("FAIL", msg); raise SystemExit(1)
     ok += 1
 
-CHAOS, TRANS, TRANS2, AUG, SCROLL, OMEN = (10, 20), (30, 20), (40, 20), (50, 20), (60, 20), (70, 20)
+CHAOS, TRANS, TRANS2, AUG, SCROLL, OMEN, EXALT = (10, 20), (30, 20), (40, 20), (50, 20), (60, 20), (70, 20), (90, 20)
 SPOT, BASE_AT, STONE_AT = (300, 400), (310, 410), (320, 420)              # the item of each page
 def mod(affix, name, tier, line): return '{ %s Modifier "%s" (Tier: %d) }\n%s\n' % (affix, name, tier, line)
 class Bow:
@@ -43,14 +43,16 @@ class Bow:
         name = "Doom Song\nWarmonger Bow" if s.rarity == "Rare" else "Warmonger Bow"
         return f"Item Class: Bows\nRarity: {s.rarity}\n{name}\n--------\nItem Level: 82\n--------\n{mods}"
 class Stone:
-    def __init__(s, same=0): s.n, s.same = 0, same                      # same: so many Chaos Orbs bring the same mods again first
+    """A rare waystone with three modifiers. The third Exalted Orb brings the sixth one, and that is the hit."""
+    MODS = [RES, LIFE, FIRE, "Area has patches of Shocked Ground", "Area has patches of Ignited Ground", COLD]
+    def __init__(s, same=0): s.n, s.same = 0, same                      # same: so many orbs change nothing first
     def take(s, orb):
         s.same -= 1
         s.n += s.same < 0
         return True
     def text(s):
         return ("Item Class: Waystones\nRarity: Rare\nWaystone (Tier 15)\n--------\nWaystone Tier: 15\n--------\nItem Level: 79\n--------\n"
-                + "".join(f'{{ Prefix Modifier "X" }}\n{l}\n' for l in ROLLS[s.n % len(ROLLS)]))
+                + "".join(f'{{ Prefix Modifier "X" }}\n{l}\n' for l in s.MODS[:3 + s.n]))
 class Unknown:
     done = False
     def take(s, orb): s.done = orb == "Scroll of Wisdom"; return s.done
@@ -64,7 +66,7 @@ class Game:
         s.late, s.waiting, s.places = late, [], set()                                        # places: where it was clicked, stacks aside
         s.deaf_orb, s.takes = set(deaf_orb), 0                                               # right-clicks on a stack, and the missed ones
         s.stacks = {CHAOS: ["Chaos Orb", 20], TRANS: ["Orb of Transmutation", 20], TRANS2: ["Orb of Transmutation", 20],
-                    AUG: ["Orb of Augmentation", 20], SCROLL: ["Scroll of Wisdom", 20], OMEN: ["Omen of Whittling", 20]}
+                    AUG: ["Orb of Augmentation", 20], SCROLL: ["Scroll of Wisdom", 20], OMEN: ["Omen of Whittling", 20], EXALT: ["Exalted Orb", 20]}
         s.at, s.keys, s.hand, s.lifted, s.ms, s.since, s.lefts, s.used = (0, 0), set(), None, False, 0, 0, 0, []
         s.rests, s.held_for, s.moved, s.c_down = [], [], 0, 0
     def tick(s, ms):
@@ -163,9 +165,9 @@ real_nap, real_thread = m.time.sleep, m.threading.Thread
 m.time.sleep, m.threading.Thread = lambda s: GAME.tick(s * 1000), Now
 phys = AX.Target(a.affixes.family("Bows", "Prefix", "LocalPhysicalDamagePercent"), ("T1",))
 a.targets, a.ta_targets = [phys], [phys]
-for k, (x, y) in dict(orb=CHAOS, item=SPOT, ta_trans=TRANS, ta_trans2=TRANS2, ta_aug=AUG, ta_item=BASE_AT, wr_chaos=CHAOS, wr_item=STONE_AT).items():
+for k, (x, y) in dict(orb=CHAOS, item=SPOT, ta_trans=TRANS, ta_trans2=TRANS2, ta_aug=AUG, ta_item=BASE_AT, wr_exalt=EXALT, wr_item=STONE_AT).items():
     a.vars[k + "_x"].set(x); a.vars[k + "_y"].set(y)
-a.vars["ta_mode"].set("single"); a.vars["wr_mode"].set("single"); a.vars["wr_table"].set("Waystones"); a.vars["wr_use_alch"].set(False)
+a.vars["ta_mode"].set("single"); a.vars["wr_mode"].set("single"); a.vars["wr_table"].set("Waystones"); a.vars["wr_use_alch"].set(False)   # Exalted is on from the start, Vaal is off
 a.vars["wr_goal"].set("regex"); a.rxg["wr"].mode_changed(); a.rxg["wr"].set_text('"extra cold"')
 def run(start, game, lifted=False, **settings):
     """start: the page's start. lifted: the game picks the item up in this one. Returns (label, detail, the run's log, the numbers the
@@ -215,7 +217,7 @@ game = Game(Bow(9, same=(1,))); game.stacks[CHAOS][1] = 1
 end, text, log, used = run(a._launch, game)
 check((end, used) == ("OUT OF ORBS", 1), ("the last orb of the stack", end, text, used))
 end, text, log, st = run(a._wr_launch, Game(Stone(same=2)))
-check((end, st["chaos"], len(GAME.used), log[0][:4]) == ("DONE", 5, 5, "DONE"), (end, text, st, GAME.used, log))
+check((end, st["exalt"], len(GAME.used), log[0][:4]) == ("DONE", 5, 5, "DONE"), (end, text, st, GAME.used, log))
 # ---- the server answers late: the click counted all the same, so a hit is never rolled over and no orb is left out of the count ----
 PAGES = ((a._launch, lambda: Bow(3), 3, {"keep_orb": False}), (a._launch, lambda: Bow(3), 3, {"keep_orb": True}),
          (a._ta_launch, lambda: Bow(white=True), 2, {"keep_orb": False}), (a._wr_launch, Stone, 3, {}))
@@ -223,7 +225,7 @@ for start, thing, hit, sets in PAGES:
     for wait in (1500, 2900, 3100, 3300, 3500, 4600, 5900) + (() if sets.get("keep_orb") else (3700, 3900, 4100)):          # 4.5 s at most until 0.23.0
         for nth in range(1, hit + 1):
             end, text, log, st = run(start, Game(thing(), lag={nth: wait}), **sets)
-            used = st if start == a._launch else st["trans"] + st["augs"] if start == a._ta_launch else st["chaos"]
+            used = st if start == a._launch else st["trans"] + st["augs"] if start == a._ta_launch else st["exalt"]
             check((end in ("MATCH FOUND", "HIT", "DONE"), len(GAME.used), used) == (True, hit, hit),
                   ("late, not missed", start.__name__, sets, wait, nth, end, text, used, GAME.used))
             check(not any("missed" in x.lower() for x in log), ("nothing was missed", log))
@@ -309,7 +311,7 @@ def route():
 for start, thing in ((a._launch, lambda: Bow(9)), (route, lambda: Bow(9)), (a._wr_launch, Stone), (a._ta_launch, lambda: Bow(white=True))):
     for nth in (1, 2):
         end, text, log, st = run(start, Game(thing(), deaf_orb={nth}), lifted=True)
-        shown = st if start == a._launch else st["trans"] + st["augs"] if start == a._ta_launch else st["total"] if start == route else st["chaos"]
+        shown = st if start == a._launch else st["trans"] + st["augs"] if start == a._ta_launch else st["total"] if start == route else st["exalt"]
         check((end, shown, len(GAME.used)) == ("ERROR", nth - 1, nth - 1) and "isn't counted" in text, (start.__name__, nth, end, text, st))
         check(start != route or st["used"] == ({"Chaos Orb": 1} if nth == 2 else {}), st)
 # Stop while the app takes the orb off, with the longest wait a player can set: the run ends at once
@@ -382,9 +384,9 @@ end, text, log, st = run(a._ta_launch, Game(Bow(white=True), deaf=range(1, 99)))
 check((end, GAME.lefts, st["trans"]) == ("STOPPED", 3, 0) and "missed" in text, (end, text, GAME.lefts))
 for deaf in ({1}, {2, 3}):
     end, text, log, st = run(a._wr_launch, Game(Stone(), deaf))
-    check((end, st["chaos"]) == ("DONE", len(GAME.used)) and COLD in GAME.item.text(), (deaf, end, text, st, GAME.used))
+    check((end, st["exalt"]) == ("DONE", len(GAME.used)) and COLD in GAME.item.text(), (deaf, end, text, st, GAME.used))
 end, text, log, st = run(a._wr_launch, Game(Stone(), deaf=range(1, 99)))
-check((end, GAME.lefts, st["chaos"]) == ("STOPPED", 3, 0), (end, text))
+check((end, GAME.lefts, st["exalt"]) == ("STOPPED", 3, 0), (end, text))
 # several stacks: the next one is for when a stack is empty, not for missed clicks
 a.vars["stash_x1"].set(300); a.vars["stash_y1"].set(400); a.vars["stash_x2"].set(1100); a.vars["stash_y2"].set(1200)
 a.ta_cells["stash"] = {(0, 0)}
@@ -420,32 +422,8 @@ try:
 except m.BN.Stop:
     check(GAME.lifted and not GAME.rights and not a._in_hand, ("no more clicks where the item was", GAME.rights))
 
-# ---- a tablet that can't hold more mods isn't a missed click: no advice on the waits (found 23 Dec 2026) ----
-class Slab(Stone):
-    """A rare tablet with room for so many mods."""
-    def __init__(s, room): s.room, s.mods, s.n = room, 1, 0
-    def take(s, orb):
-        s.n += orb == "Chaos Orb"
-        if orb == "Exalted Orb" and s.mods < s.room:
-            s.mods += 1
-            return True
-        return orb == "Chaos Orb"
-    def text(s):
-        return ("Item Class: Tablet\nRarity: Rare\nLegendary Rite\nIrradiated Tablet\n--------\nItem Level: 66\n--------\n"
-                + "".join(mod("Prefix", "Challenger's", 1, f"{10 + s.n + k}% increased Gold found in Map") for k in range(s.mods)))
-EXALT = (90, 20)
-class Slabs(Game):
-    def __init__(s, *x, **k): super().__init__(*x, **k); s.stacks[EXALT] = ["Exalted Orb", 20]
-a.vars["wr_exalt_x"].set(EXALT[0]); a.vars["wr_exalt_y"].set(EXALT[1])
-a.vars["wr_table"].set("Tablet"); a.vars["wr_goal"].set("stats"); a.rxg["wr"].mode_changed()
-a.rx_sel["Tablet"] = {a.mapmods["Tablet"].fams[0]["key"]: "want"}
-end, text, log, st = run(a._wr_launch, Slabs(Slab(2)), wr_use_exalt=True)
-check((end, st["exalt"], GAME.used) == ("STOPPED", 1, ["Exalted Orb"]) and "2, 3 or 4 mods" in text, (end, text, st))
-check(not any("Missed clicks" in x for x in log), ("the tablet is full: the waits are fine", log))
-a.vars["wr_use_exalt"].set(False); a.vars["wr_table"].set("Waystones"); a.vars["wr_goal"].set("regex"); a.rxg["wr"].mode_changed()
-
 # ---- the game on a screen left of the main one, and higher: every position is below 0 there. Until 0.23.0 Pick took them and Start said NO POSITIONS
-SPOTS = {k: a.vars[k].get() for k in ("orb_x", "orb_y", "item_x", "item_y", "ta_trans_x", "ta_trans_y", "ta_trans2_x", "ta_trans2_y", "ta_aug_x", "ta_aug_y", "ta_item_x", "ta_item_y", "wr_chaos_x", "wr_chaos_y", "wr_item_x", "wr_item_y")}
+SPOTS = {k: a.vars[k].get() for k in ("orb_x", "orb_y", "item_x", "item_y", "ta_trans_x", "ta_trans_y", "ta_trans2_x", "ta_trans2_y", "ta_aug_x", "ta_aug_y", "ta_item_x", "ta_item_y", "wr_exalt_x", "wr_exalt_y", "wr_item_x", "wr_item_y")}
 LEFT = {k: x - (3000 if k.endswith("_x") else 1000) for k, x in SPOTS.items()}
 def spots(now, move): pg.moveTo = move; [a.vars[k].set(x) for k, x in now.items()]
 modes = {k: a.vars[k].get() for k in ("ta_mode", "wr_mode")}; [a.vars[k].set("single") for k in modes]
@@ -457,25 +435,24 @@ for now, move in ((LEFT, lambda x, y, **k: go_to(x + 3000, y + 1000)), (SPOTS, g
     a.vars["pl_pos"].set(json.dumps({"Chaos Orb": [now["orb_x"], now["orb_y"]], "Item": [now["item_x"], now["item_y"]]})); a.pl_steps, was_ = [{"kind": "Chaos"}], a.pl_steps
     check(a._pl_ready_check(), (now is LEFT, "the route", told_[-1:])); a.pl_steps = was_
 # not picked yet is still seen, and each page names what is missing
-for key, page, name in (("orb", a._ready_check, "Chaos Orb"), ("item", a._ready_check, "Item"), ("ta_trans", a._ta_ready_check, "Transmutation"), ("ta_item", a._ta_ready_check, "Base"), ("wr_chaos", a._wr_ready_check, "Chaos"), ("wr_item", a._wr_ready_check, "Item")):
+for key, page, name in (("orb", a._ready_check, "Chaos Orb"), ("item", a._ready_check, "Item"), ("ta_trans", a._ta_ready_check, "Transmutation"), ("ta_item", a._ta_ready_check, "Base"), ("wr_exalt", a._wr_ready_check, "Exalted"), ("wr_item", a._wr_ready_check, "Item")):
     x, y = SPOTS[key + "_x"], SPOTS[key + "_y"]; a.vars[key + "_x"].set(0); a.vars[key + "_y"].set(0)
-    check(not page() and told_[-1][0] == "NO POSITIONS" and f"Set the {name} position with Pick first." in told_[-1][2], (key, told_[-1])); a.vars[key + "_x"].set(x); a.vars[key + "_y"].set(y)
+    check(not page() and told_[-1][0] == "NO POSITIONS" and f"Set the {name} position with Pick first" in told_[-1][2], (key, told_[-1])); a.vars[key + "_x"].set(x); a.vars[key + "_y"].set(y)
 a.vars["wr_use_alch"].set(True); a.vars["wr_alch_x"].set(0); check(not a._wr_ready_check() and "Set the Alchemy position with Pick first, or take the tick off \"Alchemy normal and magic ones first\"." in told_[-1][2], told_[-1]); a.vars["wr_use_alch"].set(False)
 a._set_status = status_; [a.vars[k].set(x) for k, x in modes.items()]
 
-# ---- a game in Korean: two real waystones (tests/real_korean.txt), one Chaos Orb turns the first into the second. Until 0.23.0 the first look stopped the run ("doesn't know this line")
+# ---- a game in Korean: two real waystones (tests/real_korean.txt), one orb turns the first into the second. Until 0.23.0 the first look stopped the run ("doesn't know this line")
 WAYS = open(os.path.join(HERE, "real_korean.txt"), encoding="utf-8").read().split("\n=====\n")[:2]
 class Korean(Stone):
     def text(s): return WAYS[s.n % 2]
 goal = a.vars["wr_mode"].get(), dict(a.rx_sel); a.vars["wr_mode"].set("single"); a.vars["wr_goal"].set("stats"); a.rxg["wr"].mode_changed()
 fam = lambda what: next(f["key"] for f in a.mapmods["Waystones"].fams if what in f["text"])
-a.rx_sel["Waystones"] = {fam("Shocked Ground"): "want"}
-end, text, log, st = run(a._wr_launch, Game(Korean()))
-check((end, st["chaos"], GAME.used) == ("DONE", 1, ["Chaos Orb"]), ("picked: Shocked Ground, the second one has it", end, text, st, log[-4:]))
-a.rx_sel["Waystones"] = {fam("as Extra Cold"): "want", fam("Chilled Ground"): "avoid"}
-end, text, log, st = run(a._wr_launch, Game(Korean())); check((end, st["chaos"]) == ("DONE", 1), ("both deal extra cold, the first one has the no-go, too", end, text, st))
-a.rx_sel["Waystones"] = {fam("Chilled Ground"): "want"}
-end, text, log, st = run(a._wr_launch, Game(Korean())); check((end, st["chaos"]) == ("DONE", 0), ("the first one has it: no orb is used", end, text, st))
+a.vars["wr_use_exalt"].set(False); a.vars["wr_use_vaal"].set(True); a.vars["wr_vaal_x"].set(CHAOS[0]); a.vars["wr_vaal_y"].set(CHAOS[1])      # here a Vaal Orb turns one into the other
+for first, want, avoid, used, good_ in ((0, "Shocked Ground", "", 0, 0), (1, "Shocked Ground", "", 1, 0), (0, "as Extra Cold", "Chilled Ground", 0, 0), (1, "", "Chilled Ground", 1, 0), (0, "Chilled Ground", "", 1, 0), (0, "as Extra Cold", "", 1, 1)):
+    a.rx_sel["Waystones"] = {**({fam(want): "want"} if want else {}), **({fam(avoid): "avoid"} if avoid else {})}
+    stone = Korean(); stone.n = first; end, text, log, st = run(a._wr_launch, Game(stone))
+    check((end, st["vaal"], len(GAME.used), st["good"]) == ("DONE" if used else "LEFT ALONE", used, used, good_), ("read in Korean", first, want, avoid, end, text, st, log[-4:]))
+a.vars["wr_use_exalt"].set(True); a.vars["wr_use_vaal"].set(False)
 a.vars["wr_mode"].set(goal[0]); a.rx_sel.clear(); a.rx_sel.update(goal[1]); a.vars["wr_goal"].set("regex"); a.rxg["wr"].mode_changed()
 
 # ---- paused: the item is looked at again before the next orb, on every page (waystones didn't; found 23 Dec 2026) ----
@@ -491,7 +468,7 @@ def by_hand(what, n):
 def own_orb(): GAME.item.take("Chaos Orb")
 for deaf in ((), {3}):
     end, text, log, st = run(a._wr_launch, Game(Stone(), deaf, events=by_hand(own_orb, 2)))       # the third roll is the hit
-    check((end, st["chaos"], len(GAME.used), GAME.item.n) == ("DONE", 2, 2, 3), ("the player's own orb brought the hit", deaf, end, text, st, GAME.item.n))
+    check((end, st["exalt"], len(GAME.used), GAME.item.n) == ("DONE", 2, 2, 3), ("the player's own orb brought the hit", deaf, end, text, st, GAME.item.n))
     end, text, log, used = run(a._launch, Game(Bow(3), deaf, events=by_hand(own_orb, 2)))
     check((end, used, GAME.item.n) == ("MATCH FOUND", 2, 3), ("Chaos spam, as before", end, text, used))
 class Other(Bow):
@@ -504,7 +481,7 @@ for start, thing in ((a._launch, lambda: Bow(9)), (a._wr_launch, Stone), (route,
 # ---- a dry run uses nothing, so it counts nothing ----
 a.vars["dry_run"].set(True)
 end, text, log, st = run(a._wr_launch, Game(Stone()))
-check((end, st["chaos"], st["alch"], GAME.lefts) == ("DRY RUN DONE", 0, 0, 0) and not any("Chaos" in x and "Gave up" in x for x in log), (end, text, st, log))
+check((end, st["exalt"], st["alch"], GAME.lefts) == ("DRY RUN DONE", 0, 0, 0) and not any("DONE" in x for x in log), (end, text, st, log))
 end, text, log, st = run(a._ta_launch, Game(Bow(white=True)), ta_mode="single")
 check((end, st["trans"], st["augs"], GAME.lefts) == ("DRY RUN DONE", 0, 0, 0), (end, text, st))
 end, text, log, used = run(a._launch, Game(Bow(9)))
@@ -542,7 +519,7 @@ class Two(Game):
     def click(s, b): s.item = s.done if s.at == (300, 400) else s.todo; super().click(b)
     def down(s, k): s.item = s.done if s.at == (300, 400) else s.todo; super().down(k)
 end, text, log, st = run(a._wr_launch, Two())
-check((st["good"], st["had"], st["chaos"]) == (2, 1, 3), (end, text, st))
+check((st["good"], st["had"], st["exalt"]) == (2, 1, 3), (end, text, st))
 # one answer of the game comes late: that cell looks empty, and its text lands in the next cell. A finished waystone there was rolled over (found 25 Dec 2026 with a game that hiccups)
 class Hiccup(Game):
     """Cells with finished (3) and unfinished (0) waystones. slow_: {how many copies of a waystone before: ms until the game answers that one}"""

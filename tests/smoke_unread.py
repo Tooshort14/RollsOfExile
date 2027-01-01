@@ -32,7 +32,7 @@ def ends(kind, *names):
     return got[-3:] if got else None
 def fams(cls): return a.affixes.families(cls)
 a.targets = [m.AX.Target(fams("Bows")[0], ("T1",))]; a.ta_targets = [m.AX.Target(fams("Bows")[0], ("T1",))]
-for k in ("orb", "item", "ta_trans", "ta_aug", "ta_item", "wr_item", "wr_chaos", "wr_alch"):
+for k in ("orb", "item", "ta_trans", "ta_aug", "ta_item", "wr_item", "wr_exalt", "wr_alch"):
     for c in "xy":
         if f"{k}_{c}" in a.vars: a.vars[f"{k}_{c}"].set(300)
 for c in ("x1", "y1"): a.vars[f"inventory_{c}"].set(100)
