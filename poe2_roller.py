@@ -54,6 +54,7 @@ import poe2_regex as RX
 import poe2_fast as FM
 import poe2_bench as BN
 import poe2_voice as VO
+import poe2_waystones as WP
 import poe2_trust as TU
 import poe2_keys as KY
 import poe2_plus_four as P4
@@ -11464,7 +11465,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         right = tk.Frame(root, bg=BG)
         right.grid(row=1, column=1, sticky="nsew")
         right.columnconfigure(0, weight=1)
-        right.rowconfigure(3, weight=1)
+        right.rowconfigure(4, weight=1)
         c4, f4 = self._card(right, "GOAL")
         c4.grid(row=0, column=0, sticky="ew", pady=(0, 12))
         f4.columnconfigure(0, weight=1)
@@ -11481,10 +11482,11 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
 
         self.wr_grid_card, gf = self._card(right, "ITEMS")
         self.wr_grid_card.grid(row=1, column=0, sticky="ew", pady=(0, 12))
-        self.wr_grid = CellGrid(self, gf, self.wr_cells, lambda: self.vars["wr_mode"].get())
+        self.wr_grid = CellGrid(self, gf, self.wr_cells, lambda: self.vars["wr_mode"].get(), legend=CellGrid.LEGEND[:-1] + (("Worth selling", "sell"),) + CellGrid.LEGEND[-1:])
+        self._wr_worth_card(right, 2)
 
-        v.update(self._status_card(right, 2, ("Items", "Done", "Exalted", "Vaal"), "wr"))
-        v.update(self._log_card(right, 3))
+        v.update(self._status_card(right, 3, ("Items", "Done", "Exalted", "Vaal"), "wr"))
+        v.update(self._log_card(right, 4))
         self.views["wr"] = v
         self.wr_stats = dict(self.WR_STATS)
         self._wr_mode_changed(first=True)
@@ -11508,6 +11510,197 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
     def _wr_show_cost(self):
         self.wr_cost_lbl.config(text=self._wr_cost() + "\nOne with a mod you avoid gets no more orbs" + (
             ", and no Vaal Orb: it can still go into the 3 to 1 at the Forgemaster's Bench." if self.vars["wr_use_vaal"].get() else "."))
+
+    # ---- what are they worth? (poe2_waystones)
+    WR_WORTH_TIP = ("Reads the waystones in the cells you chose (no clicks), then asks the trade site what sellers want for ones with the same totals at the top: Monster Effectiveness, Item Rarity, "
+                    "Pack Size, Waystone Drop Chance and Monster Rarity. About ten questions for the whole tab, however many waystones are in it.\n\n"
+                    "An estimate: what sellers ask, the cheapest five on average, and only for the best total. One with two good totals can bring more. The app never lists anything for you.\n\n"
+                    "The trade site allows 30 requests in ten minutes, your browser included. When they are used up it waits and goes on by itself.")
+    WR_WORTH_COLS = (("cell", "Cell", 112), ("price", "They ask", 104), ("n", "Sellers", 62), ("why", "For its", 260), ("tier", "Tier", 44))
+
+    def _wr_worth_card(self, parent, row):
+        c, f = self._card(parent, "WHAT ARE THEY WORTH?")
+        c.grid(row=row, column=0, sticky="ew", pady=(0, 12))
+        f.columnconfigure(0, weight=1)
+        bar = tk.Frame(f, bg=CARD)
+        bar.grid(row=1, column=0, sticky="ew")
+        self.wr_worth_btn = ttk.Button(bar, text="Price them", style="Accent.TButton", command=self._wr_worth)
+        self.wr_worth_btn.pack(side="left")
+        InfoIcon(bar, self.WR_WORTH_TIP).pack(side="left", padx=(8, 0))
+        self.wr_worth_more = tk.Frame(bar, bg=CARD)
+        for text, tip, cmd in (("Ones like it", "Opens the trade site in your browser with waystones like the chosen one.", self._wr_worth_open),
+                               ("Copy list", "Copies the list (tab-separated, for a spreadsheet).", self._wr_worth_copy)):
+            b = ttk.Button(self.wr_worth_more, text=text, command=cmd)
+            b.pack(side="left", padx=(8, 0))
+            Tooltip(b, tip)
+        self.wr_worth_lbl = ttk.Label(f, text="", style="Muted.TLabel", justify="left", wraplength=grown(560))
+        self.wr_worth_lbl.grid(row=2, column=0, sticky="ew", pady=(8, 0))
+        self._fit_wrap(self.wr_worth_lbl)
+        self.wr_worth_box = tk.Frame(f, bg=CARD)
+        self.wr_worth_box.columnconfigure(0, weight=1)
+        tv = self.wr_worth_tree = ttk.Treeview(self.wr_worth_box, columns=[k for k, _t, _w in self.WR_WORTH_COLS], show="headings", height=8, selectmode="browse")
+        for key, title, width in self.WR_WORTH_COLS:
+            tv.heading(key, text=title, anchor="w")
+            tv.column(key, width=round(width * ui_scale(self)), stretch=key == "why", anchor="w")
+        tv.grid(row=0, column=0, sticky="ew")
+        sb = ttk.Scrollbar(self.wr_worth_box, orient="vertical", command=tv.yview)
+        sb.grid(row=0, column=1, sticky="ns")
+        tv.configure(yscrollcommand=sb.set)
+        tv.bind("<<TreeviewSelect>>", lambda e: self._wr_worth_point())
+        tv.bind("<Double-1>", lambda e: self._wr_worth_open())
+        self.wr_texts, self.wr_seq, self.wr_asking, self.wr_worth_out, self._wr_look, self._wr_pointed = None, 0, "", None, False, None
+        self._wr_worth_say()
+
+    def _wr_worth_say(self, text="", fg=None):
+        """The line in the card. Without a text: what the button does."""
+        t = self.__dict__.get("wr_texts")
+        self.wr_worth_lbl.config(foreground=fg or MUTED, text=text or (
+            f"The run that ended at {t['when']} read {len(t['texts'])} of them: they can be priced right away." if t else
+            "Reads the chosen cells (no clicks) and asks the trade site about 10 questions for the whole tab. You get a list: which ones sell, for about how much, and where they are."))
+
+    def _wr_worth(self):
+        """Price them: what the last run read, or read them first. While it asks: stop."""
+        if self.wr_asking:
+            self._wr_worth_end("Stopped.")
+            return
+        if self._running() or self._countdown_job:
+            return
+        if self.wr_texts and self.wr_texts["mode"] == self.vars["wr_mode"].get():
+            self._wr_price()
+            return
+        self.start(kind="wr", look=True)
+
+    def _wr_worth_end(self, text, fg=None):
+        self.wr_seq += 1
+        self.wr_asking = ""
+        self.wr_worth_btn.config(text="Price them")
+        self._wr_worth_say(text, fg)
+
+    def _wr_price(self):
+        """Ask the trade site about what was read. Once: after that he can have another tab open, so the next click reads again."""
+        t, self.wr_texts = self.wr_texts, None
+        ways = [w for w in (WP.look(text, cell, self.mapmods["Waystones"].read) for cell, text in t["texts"].items()) if w]
+        self.wr_worth_box.grid_remove()
+        self.wr_worth_more.pack_forget()
+        self.wr_worth_out = None
+        if not ways:
+            self._wr_worth_say("There is no waystone to price in these cells.", ORANGE)
+            return
+        self.wr_seq += 1
+        seq = self.wr_seq
+        self.wr_asking = f"{len(ways)} waystones. Getting today's prices..."
+        self.wr_worth_btn.config(text="Stop")
+        post = lambda fn: self.q.put(("engine", fn))
+
+        def tell(n, what):
+            def show():
+                if seq == self.wr_seq:
+                    self.wr_asking = f"Question {n} of {WP.ASKS} at most: {what}."
+            post(show)
+
+        def work():
+            out, err = None, ""
+            try:
+                _index, client = self._market()
+                client = client.patient(lambda: seq != self.wr_seq)
+                league, cpd, epc, prices, _stamp, other = self._up_prices(lambda: seq == self.wr_seq)
+
+                def ask(need):
+                    total, got = client.prices(WP.query(need, TR.MARKET_STATUS), league, 10)
+                    s_ = TR.price_summary([TR.to_chaos(x, cpd, epc, prices) for x in got])
+                    return {"price": s_["low"] if s_ else None, "n": s_["n"] if s_ else 0, "total": total}
+                out = dict(WP.work(ways, ask, tell), league=league, other=other, when=time.strftime("%H:%M"))
+            except UG.Stopped:
+                return
+            except TR.RateLimited as e:
+                err = f"The trade site is busy ({e}). Try again later."
+            except ValueError as e:
+                err = f"{str(e)[:1].upper()}{str(e)[1:200]}."
+            except Exception as e:
+                err = f"The trade site didn't answer ({type(e).__name__})."
+            post(lambda: self._wr_priced(out, err) if seq == self.wr_seq else None)
+        threading.Thread(target=work, daemon=True).start()
+        self._wr_worth_tick()
+
+    def _wr_worth_tick(self):
+        """The line while it asks: the question, or how long the site wants it to wait."""
+        if not self.wr_asking:
+            return
+        brake = getattr(getattr(self, "trade_client", None), "brake", None)
+        wait = (brake.pause - time.monotonic()) if brake else 0
+        self._wr_worth_say(self.wr_asking + (f" The trade site needs a break: it goes on in {TR.how_long(wait)}." if wait > 3 else ""))
+        self.after(500, self._wr_worth_tick)
+
+    def _wr_cell_words(self, cell):
+        return "the item" if self.vars["wr_mode"].get() == "single" else f"row {cell[0] + 1}, column {cell[1] + 1}"
+
+    def _wr_ask_words(self, r_):
+        """What sellers ask for one like this."""
+        if r_["price"] is None:
+            return "unknown"
+        return self._price_words(r_["price"]) + (" or more" if r_["few"] else "")
+
+    def _wr_priced(self, out, err):
+        if err:
+            self._wr_worth_end(err, RED)
+            return
+        self.wr_worth_out = out
+        good = out["good"] = [r_ for r_ in out["rows"] if r_["worth"]]
+        rest, tier = len(out["rows"]) - len(good), f"Tier {out['tier']}"
+        floor = out["floor"]
+        any_ = self._price_words(floor["price"]) if WP.sold(floor) else ""
+        say = f"{len(good)} of {len(out['rows'])} are worth selling." if good else f"None of these {len(out['rows'])} is worth more than any other {tier}."
+        if good and rest:
+            say += f" The other {rest} bring{'s' if rest == 1 else ''} about {any_ or 'what'}{',' if any_ else ''} {'like ' if any_ else ''}any {tier}{'' if any_ else ' does'}."
+        elif not good and any_:
+            say += f" Those ask about {any_}."
+        if not any_:
+            say += f" Fewer than {WP.SELLERS} sellers have any {tier}, so there is no price to compare with."
+        say += f" {out['lower']} of a lower tier {'was' if out['lower'] == 1 else 'were'}n't looked at." if out["lower"] else ""
+        say += f" It stopped early ({str(out['cut'])[:90]}), so some can be worth more." if out["cut"] else ""
+        say += f" Estimates at {out['when']}: what sellers ask, the five cheapest on average" + (f", counted with prices from {out['other']}." if out["other"] else ".")
+        self._wr_worth_end(say, ORANGE if out["cut"] or not any_ else None)
+        tv = self.wr_worth_tree
+        tv.delete(*tv.get_children())
+        self._wr_pointed = None
+        for i, r_ in enumerate(good):
+            tv.insert("", "end", iid=str(i), values=(self._wr_cell_words(r_["way"].cell), self._wr_ask_words(r_), r_["n"] or ("hardly any" if r_["few"] else ""), r_["why"], r_["way"].tier))
+            self.wr_grid.set_cell(*r_["way"].cell, "sell")
+        if good:
+            tv.configure(height=min(10, len(good)))
+            self.wr_worth_box.grid(row=3, column=0, sticky="ew", pady=(8, 0))
+            self.wr_worth_more.pack(side="left")
+        best = f" The best one: {self._wr_cell_words(good[0]['way'].cell)}, {self._wr_ask_words(good[0])}." if good else ""
+        self._log(f"Priced {len(out['rows'])} waystones with {out['asked']} questions: {len(good)} worth selling.{best}", GREEN if good else MUTED, kind="wr")
+
+    def _wr_worth_row(self):
+        picked = self.wr_worth_tree.selection()
+        return self.wr_worth_out["good"][int(picked[0])] if picked and self.wr_worth_out else None
+
+    def _wr_worth_point(self):
+        """The chosen one lights up on the grid."""
+        row = self._wr_worth_row()
+        if self._wr_pointed:
+            self.wr_grid.set_cell(*self._wr_pointed, "sell")
+        self._wr_pointed = row["way"].cell if row else None
+        if row:
+            self.wr_grid.set_cell(*row["way"].cell, "work")
+
+    def _wr_worth_open(self):
+        row = self._wr_worth_row()
+        if row is None:
+            self._wr_worth_say("Click one in the list first.", ORANGE)
+            return
+        w = row["way"]
+        need = {"tier": w.tier, **{k: w.totals[k] // 5 * 5 for k in WP.NAME if WP.NAME[k] in row["why"] and w.totals[k] >= 5}}
+        self._open_url(TR.search_url(WP.query(need, TR.MARKET_STATUS), self.wr_worth_out["league"]))
+
+    def _wr_worth_copy(self):
+        lines = ["\t".join(t for _k, t, _w in self.WR_WORTH_COLS)]
+        lines += ["\t".join(str(x) for x in self.wr_worth_tree.item(i, "values")) for i in self.wr_worth_tree.get_children()]
+        self.clipboard_clear()
+        self.clipboard_append("\n".join(lines))
+        self._log(f"Copied {len(lines) - 1} waystones with their prices.", ACCENT, kind="wr")
 
     def _wr_edit_goal(self):
         self.vars["rx_mode"].set(self.vars["wr_table"].get())
@@ -11600,13 +11793,14 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         if INPUT_ERROR:
             self._log(INPUT_ERROR, RED, kind="wr")
             return False
-        if self.rxg["wr"].on() and self.rxg["wr"].text() and not self._rx_ready("wr"):      # without a goal every waystone gets its orbs
+        look = self.__dict__.get("_wr_look")                # only reading: no orbs, no goal
+        if not look and self.rxg["wr"].on() and self.rxg["wr"].text() and not self._rx_ready("wr"):      # without a goal every waystone gets its orbs
             return False
-        if not self._wr_used_orbs():
+        if not look and not self._wr_used_orbs():
             self._set_status("NO ORBS", RED, "Tick at least one orb first.", kind="wr")
             return False
         mode, names = self.vars["wr_mode"].get(), dict(self.WR_ORBS)
-        none = [k for k in self._wr_used_orbs() if not self._wr_stacks(k)]
+        none = [k for k in self._wr_used_orbs() if not self._wr_stacks(k)] if not look else []
         orbs = [(names[k], 0, 0) for k in none]
         if self._not_picked(orbs + self._item_spots("wr"), "wr", "" if not none else f', or take the tick off "{self.WR_TICKS[none[0]][0]}"' if len(none) == 1
                             else ", or take their ticks off"):
@@ -11625,19 +11819,23 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         cfg.update(mode=self.vars["wr_mode"].get(), cells=self._wr_cells_xy(), table=table,
                    stacks={k: self._wr_stacks(k) for k in self._wr_used_orbs()},
                    **{f"use_{k}": k in self._wr_used_orbs() for k, _name in self.WR_ORBS},
-                   stop_on_hit=self.vars["wr_on_hit"].get() == "Stop", dry_run=bool(self.vars["dry_run"].get()),
+                   stop_on_hit=self.vars["wr_on_hit"].get() == "Stop", dry_run=bool(self.vars["dry_run"].get()), look=bool(self._wr_look),
                    goal=self.rxg["wr"].goal() or (want, avoid, want_all, mins if table == "Waystones" else {}))
         self.stop_event.clear()
         self.pause_event.clear()
         self.wr_stats = dict(self.WR_STATS)
         self.run_started = time.time()
+        self.wr_texts, self._wr_pointed = None, None
+        self.wr_worth_box.grid_remove()                     # the list of the tab as it was before
+        self.wr_worth_more.pack_forget()
+        self._wr_worth_end("")
         self.wr_grid.clear_states()
         self._view("wr")["progress"].config(value=0)
         self._run_buttons(True)
         self._log(f"Run started: {dict(TA_MODES)[cfg['mode']]}, {len(cfg['cells'])} cell(s), "
-                  + ", ".join(dict(self.WR_ORBS)[k] for k in cfg["stacks"]) + "."
-                  + ("  DRY RUN: no clicks." if cfg["dry_run"] else ""), ACCENT, kind="wr")
-        if not cfg["dry_run"]:
+                  + ("only reading, no clicks." if cfg["look"] else ", ".join(dict(self.WR_ORBS)[k] for k in cfg["stacks"]) + "."
+                     + ("  DRY RUN: no clicks." if cfg["dry_run"] else "")), ACCENT, kind="wr")
+        if not cfg["dry_run"] and not cfg["look"]:
             self.clog.enabled = bool(self.vars["craft_log"].get())
             self.clog.start_run("Waystone roller", cfg.get("table", ""), "", "", "", "")
         self.worker = threading.Thread(target=self._wr_run, args=(cfg,), daemon=True)
@@ -11653,8 +11851,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         cells = 1 if self.vars["wr_mode"].get() == "single" else max(1, len(self.wr_grid.selected(self.vars["wr_mode"].get())))
         v["progress"].config(value=min(100, st["items"] * 100 / cells))
         if self.run_kind == "wr" and self._running() and not self.pause_event.is_set() and not self.stop_event.is_set():
-            v["status_lbl"].config(text="ROLLING", fg=GREEN)
-            v["detail_lbl"].config(text=f"Waystone {st['items']}. {self._wr_orbs_used(st)}")
+            look = self.__dict__.get("_wr_look")
+            v["status_lbl"].config(text="READING" if look else "ROLLING", fg=GREEN)
+            v["detail_lbl"].config(text=f"Waystone {st['items']}." + ("" if look else f" {self._wr_orbs_used(st)}"))
 
     def _wr_run(self, cfg):
         q = self.q
@@ -11668,6 +11867,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         good = lambda text, rd: bool(rx.hits(self._raw(text))) if rx else not asks or self._known(text) or W.good(rd, want, avoid, want_all, mins)
         single, looked = cfg["mode"] == "single", False
         full, last = sum(AX.mod_slots(cfg["table"])), ""   # 6 mods. last: what the last Vaal Orb did
+        texts, at, look = {}, None, cfg.get("look")        # what is in each cell at the end, for Price them. look: only reading
         stacks = cfg["stacks"]
         idx = {k: 0 for k in stacks}
         names = dict(self.WR_ORBS)
@@ -11681,8 +11881,10 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 text = self._copy_at(x, y, cfg, quick, sure)
             else:
                 text, took = self._read_result(x, y, before, cfg)
+            texts.pop(at, None)
             if not text:
                 return "", None, None
+            texts[at] = text
             info = AX.parse_item(text)
             rd = W.read(text)
             q.put(("item", text, [], info))
@@ -11809,19 +12011,26 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
 
         try:
             for r, c, x, y in self._each(cfg, cfg["cells"]):
-                if st["items"] >= limit_items:
+                if st["items"] >= limit_items and not look:
                     break
                 self._wait_if_paused()
+                at = (r, c)
                 if not single:
                     q.put(("wcell", r, c, "work"))
                 text, info, rd = read(x, y, quick=not single)
-                if text and not refused_for(info, rd) and self._unsure(cfg, (x, y), text):
+                if text and (look or not refused_for(info, rd)) and self._unsure(cfg, (x, y), text):
                     text, info, rd = read(x, y, sure=True)            # it would get orbs: then it has to be this one
                 if not text:
                     q.put(("wcell", r, c, "empty"))
                     if single:
                         result = ("ERROR", RED, self._cant_read())
                         return
+                    continue
+                if look:
+                    way = WP.look(text, at, W.read)
+                    st["items"] += bool(way)
+                    q.put(("wcell", r, c, "hit" if way else "skip"))
+                    push()
                     continue
                 why = refused_for(info, rd)
                 if why:
@@ -11886,6 +12095,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             nothing = self._read_nothing(cfg)
             if nothing:
                 result = nothing
+            elif look:
+                result = ("READ", ACCENT, f"{st['items']} waystone{'s' * (st['items'] != 1)} read. What they are worth is in the card above.")
             elif cfg["dry_run"]:
                 result = ("DRY RUN DONE", ACCENT, "Positions and reading work. Nothing was clicked.")
             else:
@@ -11906,6 +12117,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             result = self._hand_free(result)
             self._waits_note(cfg)
             q.put(("wr_stats", dict(st)))
+            q.put(("wr_texts", {"mode": cfg["mode"], "texts": {} if cfg["dry_run"] and not look else texts, "look": bool(look)}))
             q.put(("wr_done",) + result)
 
     @staticmethod
@@ -18891,7 +19103,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
     # Transmute & Augment tab
     # =====================================================================
     CELL = {"off": "#0e1013", "sel": SELECT, "work": ACCENT, "hit": GREEN, "miss": "#5c3434", "skip": "#5a606c",
-            "empty": "#1c1f26"}
+            "empty": "#1c1f26", "sell": PURPLE}
 
     def _build_ta_tab(self):
         root = self._tab("Transmute & Augment")
@@ -19724,12 +19936,13 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         self._log("The Safe edition never clicks, presses keys or moves your mouse.", MUTED)
         return True
 
-    def start(self, from_hotkey=False, kind=None):
+    def start(self, from_hotkey=False, kind=None, look=False):
+        """look: the Waystone roller only reads, for Price them."""
         if self._no_input():
             return
         if self._running() or self._countdown_job:
             return
-        kind = kind or self.work_kind
+        kind, self._wr_look = kind or self.work_kind, look
         if kind == "ta":
             if not self._ta_ready_check():
                 return
@@ -22097,10 +22310,24 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 elif kind == "wr_stats":
                     self.wr_stats.update(msg[1])
                     self._wr_update_stats()
+                elif kind == "wr_texts":
+                    self.wr_texts = dict(msg[1], when=time.strftime("%H:%M")) if msg[1]["texts"] else None
+                elif kind == "wr_done" and self.__dict__.get("_wr_look"):
+                    _, label, color, detail = msg
+                    self._wr_look = False
+                    self._wr_update_stats()
+                    self._set_status(label, color, detail)
+                    self._log(f"{label}: {detail}", color, kind="wr")
+                    self._run_finished()
+                    if label == "READ" and self.wr_texts:
+                        self._wr_price()
+                    else:
+                        self.wr_texts = None
                 elif kind == "wr_done":
                     _, label, color, detail = msg
                     self._wr_update_stats()
                     self._set_status(label, color, detail)
+                    self._wr_worth_say()
                     secs = int(time.time() - (self.run_started or time.time()))
                     st = self.wr_stats
                     self._log(f"{label}: {detail}  ({st['items']} item(s), {st['good']} done, {st['alch']} Alchemy, {st['exalt']} Exalted, {st['vaal']} Vaal, "

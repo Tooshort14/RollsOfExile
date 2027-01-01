@@ -222,6 +222,67 @@ ticks()
 a.vars["orb_prices"].set(json.dumps({"exalted orb": .004, "vaal orb": .012}))
 check("price unknown" in a._wr_cost() and "About" not in a._wr_cost(), a._wr_cost())
 
+# ---- what are they worth? Only reading, no click, no orb and no goal needed ----
+WP, TR = m.WP, m.TR
+class Rated(Way):
+    """A waystone with totals at the top, as the game writes them."""
+    def __init__(s, *x, eff=0, drop=0, **k): super().__init__(*x, **k); s.eff, s.drop = eff, drop
+    def text(s): return super().text().replace(f"Waystone Tier: {s.tier}\n", f"Waystone Tier: {s.tier}\nMonster Effectiveness: +{s.eff}% (augmented)\nWaystone Drop Chance: +{s.drop}% (augmented)\n")
+class Shop:
+    """The trade site, with the prices of 1 Jan 2027."""
+    def __init__(s): s.got = []
+    def patient(s, stop=None): return s
+    def prices(s, q, league, n):
+        f = q["query"]["filters"]["map_filters"]["filters"]; s.got.append((league, {k: v["min"] for k, v in f.items()}))
+        least = lambda k: f.get(k, {}).get("min", 0)
+        c = 40 if least("map_magic_monsters") >= 60 else 15 if least("map_magic_monsters") >= 50 else 3 if least("map_tier") > 15 else 1
+        return 500, [{"amount": c, "currency": "chaos"}] * 9 + [{"amount": 1, "currency": "some-odd-coin"}]
+a.vars["chaos_per_div"].set("18"); a.vars["ex_per_chaos"].set("25")
+shop = Shop(); a._market = lambda: (None, shop); a._up_prices = lambda wanted: ("Test league", 18.0, 25.0, {}, ("",), "")
+list_ = []; a.wr_worth_tree.insert = lambda *x, **k: list_.append(k["values"]); a.wr_worth_tree.get_children = lambda *x: []
+line = []; a.wr_worth_lbl.config = lambda **k: line.append(k["text"])
+def answers():
+    """What the window does with the run's messages."""
+    while not a.q.empty():
+        x = a.q.get_nowait()
+        if x[0] == "engine": x[1]()
+def price(ways, **k):
+    """The button, over a tab: (the list, the line in the card)."""
+    global GAME
+    GAME = Tab({(300 + 50 * i, 400): w for i, w in enumerate(ways)})
+    a.vars["wr_mode"].set("stash"); a.wr_cells["stash"] = {(0, i) for i in range(len(ways))}; list_.clear(); line.clear(); shop.got.clear()
+    real, a._countdown = a._countdown, lambda n, then, msg: then()
+    first, a._game_first = a._game_first, lambda: None
+    try:
+        a._wr_worth()
+        for _ in range(6): a._poll()
+    finally: a._countdown, a._game_first = real, first
+    return list(list_), line[-1]
+a.after = lambda *x: None
+for k in ("alch", "exalt", "vaal"): a.vars[f"wr_{k}_x"].set(0)                     # no orb is needed for it
+gone = Rated("Rare", SIX, eff=63); gone.corrupted = True
+tab = [Rated("Rare", SIX, eff=52, drop=90), Rated("Normal"), gone, Rated("Rare", SIX, drop=70, tier=16), Rated("Unique", SIX[:2], head="Odd Isle\n", eff=90), Rated("Rare", SIX, drop=80)]
+got, said = price(tab)
+check([x[:3] for x in got] == [("row 1, column 3", "2.2 div", 9), ("row 1, column 1", "15 chaos", 9), ("row 1, column 4", "3 chaos", 9)], (got, said))
+check(got[0][3] == "63% Monster Effectiveness" and got[2][3] == "Tier 16" and "3 of 5 are worth selling" in said and "The other 2 bring about 1 chaos, like any Tier 15" in said and "Estimates" in said, (got, said))
+check(not GAME.used and not GAME.lefts and not GAME.rights and not GAME.takes, ("it only reads", GAME.used, GAME.lefts))
+check(all(l == "Test league" for l, _f in shop.got) and len(shop.got) <= WP.ASKS and {"map_tier": 15, "map_magic_monsters": 60} in [f for _l, f in shop.got], shop.got)
+check(a.wr_grid.state.get((0, 2)) == "sell" and a.wr_grid.state.get((0, 5)) != "sell", a.wr_grid.state)
+check(a._wr_look is False and a.wr_texts is None, "the next Start uses orbs again, and the next Price them reads again")
+got, said = price([Rated("Rare", SIX, drop=60)]); check(got == [] and "None of these 1 is worth more than any other Tier 15" in said, said)
+got, said = price([Way("Rare", SIX, extra="Unidentified")]); check("no waystone to price" in said and not shop.got, said)
+def tired(*x): raise TR.RateLimited("too many requests: try again in 9 minutes")
+shop.prices, real_ = tired, shop.prices; got, said = price(tab); check("The trade site is busy" in said and got == [], said); shop.prices = real_
+# after a run with orbs the waystones are known: they can be priced without reading them again
+for k, (x, y) in dict(alch=ALCH, exalt=EX, vaal=VAAL).items(): a.vars[f"wr_{k}_x"].set(x)
+picks(); made = [Rated(eff=61), Rated("Rare", SIX, drop=40)]
+GAME = Tab({(300, 400): made[0], (350, 400): made[1]}); a.wr_cells["stash"] = {(0, 0), (0, 1)}; a._wr_look = False; a._wr_launch(); [a._poll() for _ in range(6)]
+check(set(a.wr_texts["texts"]) == {(0, 0), (0, 1)} and all("Corrupted" in t for t in a.wr_texts["texts"].values()) and "can be priced right away" in line[-1], ("as they are after the Vaal Orb", a.wr_texts, line[-1:]))
+looks = GAME.c_down; list_.clear(); a._wr_worth(); [a._poll() for _ in range(6)]
+check([x[:2] for x in list_] == [("row 1, column 1", "2.2 div")] and GAME.c_down == looks, ("not read a second time", list_))
+a.wr_worth_tree.selection = lambda: ("0",); opened = []; a._open_url = opened.append; a._wr_worth_open()
+check("map_magic_monsters" in opened[0] and "60" in opened[0] and "Test%20league" in opened[0], opened)
+
 # ---- the card in the real window ----
 import importlib.machinery, subprocess, sys, tempfile
 m.time.sleep, m.threading.Thread = real_nap, real_thread
