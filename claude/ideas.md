@@ -49,3 +49,4 @@ One line each, with the date.
   Lightning, any"), quality and runes. (6) "Respec with the gold you have": which old passives go first, which of the build's come first.
 - (31 Dec 2026, not decided) My shop reads the player's items from the game instead of the trade site: Safe by copying each one, Full with one click. Needs to know first whether Ctrl+C on an item in Ange's shop has its price in the text.
 - 31 Dec 2026, the owner's wish: notes on how a build upgrade gets worked out by hand, with ideas and two bugs from it: claude/build-notes.md.
+- 31 Dec 2026, flaw seen, not fixed: on the Craft planner the heading "STATS YOU WANT" is cut off by the Start over button on a 1,300 pixel window.
