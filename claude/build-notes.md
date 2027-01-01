@@ -96,6 +96,10 @@ From the passive tree and the "per 10 Divine" list (31 Dec 2026):
 35. **Sockets he has set.** "Chaos resistance on gear, not in sockets." A way to lock the runes, and then one item that carries all missing resistances: one ring for 2 Divine closed lightning and chaos together. Gloves with two sockets were 10 to 20.
 36. Say when a change makes the skill's area smaller. The damage shown is for one enemy, so a passive swap that lost 40% curse area looked like a plain gain (+4.4% damage). To this player the curse area IS the clear speed: never offer it as a
     trade without the area beside the damage, and let a player mark things he won't give up (area, cast speed, a skill such as Mana Remnants).
+37. **The damage of a set-off skill doesn't count his casts.** The engine gives Imminent Doom a fixed rate, so cast speed was worth nothing in every comparison: gear and jewels that cost him 12% of his casts looked like plain gains. For such a skill: hit x casts a second. 1% increased cast speed was worth 0.5% damage.
+38. **Before and after, all of it, in one table.** Since the morning he had gained damage, Spirit and movement speed and lost casts, blast size, mana on kill and cheap casts. Each step named two numbers and never the sum. A page "what changed since ...": every number that moved, worst first, and the item or passive that did it.
+39. **"Keep this, find it elsewhere."** Asked for chaos resistance the page offered to trade cast speed for it. Lock what he likes, then look through every source of the missing stat: gear, jewels' useless modifiers, catalysts, passives in reach. Found that way: three passives for three, +8% casts and no loss of resistances or Life.
+40. A condition put in the wrong part of a build file is ignored in silence. Read it back: the same numbers with and without it mean it didn't count.
 
 Weapon set points, tried in the game: they can't take jewel sockets or keystones; a socket or normal point needs a normal passive beside it; points of one set are free up to what the other set uses (18 and 22 used: four more for the
 first set cost nothing). A refund cost 5,509 gold a point at level 91.
