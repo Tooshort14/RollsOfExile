@@ -94,6 +94,8 @@ From the passive tree and the "per 10 Divine" list (31 Dec 2026):
 34. **Two crafted modifiers cost the socket.** A wand with an alloy (+1 level) and a crafted "more Spell Damage" holds Astrid's Creativity in its only socket, and that can't be replaced: no level rune. Wrath Cry looked like +13% and was -3%. "One more level" says that alloy and rune add up: wrong for such a wand.
     Trying an item for sale has to see what is in its sockets and whether a rune fits. Seen only in the seller's tab.
 35. **Sockets he has set.** "Chaos resistance on gear, not in sockets." A way to lock the runes, and then one item that carries all missing resistances: one ring for 2 Divine closed lightning and chaos together. Gloves with two sockets were 10 to 20.
+36. Say when a change makes the skill's area smaller. The damage shown is for one enemy, so a passive swap that lost 40% curse area looked like a plain gain (+4.4% damage). To this player the curse area IS the clear speed: never offer it as a
+    trade without the area beside the damage, and let a player mark things he won't give up (area, cast speed, a skill such as Mana Remnants).
 
 Weapon set points, tried in the game: they can't take jewel sockets or keystones; a socket or normal point needs a normal passive beside it; points of one set are free up to what the other set uses (18 and 22 used: four more for the
 first set cost nothing). A refund cost 5,509 gold a point at level 91.
