@@ -326,6 +326,8 @@ Checked 22 Dec 2026.
   - A rune's stats have one name for all their tiers: "of the Hunt" (Kolr's Hunt) is +1 to Level of all Projectile Skills
     (Tier: 2, on the player's gloves) and +2 (Tier: 1). 42 stats on boots, gloves and helmets, with two or three tiers each.
     The "(Tier: N)" tells them apart, or the numbers.
+    The game counts a rune's stat together with the normal tiers of the same stat: the owner's log has "of the Hunt" as Tier 4 and
+    Tier 6 on gloves (30 Dec 2026). T1 and T2 of all 42 stats still come out as Tier 1 and 2 by the item levels in the game data (checked 1 Jan 2027).
   - "Medved's" is 16 different prefixes (Medved's Tending, body armour; 6 on most bases). A Well of Souls mod has the name of
     its lord ("Ulaman's", "of Ulaman"), a Bloodmark suffix is "of Blood". On belts "Fecund" is T1 Life and T3 flask charges.
   - The Well of Souls has versions of some stats with other numbers than the orbs' tiers: (25-35)% chance for Spell Skills to
