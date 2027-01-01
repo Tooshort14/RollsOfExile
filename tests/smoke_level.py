@@ -52,6 +52,7 @@ check(seen > 100, seen)
 
 # ---- Chaos spam: not one orb when the goal is out of reach, and the text says which level it needs ----
 a.vars["keep_orb"].set(False); a.vars["max_chaos"].set(9)
+a._rare_goal = lambda *x: None                                         # the question before a very long run has a test of its own: smoke_longrun.py
 for level, targets, need in ((75, [phys], 1), (81, [phys], 1), (74, [PHYS2], 1), (75, [phys, SPEED], 2), (30, [phys, SPEED], 1)):
     wants(*targets, need=need)
     end, text, log, used = run(a._launch, Game(Low(level)))
