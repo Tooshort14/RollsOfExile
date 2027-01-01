@@ -234,6 +234,7 @@ check("Counted" not in find(), ""); real = time.time; time.time = lambda: real()
 site.answer = SALE[:2]; said = find(); check("Good Loop" in said, said); v["league"].set("Another"); a._up_still_true(); check("Good Loop" not in words(a.up_sale_box) and "Click Find it on trade" in a.up_sale_note.cget("text"), ("items of another league", a.up_sale_note.cget("text")))
 many = [entry(round(1 + i / 13, 2), f"Loop {i}", "+60 to maximum Life", *FIT, "Adds 5 to 50 Lightning damage to Spells", who=f"m{i}") for i in range(50)]; site.answer = many; n = len(site.asked); said = find()
 check("20 of the 50 that fit, for up to 5 Divine with three or more of the stats that help you, the cheapest and some dearer ones." in said and len(site.asked) == n + 1, (said[:300], len(site.asked) - n))
+a.up_found[(a.up_sel, "rare")]["hard"] = "434 physical DPS"; a._up_show_found(); said = a.up_sale_note.cget("text"); check("stats that help you, and at least 434 physical DPS as yours has (without runes, at 20% quality), the cheapest and some dearer ones." in said, said)
 site.answer = [SALE[0]]; check(": the only one that fits, for up to 5 Divine with three or more of the stats that help you." in find() and "Also tried" not in held_(), a.up_sale_note.cget("text"))
 class One(Site):                                                    # one with everything, two more without the Intelligence
     def look(self, q): return SALE[:1] if "pseudo.pseudo_total_intelligence" in json.dumps(q) else SALE[:3]
@@ -245,6 +246,7 @@ class Cut(Site):                                                    # the site h
         return super()._req(url, body)
 a.trade_client = Cut(); a.trade_client.answer = many; said = find(); check("10 of the 50 that fit" in said and "the cheapest and some" not in said and "The trade site got busy on the way (too many requests: try again in 9 minutes): there is more to look at." in said and str(a.up_sale_note.cget("fg")) == m.ORANGE, said); a.trade_client = site
 site.answer = []; check("Nobody sells one" in find(), a.up_sale_note.cget("text"))
+key_ = (a.up_sel, "rare"); a.up_found[key_]["hard"] = "434 physical DPS"; a._up_show_found(); said = a.up_sale_note.cget("text"); check("and at least 434 physical DPS, as yours has, for up to 5 Divine. Try a higher price" in said, said)      # a weapon
 site.answer = TR.RateLimited("wait 60 seconds"); check("busy" in find(), a.up_sale_note.cget("text")); site.answer = OSError("x"); check("didn't answer" in find(), a.up_sale_note.cget("text"))
 class Lost(Site):                                                   # nobody has the Intelligence as well
     def look(self, q): return [] if "pseudo.pseudo_total_intelligence" in json.dumps(q) else [SALE[2]]

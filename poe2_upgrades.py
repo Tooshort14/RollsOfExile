@@ -31,6 +31,7 @@ import re
 import time
 import xml.etree.ElementTree as ET
 
+import poe2_dps as DP
 import poe2_engine as EN
 import poe2_pobcraft as PC
 import poe2_trade as TR
@@ -698,7 +699,7 @@ def plan(ask, job, tell=lambda kind, data: None, stopped=lambda: False):
             continue
         worn = at.get("item")
         row = {"slot": slot, "at": at.get("at") or slot, "worn": worn, "base": use.get(slot), "cls": of.get(use.get(slot)), "needs": {}, "along": False, "why": [], "go": [], "keep": [], "left": [], "cant": set(), "bad": [], "new": None,
-               "bare": None, "score": None, "weights": [], "good": [], "sum": 0, "guide": None, "same": False, "skip": slot in job["skip"], "ilvl": ilvl}
+               "bare": None, "score": None, "weights": [], "good": [], "dps": {}, "sum": 0, "guide": None, "same": False, "skip": slot in job["skip"], "ilvl": ilvl}
         if his:
             row["guide"] = {"name": his["name"], "base": his["base"], "rarity": his["rarity"], "text": his.get("text"), "hand": at.get("guide_hand"), "new": at.get("guide"),
                             "bad": _broken(his.get("text"), now, at["guide"], goals, job["keep"].get(slot), speed_of((worn or {}).get("lines"))) if at.get("guide") else []}
@@ -744,6 +745,7 @@ def work_out(ask, job, row, at):
     row["weights"], row["good"] = weights(found), good_lines([s for s in found if s.low > least.get((s.side, s.fam.family), -1)])
     row["go"] = choose([s for s in found if (s.side, s.fam.family) not in least], row["keep"], room)
     row["sum"] = sum(1000 * s.gain for s in row["go"])
+    row["dps"] = as_hard(row, job["pool"][row["cls"]], job["bases"])
     r = ask("rolls", {"slot": slot, "base": base, "with": with_ + [l for s in row["go"] for l in s.lines.split("\n")], "lines": []})
     row["new"], row["text"] = r["now"] or None, r["text"]
     if row["new"]:
@@ -840,8 +842,34 @@ def _most(price):
     return math.ceil(price * 10 - 1e-6) / 10 if price < 10 else math.ceil(price - 1e-6)
 
 
+def as_hard(row, pool, bases):
+    """The least a weapon for sale has to do a second, as the trade site's filters: what his own one does, of the same kind of damage. At 20% quality, as the site counts, and
+    without his runes: a new one gets them, too. {} when that isn't what counts: a unique, a weapon that doesn't hit by itself, or damage on it doesn't help him. pool: the
+    bases of this type, bases: the base stats."""
+    worn, helps = row["worn"] or {}, [l for l in row["good"] if DP.is_damage(l) and "Attack Speed" not in l]
+    if row["cls"] not in DP.CLASSES or not helps or worn.get("rarity") == "UNIQUE" or worn.get("base") not in pool:
+        return {}
+    w = DP.build(bases.get(worn["base"]) or {}, (worn.get("own") or []) + (worn.get("lines") or []))
+    if not w:
+        return {}
+    d = DP.total(w)
+    out = DP.filters(d, 1)
+    if "pdps" in out and not any("Physical" in l for l in helps):
+        out = {"dps": {"min": max(1, int(d["total"]))}}
+    if "edps" in out and not any(e in l for l in helps for e in ELEMENTS):
+        del out["edps"]
+    return out
+
+
+def hard_words(row):
+    """as_hard() for the player: "434 physical DPS", or ""."""
+    f = row.get("dps") or {}
+    return f"{f['pdps']['min']:,} physical DPS" if "pdps" in f else f"{f['dps']['min']:,} DPS" if "dps" in f else ""
+
+
 def _filters(row, level, most, attributes, lean=0, least=0):
-    """The site's own filters: the kind of item, nothing the character is too low for, armour of the same kind and not a much worse one, the price."""
+    """The site's own filters: the kind of item, nothing the character is too low for, armour of the same kind and not a much worse one, a weapon that hits as hard as his,
+    the price."""
     local, worn = row["cls"] not in JEWELLERY, row["worn"] or {}
     out = {"type_filters": {"filters": {"category": {"option": CATEGORY[row["cls"]]}, "rarity": {"option": "nonunique"}}},
            "req_filters": {"filters": {"lvl": {"max": int(level)}}}}
@@ -851,6 +879,8 @@ def _filters(row, level, most, attributes, lean=0, least=0):
     armour = {k: int(0.6 * v) for k, v in ((k, worn.get(k) or 0) for k in ("ar", "ev", "es")) if v >= 50}
     if armour and worn.get("base") and row["cls"] in TR.LOCAL_CLASSES and lean < 2:
         out["equipment_filters"] = {"filters": {k: {"min": v} for k, v in armour.items()}}
+    if row.get("dps") and lean < 2:
+        out["equipment_filters"] = {"filters": dict(row["dps"])}
     if most:
         out["trade_filters"] = {"filters": {"price": {**({"min": int(least)} if least else {}), "max": _most(most)}}}
     return out

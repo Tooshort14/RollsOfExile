@@ -5,7 +5,7 @@ Usage: python tests/smoke_upgrades.py"""
 import json, os, sys, tempfile, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT); sys.dont_write_bytecode = True
-import poe2_affixes as AX, poe2_build as BD, poe2_engine as EN, poe2_pobcraft as PC, poe2_trade as TR, poe2_upgrades as U
+import poe2_affixes as AX, poe2_build as BD, poe2_dps as DP, poe2_engine as EN, poe2_pobcraft as PC, poe2_trade as TR, poe2_upgrades as U
 checks = 0
 def check(ok, what):
     global checks
@@ -216,6 +216,25 @@ for lean, reqs, gear in ((0, {"lvl", "str", "dex", "int"}, True), (1, {"lvl"}, T
     check(set(Q["filters"]["req_filters"]["filters"]) == reqs and ("equipment_filters" in Q["filters"]) == gear and len(Q["stats"]) == 1 and Q["stats"][0]["filters"][0]["id"] == "explicit.arlocal", (lean, Q))
 Q = U.best_first(helm, index, 90, attributes=now)["query"]
 check(Q["filters"]["equipment_filters"]["filters"] == {"ar": {"min": 600}} and Q["filters"]["req_filters"]["filters"] == {"lvl": {"max": 90}, "str": {"max": 163}, "dex": {"max": 77}, "int": {"max": 12}} and Q["stats"][0]["filters"][0]["id"] == "explicit.arlocal" and len(Q["stats"]) == 1, Q)
+# a weapon for sale has to hit at least as hard as his own (a player was shown bows with far less physical damage than his, 1 Jan 2027)
+BOW = next(b for b in P.data["Bows"] if (BASES.get(b) or {}).get("wpn") and not b.startswith("Rune"))
+def bow_(lines, cls="Bows", good=("150% increased Physical Damage", "Adds 20 to 36 Physical Damage"), rarity="RARE", base_=BOW, runes=(), n_=BASES):
+    w = {"cls": cls, "needs": {}, "weights": [], "sum": 1, "good": list(good), "worn": {"base": base_, "rarity": rarity, "lines": list(lines), "own": [], "runes": list(runes), "ar": 0, "ev": 0, "es": 0}}
+    return dict(w, dps=U.as_hard(w, P.data.get(cls, {}), n_))
+HARD = ["170% increased Physical Damage", "Adds 30 to 50 Physical Damage", "20% increased Attack Speed"]
+does = DP.total(DP.build(BASES[BOW], HARD)); b_ = bow_(HARD)
+check(b_["dps"] == {"pdps": {"min": int(does["phys"])}} and U.hard_words(b_) == f"{int(does['phys']):,} physical DPS", (b_["dps"], does, U.hard_words(b_)))
+phys_ = TR.StatIndex({"entries": [{"id": "explicit.phys", "text": "#% increased Physical Damage", "type": "explicit"}, {"id": "explicit.adds", "text": "Adds # to # Physical Damage", "type": "explicit"}]})
+for lean in (0, 1, 2):
+    F = U.search(b_, phys_, 90, enough=1, lean=lean)["query"]["filters"]; check((F.get("equipment_filters") or {}).get("filters") == (b_["dps"] if lean < 2 else None), (lean, F))
+F = U.best_first(dict(b_, weights=[("1% increased Physical Damage", 2.0)]), phys_, 90)["query"]["filters"]; check(F["equipment_filters"]["filters"] == b_["dps"], ("the whole list in his browser, too", F))
+check(bow_(HARD, runes=["40% increased Physical Damage"])["dps"] == b_["dps"], "without his runes: a new one gets them as well")
+cold_ = ["Adds 60 to 100 Cold Damage", "Adds 50 to 90 Fire Damage"]; e_ = bow_(cold_, good=("Adds 40 to 60 Cold Damage",)); d_ = DP.total(DP.build(BASES[BOW], cold_))
+check(e_["dps"] == {"dps": {"min": int(d_["total"])}, "edps": {"min": int(d_["ele"])}} and U.hard_words(e_) == f"{int(d_['total']):,} DPS", (e_["dps"], d_))
+check(bow_(HARD, good=("Adds 40 to 60 Cold Damage",))["dps"] == {"dps": {"min": int(does["total"])}}, "a physical bow, and physical damage doesn't help him: any kind of damage")
+for why_, none_ in (("a caster", bow_(HARD, good=("80% increased Spell Damage",))), ("only speed helps", bow_(HARD, good=("20% increased Attack Speed",))), ("a unique", bow_(HARD, rarity="UNIQUE")), ("no weapon that hits", bow_(HARD, cls="Wands")),
+                    ("another kind of weapon", bow_(HARD, cls="Crossbows")), ("a base the app doesn't know", bow_(HARD, n_={})), ("an empty hand", dict(b_, worn=None, dps=U.as_hard(dict(b_, worn=None), P.data["Bows"], BASES)))):
+    check(none_["dps"] == {} and U.hard_words(none_) == "" and "equipment_filters" not in U._filters(none_, 90, None, None), (why_, none_["dps"]))
 check(U.best_first(dict(row, weights=[]), index, 90) is None and U.best_first(dict(row, weights=[("+5 to Nothing", 1)]), index, 90) is None, "nothing to look for")
 many = TR.StatIndex({"entries": [{"id": f"explicit.s{i}", "text": f"# to Thing{'x' * i}", "type": "explicit"} for i in range(60)]})
 check(len(U.search(dict(row, good=[f"+5 to Thing{'x' * i}" for i in range(60)]), many, 90, enough=3)["query"]["stats"][0]["filters"]) == 6, "never too many")

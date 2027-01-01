@@ -4745,7 +4745,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
     UP_LIST_TIP = ("For each place: the gain with a good rare, not a perfect one: up to five stats at the third best tier, in the middle of their rolls, with everything "
                    "your build has to keep. It counts 20% quality, your runes and your amulet's anointed passive: on a new item those cost extra.\n\nCalculated by Path of Building's own engine on this PC. "
                    "It's an estimate: Path of Building doesn't know every effect.")
-    UP_SALE_TIP = ("Asks the trade site for items with what you have to keep and as many as possible of the stats that help you most, for no more than you want to pay. Up to 20 "
+    UP_SALE_TIP = ("Asks the trade site for items with what you have to keep and as many as possible of the stats that help you most, for no more than you want to pay. A weapon has to hit at least as hard as yours. Up to 20 "
                    "of them go on your build one by one, the cheapest and some dearer ones, and you see what each would do. There can be better ones it didn't try.\n\n"
                    "The trade site allows 30 questions in ten minutes, your browser included, and one place takes about three. When they are used up the app waits and goes on by itself.\n\n"
                    "Each is counted with 20% quality, your runes and your amulet's anointed passive: on a new item those cost extra. Prices are what sellers ask: an item can "
@@ -5858,7 +5858,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
 
         def work():
             out = {"rows": [], "total": 0, "tried": 0, "got": 0, "more": 0, "least": 1, "by": "price", "budget": f"{UG.plain(budget)} {coin}", "money": (typed, coin), "kind": kind, "error": "", "url": "", "fixed": [], "other": "",
-                   "cut": "", "rest": False, "few": 6 if row.get("fix") else 2, "spare": sorted(spare)}
+                   "cut": "", "rest": False, "few": 6 if row.get("fix") else 2, "spare": sorted(spare), "hard": ""}
             try:
                 index, client = self._market()
                 client = client.patient(lambda: seq != self.up_seq)
@@ -5887,6 +5887,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                     r = UG.offers(client, league, make, self.up_lean)
                     out.update(total=r["total"], least=r["least"], by=r["by"], cut=r["cut"])
                     got, self.up_lean = r["found"], r["lean"]
+                    out["hard"] = UG.hard_words(row) if r["lean"] < 2 else ""       # the simplest question doesn't ask for it
                     if spare and len(got) < 20:                      # what he needs keeps better ones out
                         q2 = next(((q_, n) for n in (r["enough"] or 2, 1) for q_ in [make(n, self.up_lean, leave_out=set(spare))] if q_), None)
                 found = tried(got)
@@ -6004,7 +6005,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         n, uni = out["tried"], out["kind"] == "unique"
         odd = out["got"] - n                                         # Path of Building doesn't know their base yet
         of, asks = max(n + odd, out["total"]), f"for up to {out['budget']}"
-        some = "" if uni else f" with {dict(enumerate(('one', 'two', 'three', 'four', 'five'), 1)).get(out['least'], 'some')} or more of the stats that help you"
+        some = "" if uni else f" with {dict(enumerate(('one', 'two', 'three', 'four', 'five'), 1)).get(out['least'], 'some')} or more of the stats that help you" + (f", and at least {out['hard']} as yours has (without runes, at 20% quality)" if out.get("hard") else "")
         what = f"Tried on your build at {out['when']}: " + (f"the only one{'' if uni else ' that fits'}, {asks}{some}." if of == 1 else f"all {n}{'' if uni else ' that fit'}, {asks}{some}." if n >= of else
                 f"{n} of the {of:,}{'' if uni else ' that fit'}, {asks}{some}." if n + odd >= of else
                 f"the {n + odd} cheapest of {of:,}, {asks}." if uni else f"{n} of the {of:,} that fit, {asks}{some}" + ("." if out["cut"] else ", the cheapest and some dearer ones." if out["by"] == "price" else
@@ -6016,7 +6017,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         if odd and not n and not fixed:
             what = f"{odd} for sale, but Path of Building doesn't know {'its' if odd == 1 else 'their'} base yet, so what {'it does' if odd == 1 else 'they do'} for you is unknown."
         elif not n and not fixed:
-            what = f"Nobody sells one with what your build needs for up to {out['budget']}. Try a higher price" + (", or let go of a line you keep." if self._up_json("up_keep", {}).get(slot) else ".")
+            what = f"Nobody sells one with what your build needs{' and at least ' + out['hard'] + ', as yours has,' if out.get('hard') else ''} for up to {out['budget']}. Try a higher price" + (", or let go of a line you keep." if self._up_json("up_keep", {}).get(slot) else ".")
         elif not n:
             what = f"Nobody sells one with everything your build needs for up to {out['budget']}. {'Each of these needs' if len(fixed) > 1 else 'This one needs'} a few passives switched for it."
         elif not good:

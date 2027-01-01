@@ -1727,3 +1727,12 @@ not released). `App._wr_run` (`orbs_on`, `kept_out`), `_wr_end`, `_wr_cost`, tic
 - **The Stash scanner isn't needed for it:** the page goes through a stash tab or quad tab itself. The waystone stash tab of the game isn't a grid the app knows.
 - **Not tried in the game.** Not known: whether a waystone's text after a Vaal Orb has anything the reader doesn't know (more than 6 mods, all of them prefixes).
 - Open: the WAYSTONE CHECK on Item check still says "Reroll it" for one with a no-go mod. With nobody rolling them, "3 to 1" would be the better word.
+
+**Upgrades: a weapon for sale has to hit as hard as his own** (1 Jan 2027, a player: "it's telling me to upgrade bow but it's finding pretty poor ones, much lower phys damage than mine"; the owner said yes to the fix; not released).
+`UG.as_hard` (the least, as the trade site's `pdps`, `dps` and `edps`), `hard_words`, used in `_filters`, so also by the budget plan and "Open the whole list".
+
+- **What was wrong:** the search asks for a number of good stats, each at its third best tier. Armour had to have 60% of the worn piece's defences, a weapon nothing. With a good bow and the 5 Divine the price starts at, only weaker ones came.
+- **The least:** the worn weapon without its runes at 20% quality, as the site counts (a new one gets his runes). Physical DPS when three quarters of it are physical, else all of it and the elemental part. Only when damage on the weapon is among
+  the stats that help him: not for casters, uniques, or a weapon of another type. Left out in the simplest question (`lean` 2), then the page doesn't claim it.
+- **The page says it:** "... and at least 434 physical DPS as yours has". Nobody sells one: "Try a higher price".
+- **Not tried with the real trade site** in this search. Appraise has used the same filters since 28 Dec 2026.
