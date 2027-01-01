@@ -52,6 +52,10 @@ A mod type whose best tier for this item level is below the floor still rolls at
   changed). Not on an item that already has a fractured mod. Desecrated mods can't be fractured (1.0 notes).
 - Vaal Orb: corrupts; outcomes include no change, rerolled mods, an enchantment, a socket (poe2wiki). Nothing
   but corruption currency works afterwards.
+- Vaal Orb on a waystone: no change, a tier up or down (1 to 16; Tier 16 comes from nothing else), all its mods turned into prefixes or into
+  suffixes, or mods added beyond 6 (Maxroll's 1.0 page "Corruption Outcomes", dated 16 Dec 2026, read 1 Jan 2027). Nobody gives the chances.
+- Orb of Alchemy works on a magic item too: "Upgrades a Normal or Magic item to a Rare item with 4 random modifiers. Current modifiers are not
+  retained." (poe2db, 1 Jan 2027). The Waystone roller skipped magic ones up to 0.32.0.
 - Hinekora's Lock: the item foresees the result of the next currency used on it; hovering a currency shows the
   result without using it. Any change to the item ends the foresight. So one Lock can preview several different
   currencies, and you use the one whose preview you like (or a harmless one to move on).

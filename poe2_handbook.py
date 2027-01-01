@@ -274,6 +274,8 @@ def _maps(full, copy):
                head("Roll them all at once"),
                step("Open Waystone roller. It uses the same mods you just picked.", "Waystone roller", "Choose mods..."),
                step("Set how many Chaos Orbs one waystone may cost. A few bad ones aren't worth ten orbs each.", "Waystone roller", "Chaos per item"),
+               step("No Chaos Orbs to spare? This way takes an Orb of Alchemy, Exalted Orbs up to 6 modifiers and a Vaal Orb. One with a mod you avoid stays uncorrupted, so it can still go into the 3 to 1.",
+                    "Waystone roller", "Fill to 6 modifiers, then Vaal"),
                step("Test it on the first one, then start.", "Waystone roller", "Test read"),
                careful("This page clicks in the game for you: ban risk."),
                head("Roll your tablets"),

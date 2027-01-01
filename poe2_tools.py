@@ -214,6 +214,7 @@ class MapMods:
             totals.setdefault(k, v)           # no header line: the mods' own bonuses (a lower bound)
         rarity = re.search(r"Rarity:\s*(\w+)", text or "")
         return {"have": have, "totals": totals, "corrupted": is_corrupted(text),
+                "unidentified": bool(re.search(r"^\s*Unidentified", text or "", re.M)),
                 "rarity": rarity.group(1).lower() if rarity else "", "mods": len(have)}
 
     @staticmethod

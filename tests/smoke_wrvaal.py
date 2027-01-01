@@ -1,0 +1,227 @@
+# Waystone roller, "Fill to 6, then Vaal": Orb of Alchemy, Exalted Orbs, Vaal Orb, never a Chaos Orb (asked for by a player, 1 Jan 2027).
+# The fake game is the one of smoke_waits.py, with a whole stash tab of waystones. Run: python tests/smoke_wrvaal.py
+import os
+HERE = os.path.dirname(os.path.abspath(__file__))
+_waits = open(os.path.join(HERE, "smoke_waits.py"), encoding="utf-8").read()
+exec(_waits[:_waits.index("\nCORNER = False")]); CORNER = False
+
+ALCH, EX, VAAL = (80, 20), (90, 20), (110, 20)
+W = a.mapmods["Waystones"]
+COLD_GROUND = "Area has patches of Chilled Ground"
+SIX = [RES, LIFE, FIRE, COLD, "Area has patches of Shocked Ground", "Area has patches of Ignited Ground"]
+key = lambda line: next(iter(W.read("Rarity: Rare\n" + line)["have"]))
+check(len({key(x) for x in SIX + [COLD_GROUND]}) == 7, "seven different mods the app knows")
+class Way:
+    """One waystone. adds: what the orbs bring, in order. vaal: (tiers up or down, its mods afterwards) or None for no change."""
+    def __init__(s, rarity="Normal", mods=(), adds=SIX, vaal=None, tier=15, extra="", head=""):
+        s.rarity, s.mods, s.adds, s.vaal, s.tier, s.extra, s.head, s.corrupted = rarity, list(mods), list(adds), vaal, tier, extra, head, False
+    def take(s, orb):
+        if s.corrupted or s.extra:
+            return False
+        if orb == "Orb of Alchemy" and s.rarity in ("Normal", "Magic"):
+            s.rarity, s.mods, s.adds = "Rare", s.adds[:4], s.adds[4:]
+        elif orb == "Exalted Orb" and s.rarity == "Rare" and len(s.mods) < 6:
+            s.mods.append(s.adds.pop(0))
+        elif orb == "Chaos Orb" and s.rarity == "Rare":
+            s.mods = [COLD] + s.mods[1:]
+        elif orb == "Vaal Orb":
+            s.corrupted = True
+            up, mods = s.vaal or (0, s.mods)
+            s.tier, s.mods = s.tier + up, list(mods)
+        else:
+            return False
+        return True
+    def text(s):
+        return (f"Item Class: Waystones\nRarity: {s.rarity}\n{s.head}Waystone (Tier {s.tier})\n--------\nWaystone Tier: {s.tier}\n--------\nItem Level: 79\n--------\n"
+                + "".join(f'{{ Prefix Modifier "X" }}\n{l}\n' for l in s.mods) + (f"--------\n{s.extra}\n" if s.extra else "") + "--------\nCorrupted\n" * s.corrupted)
+class Tab(Game):
+    """A stash tab: {place: waystone}. The item is the one under the mouse."""
+    def __init__(s, ways, *x, **k):
+        super().__init__(None, *x, **k)
+        s.ways, s.by = ways, []
+        s.stacks.update({ALCH: ["Orb of Alchemy", 20], EX: ["Exalted Orb", 40], VAAL: ["Vaal Orb", 20]})
+    item = property(lambda s: s.ways.get(s.at) or Hole(), lambda s, x: None)
+    def use(s, at):
+        place, orb = s.at, s.stacks[at][0]
+        if super().use(at):
+            s.by.append((place, orb)); return True
+    def down(s, k):
+        if k == "c" and s.at not in s.stacks and s.at not in s.ways:
+            s.keys.add(k); s.c_down = s.ms; return                       # an empty cell copies nothing
+        super().down(k)
+class Hole:
+    def take(s, orb): return False
+    def text(s): return ""
+def go(ways, deaf=(), stacks=None, then=None, **settings):
+    """One run: (label, detail, log, numbers, {place: what the cell shows}). ways: one waystone, or a list of them for a stash tab."""
+    global GAME
+    many = isinstance(ways, list)
+    GAME = Tab({(300 + 50 * i, 400): w for i, w in enumerate(ways)} if many else {STONE_AT: ways}, deaf, then=then)
+    for at, n in (stacks or {}).items():
+        GAME.stacks[at][1] = n
+    a.vars["wr_mode"].set("stash" if many else "single")
+    a.ta_cells["stash"] = a.wr_cells["stash"] = {(0, i) for i in range(len(ways) if many else 0)}
+    for k, v in settings.items():
+        a.vars[k].set(v)
+    while not a.q.empty():
+        a.q.get_nowait()
+    a._wr_launch()
+    out = []
+    while not a.q.empty():
+        out.append(a.q.get_nowait())
+    done = next(x for x in out if x[0] == "wr_done")
+    check(GAME.hand is None and not GAME.keys and not GAME.lifted and not GAME.stray, ("nothing left on the mouse", done))
+    check(a.vars["wr_way"].get() == "Chaos" or "Chaos Orb" not in GAME.used, ("never a Chaos Orb", GAME.used))
+    return done[1], done[3], [x[1] for x in out if x[0] == "log"], [x[1] for x in out if x[0] == "wr_stats"][-1], {x[2]: x[3] for x in out if x[0] == "wcell" and x[3] != "work"}
+for k, (x, y) in dict(wr_alch=ALCH, wr_exalt=EX, wr_vaal=VAAL).items():
+    a.vars[k + "_x"].set(x); a.vars[k + "_y"].set(y)
+for k, x in dict(stash_x1=300, stash_y1=400, stash_x2=300 + 50 * 11, stash_y2=400 + 50 * 11).items():
+    a.vars[k].set(x)
+told = []; status_ = a._set_status
+a._set_status = lambda *x, **k: (told.append(x), status_(*x, **k))[1]
+def picks(want=(), avoid=(), **mins):
+    a.rx_sel["Waystones"] = {**{key(x): "want" for x in want}, **{key(x): "avoid" for x in avoid}}
+    for k in ("rarity", "pack", "waystones"):
+        a.vars[f"rx_min_{k}"].set(mins.get(k, 0))
+
+# ---- the switch: Chaos as always until the player changes it ----
+check(m.DEFAULTS["wr_way"] == "Chaos" and a._wr_used_orbs() == ["chaos"], ("nothing changes for the players who have it set up", a._wr_used_orbs()))
+a.vars["wr_goal"].set("stats"); a.rxg["wr"].mode_changed(); picks()
+a.vars["wr_use_alch"].set(True); a.vars["wr_use_exalt"].set(False); a.vars["wr_mode"].set("single")
+check(not a._wr_ready_check() and told[-1][0] == "NO GOAL", told[-1:])
+a.vars["wr_way"].set("Vaal"); a._wr_mode_changed()
+check(a._wr_used_orbs() == ["alch", "exalt", "vaal"], a._wr_used_orbs())
+a.vars["wr_chaos_x"].set(0); a.vars["wr_chaos_y"].set(0)
+check(a._wr_ready_check(), ("no mods picked and no Chaos Orbs: it starts", told[-1:]))
+a.vars["wr_vaal_x"].set(0); a.vars["wr_vaal_y"].set(0)
+check(not a._wr_ready_check() and "Set the Vaal position with Pick first" in told[-1][2], told[-1:])
+a.vars["wr_vaal_x"].set(VAAL[0]); a.vars["wr_vaal_y"].set(VAAL[1])
+a.vars["wr_goal"].set("regex"); a.rxg["wr"].set_text("")
+check(a._wr_ready_check(), ("My regex without a regex is no goal either", told[-1:]))
+a.vars["wr_goal"].set("stats"); a.rxg["wr"].mode_changed()
+
+# ---- one waystone, no mods picked ----
+FULL = ["Orb of Alchemy", "Exalted Orb", "Exalted Orb", "Vaal Orb"]
+for rarity, mods in (("Normal", ()), ("Magic", [RES]), ("Magic", [RES, LIFE])):
+    end, text, log, st, _c = go(Way(rarity, mods))
+    check((end, GAME.used, st["alch"], st["exalt"], st["vaal"], st["good"], st["chaos"]) == ("DONE", FULL, 1, 2, 1, 1, 0), (rarity, end, text, GAME.used, st))
+    check("1 Alchemy" in text and "2 Exalted" in text and "1 Vaal" in text, text)
+for have, orbs in ((3, 3), (4, 2), (5, 1), (6, 0)):
+    end, text, log, st, _c = go(Way("Rare", SIX[:have], SIX[have:]))
+    check((end, GAME.used) == ("DONE", ["Exalted Orb"] * orbs + ["Vaal Orb"]), (have, end, text, GAME.used))
+end, text, log, st, _c = go(Way(), wr_use_alch=False)
+check((end, GAME.used) == ("SKIPPED", []) and "Alchemy normal and magic ones first" in text, (end, text))
+a.vars["wr_use_alch"].set(True)
+
+# ---- these are left alone ----
+for way, why in ((Way("Rare", SIX, extra="Unidentified"), "not identified"), (Way("Unique", SIX[:2], head="Odd Isle\n"), "unique")):
+    end, text, log, st, _c = go(way)
+    check((end, GAME.used, GAME.lefts) == ("SKIPPED", [], 0) and why in text, (why, end, text, GAME.used))
+gone = Way("Rare", SIX); gone.corrupted = True
+end, text, log, st, _c = go(gone)
+check((end, GAME.used) == ("SKIPPED", []) and "corrupted" in text, (end, text))
+
+# ---- a mod to avoid: nothing more is spent, and it stays uncorrupted ----
+picks(avoid=[COLD_GROUND])
+for adds, used in (([RES, COLD_GROUND, FIRE, COLD, LIFE], FULL[:1]), (SIX[:4] + [COLD_GROUND, LIFE], FULL[:2]), (SIX[:5] + [COLD_GROUND], FULL[:3]), (SIX, FULL)):
+    end, text, log, st, _c = go(Way(adds=adds))
+    check(GAME.used == used and (end == "DONE") == (used == FULL), (adds, end, text, GAME.used))
+    check(used == FULL or "Chilled Ground" in text and "uncorrupted" in text and st["vaal"] == st["good"] == 0, ("says which one, and that it can still be used", text, st))
+end, text, log, st, _c = go(Way("Rare", [COLD_GROUND] + SIX[:3], SIX[3:]))
+check(GAME.used == [], ("it had the mod already: not one orb", text, GAME.used))
+end, text, log, st, _c = go(Way("Magic", [COLD_GROUND]))
+check(GAME.used == FULL, ("the Alchemy takes a magic one's mods off", text, GAME.used))
+
+# ---- a goal: only what reaches it gets the Vaal Orb, and it is looked at with all 6 mods ----
+picks(want=[SIX[5]])
+end, text, log, st, _c = go(Way())
+check((end, GAME.used) == ("DONE", FULL), ("the last Exalted Orb brings it", end, text, GAME.used))
+end, text, log, st, _c = go(Way(adds=SIX[:5] + [COLD_GROUND]))
+check(GAME.used == FULL[:3] and st["vaal"] == 0 and "goal" in text, (end, text, GAME.used))
+picks(want=[RES])
+end, text, log, st, _c = go(Way())
+check(GAME.used == FULL, ("the goal is there after the Alchemy: filled up all the same", GAME.used))
+have = W.read("Rarity: Rare\n" + "\n".join(SIX))["totals"]["rarity"]
+for least, used in ((have, FULL), (have + 1, FULL[:3])):
+    picks(rarity=least)
+    end, text, log, st, _c = go(Way())
+    check(GAME.used == used, ("Item Rarity of at least", least, have, text, GAME.used))
+
+# ---- after the Vaal Orb it is read again ----
+picks(avoid=[COLD_GROUND])
+for vaal, good, words in ((None, 1, ""), ((1, SIX[::-1]), 1, "Tier 16"), ((-1, SIX[::-1]), 1, "Tier 14"), ((0, SIX + [COLD_GROUND]), 0, "Chilled Ground")):
+    end, text, log, st, _c = go(Way(vaal=vaal))
+    check((end, GAME.used, st["vaal"], st["good"]) == ("DONE", FULL, 1, good) and words in text, (vaal, end, text, st))
+
+# ---- a whole stash tab ----
+picks(avoid=[COLD_GROUND])
+done = Way("Rare", SIX); done.corrupted = True
+ways = [Way(), Way("Magic", [LIFE], vaal=(1, SIX)), Way(adds=[COLD_GROUND] + SIX), done, Way("Rare", SIX), Way(vaal=(0, [COLD_GROUND] * 1 + SIX)), Way(vaal=(-1, SIX))]
+end, text, log, st, cells = go(ways)
+check(cells == {0: "hit", 1: "hit", 2: "miss", 3: "skip", 4: "hit", 5: "miss", 6: "hit"}, cells)
+check((st["items"], st["good"], st["vaal"], st["alch"], st["exalt"], st["up"], st["down"], st["left"], st["spoiled"]) == (6, 4, 5, 5, 8, 1, 1, 1, 1), st)
+check(end == "DONE" and "5 waystones corrupted" in text and "1 went up a tier" in text and "1 went down" in text and "1 stays uncorrupted" in text
+      and "5 Alchemy, 8 Exalted, 5 Vaal" in text, text)
+check(not ways[2].corrupted and sum("Skipping: corrupted" in x for x in log) == 1, log)
+end, text, log, st, cells = go([Way(), Way(), Way()], wr_on_hit="Stop")
+check((GAME.used, st["items"]) == (FULL, 1), ("stops after the first one", GAME.used, text)); a.vars["wr_on_hit"].set("Keep going")
+
+# ---- missed clicks, empty stacks ----
+picks()
+for deaf in ({1}, {2, 3}, {4}, {1, 3, 5, 7}):
+    end, text, log, st, _c = go(Way(), deaf=deaf)
+    check((end, GAME.used, st["vaal"]) == ("DONE", FULL, 1), ("a missed click is made again, and counts once", deaf, end, text, GAME.used))
+for at, name, used in ((ALCH, "Orbs of Alchemy", []), (EX, "Exalted Orbs", FULL[:1]), (VAAL, "Vaal Orbs", FULL[:3])):
+    end, text, log, st, _c = go(Way(), stacks={at: 0})
+    check((end, GAME.used) == ("STOPPED", used) and f"Out of {name}" in text, (name, end, text, GAME.used))
+
+# ---- My regex: what it keeps out stops a waystone, the rest is looked at with all 6 mods ----
+a.vars["wr_goal"].set("regex"); a.rxg["wr"].mode_changed(); a.rxg["wr"].set_text('"!chilled ground"')
+for adds, used in (([COLD_GROUND] + SIX, FULL[:1]), (SIX, FULL)):
+    end, text, log, st, _c = go(Way(adds=adds)); check(GAME.used == used, (adds, text, GAME.used))
+a.rxg["wr"].set_text('"extra cold"')
+for adds, used in ((SIX[:3] + SIX[4:] + [COLD_GROUND], FULL[:3]), (SIX, FULL)):
+    end, text, log, st, _c = go(Way(adds=adds)); check(GAME.used == used, (adds, text, GAME.used))
+a.rx_sel["Waystones"] = {key(RES): "avoid"}; a.rxg["wr"].set_text("")
+end, text, log, st, _c = go(Way()); check(GAME.used == FULL, ("My regex is empty: the picked mods of the other choice don't count", text, GAME.used))
+a.vars["wr_goal"].set("stats"); a.rxg["wr"].mode_changed(); picks()
+
+# ---- dry run: nothing is clicked ----
+end, text, log, st, _c = go(Way(), dry_run=True)
+check((end, GAME.used, GAME.lefts, GAME.takes) == ("DRY RUN DONE", [], 0, 0), (end, text, GAME.used)); a.vars["dry_run"].set(False)
+
+# ---- with Chaos Orbs: an Orb of Alchemy works on a magic one, too (until 0.32.0 they were skipped) ----
+a.vars["wr_way"].set("Chaos"); a.vars["wr_chaos_x"].set(CHAOS[0]); a.vars["wr_chaos_y"].set(CHAOS[1]); picks(want=[COLD])
+end, text, log, st, _c = go(Way("Magic", [RES], adds=[RES, LIFE, FIRE, SIX[4]]))
+check((end, GAME.used) == ("DONE", ["Orb of Alchemy", "Chaos Orb"]), (end, text, GAME.used))
+end, text, log, st, _c = go(Way("Magic", [COLD]))
+check((end, GAME.used) == ("DONE", []), ("it has the mod: it stays as it is", end, text, GAME.used))
+end, text, log, st, _c = go(Way("Magic", [RES]), wr_use_alch=False)
+check((end, GAME.used) == ("SKIPPED", []) and "magic" in text and "Regal" not in text, (end, text))
+a.vars["wr_use_alch"].set(True)
+
+# ---- the page says what it will do ----
+a.vars["wr_way"].set("Vaal"); a._wr_mode_changed(); picks(); a._wr_show_goal()
+said = a.wr_goal_lbl.config.call_args.kwargs["text"] if hasattr(a.wr_goal_lbl.config, "call_args") else a.wr_goal_lbl.cget("text")
+check("every waystone" in said.lower(), said)
+a.vars["orb_prices"].set(json.dumps({"orb of alchemy": .001, "exalted orb": .004, "vaal orb": .012}))
+for when, note in (("0", ", old prices"), (str(m.time.time()), "")):
+    a.vars["prices_when"].set(when); a.vars["price_times"].set("{}")
+    check(a._wr_vaal_cost() == f"About 5.2 Exalted for a normal or magic one (estimate{note}): 1 Alchemy, 2 Exalted and 1 Vaal.", a._wr_vaal_cost())
+a.vars["orb_prices"].set(json.dumps({"exalted orb": .004, "vaal orb": .012}))
+check("price unknown" in a._wr_vaal_cost() and "About" not in a._wr_vaal_cost(), a._wr_vaal_cost())
+
+# ---- the card in the real window ----
+import importlib.machinery, subprocess, sys, tempfile
+m.time.sleep, m.threading.Thread = real_nap, real_thread
+sys.path.insert(0, HERE)
+import own_screen
+screen = own_screen.before("1300x1000")
+if not all(importlib.machinery.PathFinder.find_spec(n) for n in ("tkinter", "_tkinter")):     # the real one, not the stand-in above
+    print("WINDOWS NOT TESTED HERE: this computer has no tkinter")      # the same words as NO_WINDOWS in run_all.py, which lists it
+elif screen is not None:
+    for size in ("1", "1.5"):                                           # Safe doesn't have the page
+        r = subprocess.run(screen + [sys.executable, os.path.join(HERE, "window_wrvaal.py"), tempfile.mkdtemp()], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=300, env=dict(os.environ, POE2ROLLER_EDITION="full", TEXT_SIZE=size))
+        check(not r.returncode and "checks passed" in r.stdout, (size, (r.stdout + r.stderr)[-1500:]))
+print(f"smoke_wrvaal: {ok} checks OK")

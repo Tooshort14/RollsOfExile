@@ -459,7 +459,7 @@ for now, move in ((LEFT, lambda x, y, **k: go_to(x + 3000, y + 1000)), (SPOTS, g
 for key, page, name in (("orb", a._ready_check, "Chaos Orb"), ("item", a._ready_check, "Item"), ("ta_trans", a._ta_ready_check, "Transmutation"), ("ta_item", a._ta_ready_check, "Base"), ("wr_chaos", a._wr_ready_check, "Chaos"), ("wr_item", a._wr_ready_check, "Item")):
     x, y = SPOTS[key + "_x"], SPOTS[key + "_y"]; a.vars[key + "_x"].set(0); a.vars[key + "_y"].set(0)
     check(not page() and told_[-1][0] == "NO POSITIONS" and f"Set the {name} position with Pick first." in told_[-1][2], (key, told_[-1])); a.vars[key + "_x"].set(x); a.vars[key + "_y"].set(y)
-a.vars["wr_use_alch"].set(True); a.vars["wr_alch_x"].set(0); check(not a._wr_ready_check() and "Set the Alchemy position with Pick first, or take the tick off \"Alchemy normal ones first\"." in told_[-1][2], told_[-1]); a.vars["wr_use_alch"].set(False)
+a.vars["wr_use_alch"].set(True); a.vars["wr_alch_x"].set(0); check(not a._wr_ready_check() and "Set the Alchemy position with Pick first, or take the tick off \"Alchemy normal and magic ones first\"." in told_[-1][2], told_[-1]); a.vars["wr_use_alch"].set(False)
 a._set_status = status_; [a.vars[k].set(x) for k, x in modes.items()]
 
 # ---- a game in Korean: two real waystones (tests/real_korean.txt), one Chaos Orb turns the first into the second. Until 0.23.0 the first look stopped the run ("doesn't know this line")

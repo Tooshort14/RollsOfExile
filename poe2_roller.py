@@ -659,6 +659,7 @@ DEFAULTS = {
     "wr_table": "Waystones",         # Waystones. Until 0.30 also Tablet: they have a page of their own now
     "wr_mode": "stash",              # single, inventory, stash, quad
     "wr_item_x": 0, "wr_item_y": 0,
+    "wr_way": "Chaos",               # Chaos: until they fit. Vaal: fill to 6, then a Vaal Orb, no Chaos Orbs
     "wr_use_alch": True, "wr_use_exalt": False,
     "wr_max_chaos": 30, "wr_max_total": 400,
     "wr_on_hit": "Keep going",
@@ -708,7 +709,7 @@ DEFAULTS = {
     "craft_log": True,               # write every orb used to craft_rolls.csv / craft_runs.csv
 }
 
-for _k in ("alch", "chaos", "exalt"):
+for _k in ("alch", "chaos", "exalt", "vaal"):
     for _i in range(1, 5):
         _n = "" if _i == 1 else str(_i)
         DEFAULTS[f"wr_{_k}{_n}_x"] = 0
@@ -2418,7 +2419,8 @@ class App(tk.Tk):
         fr.grid(row=row, column=col, sticky="w")
         val = tk.Label(fr, text="0", bg=CARD, fg=TEXT, font=("Segoe UI Semibold", 15))
         val.pack(anchor="w")
-        ttk.Label(fr, text=label, style="Muted.TLabel").pack(anchor="w")
+        val.head = ttk.Label(fr, text=label, style="Muted.TLabel")
+        val.head.pack(anchor="w")
         return val
 
     def _pos_row(self, parent, row, label, xk, yk, tip):
@@ -8057,6 +8059,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         put("wr_chaos_x", "wr_chaos_y", "chaos orb")
         put("wr_exalt_x", "wr_exalt_y", "exalted orb")
         put("wr_alch_x", "wr_alch_y", "orb of alchemy")
+        put("wr_vaal_x", "wr_vaal_y", "vaal orb")
         done.append("Waystone roller orbs")
         self._tb_fill_currency(sw, sh, ui)
         done.append("Tablets orbs")
@@ -8097,7 +8100,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                     for c in range(cols):
                         pts.append((x1 + (x2 - x1) * c / (cols - 1), y1 + (y2 - y1) * r / (rows - 1), "", BLUE))
         for xk, yk, label in (("orb_x", "orb_y", "Chaos"), ("ta_trans_x", "ta_trans_y", "Transmute"),
-                              ("ta_aug_x", "ta_aug_y", "Augment"), ("wr_exalt_x", "wr_exalt_y", "Exalt"), ("wr_alch_x", "wr_alch_y", "Alchemy"),
+                              ("ta_aug_x", "ta_aug_y", "Augment"), ("wr_exalt_x", "wr_exalt_y", "Exalt"), ("wr_alch_x", "wr_alch_y", "Alchemy"), ("wr_vaal_x", "wr_vaal_y", "Vaal"),
                               *((f"bn_{key}_x", f"bn_{key}_y", f"Bench: {label.lower()}") for key, label, _t in self.BN_SPOTS)):
             x, y = self._num(xk), self._num(yk)
             if x or y:
@@ -11388,7 +11391,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
     # =====================================================================
     # Waystone roller tab
     # =====================================================================
-    WR_ORBS = (("alch", "Alchemy"), ("chaos", "Chaos"), ("exalt", "Exalted"))
+    WR_ORBS = (("alch", "Alchemy"), ("chaos", "Chaos"), ("exalt", "Exalted"), ("vaal", "Vaal"))
+    WR_WAYS = (("Chaos", "Roll with Chaos Orbs until they fit"), ("Vaal", "Fill to 6 modifiers, then Vaal"))
+    WR_ALCH = "Alchemy normal and magic ones first"
 
     def _build_wr_tab(self):
         root = self._tab("Waystone roller")
@@ -11397,7 +11402,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         root.rowconfigure(1, weight=1)
         head = tk.Frame(root, bg=BG)
         head.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 14))
-        self._head(head, "Waystone roller", "Roll waystones until they have the mods you want.")
+        self._head(head, "Waystone roller", "Roll waystones until they have the mods you want, or fill them up and corrupt them.")
         left = tk.Frame(root, bg=BG)
         left.grid(row=1, column=0, sticky="ns", padx=(0, 14))
 
@@ -11407,23 +11412,35 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             ttk.Radiobutton(f0, text=text, value=key, variable=self.vars["wr_mode"],
                             command=self._wr_mode_changed).grid(row=2 + i // 2, column=i % 2, sticky="w",
                                                                 padx=(0, 14), pady=(6 if i < 2 else 0, 0))
+        for i, (key, text) in enumerate(self.WR_WAYS):               # up here: it decides which orbs need a position
+            ttk.Radiobutton(f0, text=text, value=key, variable=self.vars["wr_way"], command=self._wr_mode_changed).grid(
+                row=4 + i, column=0, columnspan=2, sticky="w", pady=(0 if i else 12, 0))
 
         c1, self.wr_pos_frame = self._card(left, "SCREEN POSITIONS")
         c1.pack(fill="x", pady=(0, 12))
 
         c2, f2 = self._card(left, "ORBS AND LIMITS")
         c2.pack(fill="x", pady=(0, 12))
-        ck = ttk.Checkbutton(f2, text="Alchemy normal ones first", variable=self.vars["wr_use_alch"],
+        ck = ttk.Checkbutton(f2, text=self.WR_ALCH, variable=self.vars["wr_use_alch"], command=self._wr_mode_changed)
+        ck.grid(row=3, column=0, columnspan=7, sticky="w")
+        Tooltip(ck, "Makes a normal (white) or magic (blue) waystone rare first. A magic one loses the mods it has. Without this, they are skipped.")
+        f2.columnconfigure(2, weight=1)
+        self.wr_roll_box = tk.Frame(f2, bg=CARD)                     # only for rolling with Chaos Orbs
+        self.wr_roll_box.grid(row=4, column=0, columnspan=7, sticky="ew")
+        self.wr_roll_box.columnconfigure(2, weight=1)
+        ck = ttk.Checkbutton(self.wr_roll_box, text="Exalt to fill open slots", variable=self.vars["wr_use_exalt"],
                              command=self._wr_mode_changed)
-        ck.grid(row=1, column=0, columnspan=7, sticky="w")
-        Tooltip(ck, "Makes a normal (white) waystone rare before rolling. Without it, normal ones are skipped.")
-        ck = ttk.Checkbutton(f2, text="Exalt to fill open slots", variable=self.vars["wr_use_exalt"],
-                             command=self._wr_mode_changed)
-        ck.grid(row=2, column=0, columnspan=7, sticky="w")
+        ck.grid(row=0, column=0, columnspan=7, sticky="w")
         Tooltip(ck, "Before each Chaos Orb, adds mods with Exalted Orbs while a waystone has fewer than 6.")
-        self._spin_row(f2, 3, "Chaos per item", "wr_max_chaos", 1, 500, 5,
+        self._spin_row(self.wr_roll_box, 1, "Chaos per item", "wr_max_chaos", 1, 500, 5,
                        "Gives up on a waystone after this many Chaos Orbs and moves on.")
-        self._spin_row(f2, 4, "Chaos in total", "wr_max_total", 1, 5000, 10, "The run stops after this many.")
+        self._spin_row(self.wr_roll_box, 2, "Chaos in total", "wr_max_total", 1, 5000, 10, "The run stops after this many.")
+        self.wr_vaal_box = tk.Frame(f2, bg=CARD)                     # only for filling up and corrupting
+        self.wr_vaal_box.grid(row=4, column=0, columnspan=7, sticky="ew", pady=(6, 4))
+        self.wr_vaal_lbl = ttk.Label(self.wr_vaal_box, text="", style="Muted.TLabel", justify="left", wraplength=grown(300))
+        self.wr_vaal_lbl.pack(fill="x")
+        self._fit_wrap(self.wr_vaal_lbl)
+        self.vars["orb_prices"].trace_add("write", lambda *a: self._wr_vaal_note())
         ttk.Label(f2, text="When one is done").grid(row=5, column=0, sticky="w", pady=3)
         cb = ttk.Combobox(f2, textvariable=self.vars["wr_on_hit"], values=["Keep going", "Stop"], state="readonly",
                           width=11)
@@ -11471,7 +11488,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         b = ttk.Button(f4, text="Choose mods...", style="Accent.TButton", command=self._wr_edit_goal)
         b.grid(row=1, column=1, sticky="ne", padx=(12, 0))
         c4.bind("<Configure>", lambda e: self.wr_goal_lbl.config(
-            wraplength=max(200, e.width - 2 * c4.P - 32 - b.winfo_reqwidth() - 16)), add="+")
+            wraplength=max(120, e.width - 2 * c4.P - 32 - b.winfo_reqwidth() - 16)), add="+")
         Tooltip(b, "Opens the Search regex tab: the mods you want and avoid there are the goal here too.")
 
         self.wr_grid_card, gf = self._card(right, "ITEMS")
@@ -11481,9 +11498,27 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         v.update(self._status_card(right, 2, ("Items", "Done", "Chaos", "Alchemy"), "wr"))
         v.update(self._log_card(right, 3))
         self.views["wr"] = v
-        self.wr_stats = {"items": 0, "good": 0, "had": 0, "chaos": 0, "alch": 0, "exalt": 0}
+        self.wr_stats = dict(self.WR_STATS)
         self._wr_mode_changed(first=True)
-        self._wr_show_goal()
+
+    WR_STATS = dict.fromkeys(("items", "good", "had", "chaos", "alch", "exalt", "vaal", "up", "down", "left", "spoiled"), 0)
+
+    def _wr_vaal(self):
+        """Fill to 6, then Vaal: the page's other way, without Chaos Orbs."""
+        return self.vars["wr_way"].get() == "Vaal"
+
+    def _wr_vaal_cost(self):
+        """What one waystone takes this way, in Exalted Orbs."""
+        prices, need = self._g_prices(), (("orb of alchemy", 1), ("exalted orb", 2), ("vaal orb", 1))
+        orbs = "1 Alchemy, 2 Exalted and 1 Vaal"
+        if not all(prices.get(name) for name, _n in need):
+            return f"{orbs} for a normal or magic one (price unknown)."
+        each = sum(prices[name] * n for name, n in need) / prices["exalted orb"]
+        old = self._price_note("orb of alchemy", "exalted orb", "vaal orb")
+        return f"About {each:.1f} Exalted for a normal or magic one (estimate{', ' + old if old else ''}): {orbs}."
+
+    def _wr_vaal_note(self):
+        self.wr_vaal_lbl.config(text="No Chaos Orbs. One with a mod you avoid stays uncorrupted, for the 3 to 1 at the Forgemaster's Bench.\n" + self._wr_vaal_cost())
 
     def _wr_edit_goal(self):
         self.vars["rx_mode"].set(self.vars["wr_table"].get())
@@ -11507,7 +11542,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             if m:
                 lines.append("At least: " + ",  ".join(m))
         if not lines:
-            lines = ["No mods chosen yet: click \"Choose mods...\" and pick mods to want or avoid."]
+            lines = ["No mods chosen: every waystone gets its Vaal Orb. With \"Choose mods...\", the ones with a mod you avoid stay uncorrupted."
+                     if self._wr_vaal() else "No mods chosen yet: click \"Choose mods...\" and pick mods to want or avoid."]
         self.wr_goal_lbl.config(text="\n".join(lines))
         if "wr" in self.__dict__.get("rxg", {}):
             self.rxg["wr"].refresh()                      # waystones or tablets: the list goes by the other table
@@ -11517,6 +11553,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         return f"wr_{kind}{n}_x", f"wr_{kind}{n}_y"
 
     def _wr_used_orbs(self):
+        if self._wr_vaal():
+            return ["alch"] * bool(self.vars["wr_use_alch"].get()) + ["exalt", "vaal"]
         out = ["chaos"]
         if self.vars["wr_use_alch"].get():
             out.insert(0, "alch")
@@ -11551,6 +11589,13 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                           f"The centre of the bottom-right cell of your {name}.")
             self.wr_grid_card.grid()
             self.wr_grid.draw()
+        vaal = self._wr_vaal()
+        for box, on in ((self.wr_roll_box, not vaal), (self.wr_vaal_box, vaal)):
+            (box.grid if on else box.grid_remove)()
+        for lbl, text in zip(self._view("wr")["stats"][2:], ("Exalted", "Vaal") if vaal else ("Chaos", "Alchemy")):
+            lbl.head.config(text=text)
+        self._wr_vaal_note()
+        self._wr_show_goal()
         if not first:
             self._save_config(quiet=True)
 
@@ -11580,7 +11625,9 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             self._log(INPUT_ERROR, RED, kind="wr")
             return False
         want, avoid, _a, mins = self.rx_goal(self.vars["wr_table"].get())
-        if self.rxg["wr"].on():
+        if self._wr_vaal() and not (self.rxg["wr"].on() and self.rxg["wr"].text()):
+            pass                                            # without a goal every waystone goes through to the Vaal Orb
+        elif self.rxg["wr"].on():
             if not self._rx_ready("wr"):
                 return False
         elif not want and not avoid and not any(mins.values()):
@@ -11588,7 +11635,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             return False
         mode, names = self.vars["wr_mode"].get(), dict(self.WR_ORBS)
         orbs = [(names[k], 0, 0) for k in self._wr_used_orbs() if not self._wr_stacks(k)]
-        if self._not_picked(orbs + self._item_spots("wr"), "wr", ', or take the tick off "Alchemy normal ones first"' if ("Alchemy", 0, 0) in orbs else ""):
+        if self._not_picked(orbs + self._item_spots("wr"), "wr", f', or take the tick off "{self.WR_ALCH}"' if ("Alchemy", 0, 0) in orbs else ""):
             return False
         if mode != "single" and not self.wr_grid.selected(mode):
             self._set_status("NO CELLS", RED, "Choose the cells that hold items on the grid.", kind="wr")
@@ -11598,21 +11645,23 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
     def _wr_launch(self):
         table = self.vars["wr_table"].get()
         want, avoid, want_all, mins = self.rx_goal(table)
+        if self._wr_vaal() and self.rxg["wr"].on():         # My regex, and it is empty: not the mods picked under the other choice
+            want, avoid, want_all, mins = (), (), False, {}
         cfg = dict(self._waits(), **{k: self._num(k) for k in ("wr_max_chaos", "wr_max_total")})
-        cfg.update(mode=self.vars["wr_mode"].get(), cells=self._wr_cells_xy(), table=table,
+        cfg.update(mode=self.vars["wr_mode"].get(), cells=self._wr_cells_xy(), table=table, vaal=self._wr_vaal(),
                    stacks={k: self._wr_stacks(k) for k in self._wr_used_orbs()},
                    use_alch=bool(self.vars["wr_use_alch"].get()), use_exalt=bool(self.vars["wr_use_exalt"].get()),
                    stop_on_hit=self.vars["wr_on_hit"].get() == "Stop", dry_run=bool(self.vars["dry_run"].get()),
                    goal=self.rxg["wr"].goal() or (want, avoid, want_all, mins if table == "Waystones" else {}))
         self.stop_event.clear()
         self.pause_event.clear()
-        self.wr_stats = {"items": 0, "good": 0, "had": 0, "chaos": 0, "alch": 0, "exalt": 0}
+        self.wr_stats = dict(self.WR_STATS)
         self.run_started = time.time()
         self.wr_grid.clear_states()
         self._view("wr")["progress"].config(value=0)
         self._run_buttons(True)
-        self._log(f"Run started: {dict(TA_MODES)[cfg['mode']]}, {len(cfg['cells'])} cell(s), up to "
-                  f"{cfg['wr_max_chaos']} Chaos per item and {cfg['wr_max_total']} in total."
+        self._log(f"Run started: {dict(TA_MODES)[cfg['mode']]}, {len(cfg['cells'])} cell(s), "
+                  + ("filled to 6, then a Vaal Orb." if cfg["vaal"] else f"up to {cfg['wr_max_chaos']} Chaos per item and {cfg['wr_max_total']} in total.")
                   + ("  DRY RUN: no clicks." if cfg["dry_run"] else ""), ACCENT, kind="wr")
         if not cfg["dry_run"]:
             self.clog.enabled = bool(self.vars["craft_log"].get())
@@ -11625,18 +11674,21 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
     def _wr_update_stats(self):
         v = self._view("wr")
         st = self.wr_stats
-        for lbl, key in zip(v["stats"], ("items", "good", "chaos", "alch")):
+        vaal = self._wr_vaal()
+        for lbl, key in zip(v["stats"], ("items", "good") + (("exalt", "vaal") if vaal else ("chaos", "alch"))):
             lbl.config(text=str(st[key]))
         mx = max(1, self._num("wr_max_total", 1))
-        v["progress"].config(value=min(100, st["chaos"] * 100 / mx))
+        cells = 1 if self.vars["wr_mode"].get() == "single" else max(1, len(self.wr_grid.selected(self.vars["wr_mode"].get())))
+        v["progress"].config(value=min(100, st["items"] * 100 / cells if vaal else st["chaos"] * 100 / mx))
         if self.run_kind == "wr" and self._running() and not self.pause_event.is_set() and not self.stop_event.is_set():
             v["status_lbl"].config(text="ROLLING", fg=GREEN)
-            v["detail_lbl"].config(text=f"Item {st['items']}, {st['chaos']} of up to {mx} Chaos Orbs.")
+            v["detail_lbl"].config(text=f"Waystone {st['items']}: {st['alch']} Alchemy, {st['exalt']} Exalted and {st['vaal']} Vaal Orbs so far." if vaal
+                                   else f"Item {st['items']}, {st['chaos']} of up to {mx} Chaos Orbs.")
 
     def _wr_run(self, cfg):
         q = self.q
         self._orb_left, self._told_out = {}, set()
-        st = {"items": 0, "good": 0, "had": 0, "chaos": 0, "alch": 0, "exalt": 0}      # had: good before the first orb
+        st = dict(self.WR_STATS)            # had: good before the first orb. left, spoiled: no Vaal Orb; not good any more after it
         result = ("IDLE", MUTED, "Stopped.")
         W = self.mapmods[cfg["table"]]
         rx = cfg["goal"] if isinstance(cfg["goal"], RX.Goal) else None
@@ -11645,6 +11697,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         single, looked = cfg["mode"] == "single", False
         cls_word = "waystone" if cfg["table"] == "Waystones" else "tablet"
         full = sum(AX.mod_slots(cfg["table"]))             # 6 mods on a waystone, 4 on a tablet
+        vaal, last = cfg.get("vaal"), ""                   # last: what the last Vaal Orb did
         stacks = cfg["stacks"]
         idx = {k: 0 for k in stacks}
         names = dict(self.WR_ORBS)
@@ -11706,11 +11759,79 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 return f"{info['item_class'] or 'that item'} is not a {cls_word}"
             if rd["corrupted"]:
                 return "corrupted"
-            if rd["rarity"] == "magic":
+            if rd["rarity"] == "unique":
+                return "unique"
+            if rd["unidentified"]:
+                return "not identified"
+            if rd["rarity"] == "magic" and cls_word == "tablet":
                 return "magic (Chaos needs a rare one; Regal it first)"
-            if rd["rarity"] == "normal" and not cfg["use_alch"]:
-                return "normal (turn on \"Alchemy normal ones first\")"
+            if rd["rarity"] in ("normal", "magic") and not cfg["use_alch"]:
+                return f"{rd['rarity']} (turn on \"{self.WR_ALCH}\")"
             return None
+
+        def kept_out(text, rd):
+            """The mod on it that the player avoids, or ""."""
+            if rx:
+                return next((line for t, fits, line in rx.search.report(self._raw(text)) if t.neg and not fits), "") or ""
+            return next((self.map_text(W.by_key[k]) for k in avoid if k in rd["have"]), "")
+
+        def wants_it(text, rd):
+            """A magic one that already has what the player wants: an Orb of Alchemy would take it off."""
+            asks = any(not t.neg for t, _f, _l in rx.search.report(self._raw(text))) if rx else want or any(mins.values())
+            return bool(asks) and not vaal and good(text, rd)
+
+        def tier(text):
+            m = re.search(r"\(Tier (\d+)\)|^Waystone Tier: (\d+)", text, re.M)
+            return int(m.group(1) or m.group(2)) if m else 0
+
+        def corrupt(x, y, text, info, rd):
+            """Exalted Orbs up to 6 mods, then a Vaal Orb. Returns ("good", "spoiled": not good any more after the Vaal Orb, or "left": it got none;
+            what there is to say about it), or None when the run ends here (result says why). One with a mod to avoid gets nothing more: Chaos Orbs aren't worth it on a waystone (owner, 1 Jan 2027), and only an
+            uncorrupted one can still go into the 3 to 1."""
+            nonlocal result
+            exalts = 0
+            while True:
+                if self._wait_if_paused():
+                    text, info, rd = read(x, y)
+                    if not text:
+                        raise _Gone()
+                    why = refused_for(info, rd) or (rd["rarity"] != "rare" and not cfg["dry_run"] and "it isn't rare any more")
+                    if why:
+                        result = ("SKIPPED", RED, f"The item changed while the run was paused: {why}. Nothing more was used.")
+                        return None
+                bad = kept_out(text, rd)
+                if bad:
+                    return "left", f"it has a mod you avoid ({bad})"
+                if nmods(info, rd) >= full or cfg["dry_run"] and exalts:
+                    break
+                if exalts >= full:
+                    return "left", "the app can't count its modifiers"
+                got = use("exalt", x, y, text)
+                if got is None:
+                    result = ("STOPPED", ACCENT, "Out of Exalted Orbs. Check the Exalted Orb position(s).")
+                    return None
+                st["exalt"] += not cfg["dry_run"]
+                exalts += 1
+                text, info, rd = got
+                push()
+            if not good(text, rd) and not cfg["dry_run"]:
+                return "left", "it doesn't reach your goal"
+            was = tier(text)
+            got = use("vaal", x, y, text)
+            if got is None:
+                result = ("STOPPED", ACCENT, "Out of Vaal Orbs. Check the Vaal position(s).")
+                return None
+            if cfg["dry_run"]:
+                return "good", ""
+            st["vaal"] += 1
+            text, info, rd = got
+            now, bad = tier(text), kept_out(text, rd)
+            st["up"] += now > was
+            st["down"] += now < was
+            fits = good(text, rd)
+            say = [f"now Tier {now}"] * (now != was) + [f"it has a mod you avoid now ({bad})" if bad else "it doesn't reach your goal any more"] * (not fits)
+            st["good" if fits else "spoiled"] += 1
+            return "good" if fits else "spoiled", ", and ".join(say)
 
         def out_of_reach(text, rd):
             """Why no orb can bring this item to the goal, or "": the wanted mods don't roll on it. One that is on it counts as long as it's there."""
@@ -11731,7 +11852,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 if not single:
                     q.put(("wcell", r, c, "work"))
                 text, info, rd = read(x, y, quick=not single)
-                if text and not refused_for(info, rd) and not good(text, rd) and self._unsure(cfg, (x, y), text):
+                if text and not refused_for(info, rd) and (vaal or not good(text, rd)) and self._unsure(cfg, (x, y), text):
                     text, info, rd = read(x, y, sure=True)            # it would get orbs: then it has to be this one
                 if not text:
                     q.put(("wcell", r, c, "empty"))
@@ -11770,13 +11891,35 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 st["items"] += 1
                 spent = st["chaos"] + st["alch"] + st["exalt"]
                 where = "the item" if single else f"row {r + 1}, column {c + 1}"
-                if rd["rarity"] == "normal":
+                if rd["rarity"] == "normal" or rd["rarity"] == "magic" and not wants_it(text, rd):
                     got = use("alch", x, y, text)
                     if got is None:
                         result = ("STOPPED", ACCENT, "Out of Orbs of Alchemy. Check the Alchemy position(s).")
                         return
                     st["alch"] += not cfg["dry_run"]
                     text, info, rd = got
+                    push()
+                if vaal:
+                    got = corrupt(x, y, text, info, rd)
+                    if got is None:
+                        return
+                    how, say = got
+                    push()
+                    if how == "left":
+                        st["left"] += 1
+                        q.put(("log", f"No Vaal Orb at {where}: {say}.", MUTED))
+                    elif not cfg["dry_run"]:
+                        last = say
+                        q.put(("log", f"Vaal at {where}" + (f": {say}" if say else "") + ".", GREEN if how == "good" else RED))
+                    if not single:
+                        q.put(("wcell", r, c, "hit" if how == "good" else "miss"))
+                    push()
+                    if single and how == "left" and not cfg["dry_run"]:
+                        result = ("LEFT ALONE", ACCENT, f"{say[0].upper() + say[1:]}. It stays uncorrupted, so it can still go into a 3 to 1. " + self._wr_orbs_used(st))
+                        return
+                    if how != "left" and not cfg["dry_run"] and cfg["stop_on_hit"]:
+                        break
+                    continue
                 ok, gone = False, ""
                 here = 0
                 exalts = 0
@@ -11838,6 +11981,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 result = nothing
             elif cfg["dry_run"]:
                 result = ("DRY RUN DONE", ACCENT, "Positions and reading work. Nothing was clicked.")
+            elif vaal:
+                result = ("DONE", ACCENT, self._wr_vaal_end(st, last))
             else:
                 result = ("DONE", ACCENT, f"{st['good']} of {st['items']} item(s) have your mods "
                                           f"({st['chaos']} Chaos used).")
@@ -11858,6 +12003,25 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             self._waits_note(cfg)
             q.put(("wr_stats", dict(st)))
             q.put(("wr_done",) + result)
+
+    @staticmethod
+    def _wr_orbs_used(st):
+        used = ", ".join(f"{st[k]} {name}" for k, name in (("alch", "Alchemy"), ("exalt", "Exalted"), ("vaal", "Vaal")) if st[k])
+        return f"Used: {used}." if used else "Nothing was used."
+
+    def _wr_vaal_end(self, st, say=""):
+        """How a run with Vaal Orbs ended. say: what the only one of them became."""
+        n, out = st["vaal"], []
+        out.append(f"{n or 'No'} waystone{'s' * (n != 1)} corrupted" + (f": {say}." if n == 1 and say else "."))
+        if n > 1:
+            tiers = [f"{st[k]} went {w}" for k, w in (("up", "up a tier"), ("down", "down a tier")) if st[k]]
+            out += [", ".join(tiers) + "."] * bool(tiers)
+            if st["spoiled"]:
+                out.append(f"{st['spoiled']} of them {'has' if st['spoiled'] == 1 else 'have'} a mod you avoid now, or {'misses' if st['spoiled'] == 1 else 'miss'} your goal.")
+        if st["left"]:
+            one = st["left"] == 1
+            out.append(f"{st['left']} {'stays' if one else 'stay'} uncorrupted: a mod you avoid, or short of your goal. {'It' if one else 'They'} can still go into a 3 to 1.")
+        return " ".join(out + [self._wr_orbs_used(st)])
 
     def wr_test_positions(self):
         if self._no_input():
@@ -22033,7 +22197,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                     secs = int(time.time() - (self.run_started or time.time()))
                     st = self.wr_stats
                     self._log(f"{label}: {detail}  ({st['items']} item(s), {st['good']} done, {st['chaos']} Chaos, "
-                              f"{st['alch']} Alchemy, {st['exalt']} Exalted, {secs // 60}m {secs % 60}s)",
+                              f"{st['alch']} Alchemy, {st['exalt']} Exalted, " + f"{st['vaal']} Vaal, " * bool(st["vaal"]) + f"{secs // 60}m {secs % 60}s)",
                               GREEN if st["good"] else color)
                     self._alert("Waystone roller", label, detail, st["good"])
                     self.clog.end_run(label, st["good"] - st.get("had", 0))

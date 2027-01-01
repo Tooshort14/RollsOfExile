@@ -42,7 +42,7 @@ The style guide is the look to keep: colours, fonts, buttons, layout and wording
     limit (default 250). Snippets are at least 4 letters, never across a number, and avoid common tooltip lines.
   - **Waystone roller**: goal = the Search regex tab's choices for Waystones (Tablets have a page of their own since 0.31.0). One item / inventory /
     stash / quad (own cell grid, shared corner positions), Alchemy, Chaos and optional Exalted stacks (4 each in
-    stash modes). Skips corrupted, magic, wrong item types; gives up on an item after N Chaos; total cap.
+    stash modes). Skips corrupted, unique, unidentified, wrong item types; gives up on an item after N Chaos; total cap.
     Header label names ("Item Rarity: +X%" etc.) are inferred: confirm with a real Ctrl+Alt+C waystone copy.
   - **Item check**: F6 copies the hovered item (no click) and shows each mod's tier (T# of N on that base),
     prefix/suffix, fractured/desecrated, open slots; optional popup at the mouse. "Read clipboard" too.
@@ -1716,3 +1716,13 @@ unique. Tests: smoke_checks (real engine, made-up characters from tests/made_bui
 - **Time:** a goal of 100 orbs takes .1 s, one of 4,500 about three seconds (1.2 million simulated orbs, about 6% off either way).
 - **Not tried in the game.** Full only: Safe doesn't show the page.
 
+**Waystone roller: "Fill to 6 modifiers, then Vaal"** (1 Jan 2027, a player asked for Alchemy, Exalted, Vaal on a whole tab; the owner on rolling a bad mod away first: "Hell no don't waste chaos on maps"; not released).
+`App._wr_run` (`corrupt`, `kept_out`, `wants_it`), `_wr_vaal_end`, setting `wr_way` ("Chaos" as before, "Vaal"), positions `wr_vaal_x` and so on, tests/smoke_wrvaal.py and window_wrvaal.py.
+
+- **For each waystone:** Orb of Alchemy on a normal or magic one, Exalted Orbs up to 6, looked at after each, then a Vaal Orb. Never a Chaos Orb. One with a mod to avoid gets nothing more the moment it has it, and stays uncorrupted:
+  a corrupted one can't go into the 3 to 1. Wanted mods, minimums and My regex are looked at with all 6 on it. No goal at all: every one gets its Vaal Orb, and Start doesn't ask for a goal.
+- **After the Vaal Orb** it is read again: the log says the new tier, or the mod to avoid it has now. The end counts tiers up and down, spoiled ones, and the ones left uncorrupted.
+- **Magic waystones** got skipped with "Regal it first". An Orb of Alchemy takes them, so both ways use it now (with the tick). Rolling with Chaos Orbs leaves a magic one alone that already has the wanted mod.
+- **Unique and unidentified ones** are skipped in both ways. Before, three missed orbs ended the run there.
+- **The Stash scanner isn't needed for it:** the page goes through a stash tab or quad tab itself. The waystone stash tab of the game isn't a grid the app knows.
+- **Not tried in the game.** Not known: whether a waystone's text after a Vaal Orb has anything the reader doesn't know (more than 6 mods, all of them prefixes).

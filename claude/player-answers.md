@@ -28,7 +28,7 @@ The app gets around these by itself: another program that took Ctrl+Alt+C (since
 *Lines 262, 2926, 6528, 9701; notes "Full cells that look empty". Not tried in the game.*
 
 ### 3. "NO POSITIONS, but I did set them"
-- **Waystone roller:** "Alchemy normal ones first" is on from the start and needs a position of its own. **Fill all positions** leaves that one out up to 0.24.0 (0.24.1 fills it, too). **Pick** it (Alchemy, or Alchemy 1), or take the tick off.
+- **Waystone roller:** "Alchemy normal and magic ones first" ("Alchemy normal ones first" up to 0.32.0) is on from the start and needs a position of its own. **Fill all positions** leaves that one out up to 0.24.0 (0.24.1 fills it, too). **Pick** it (Alchemy, or Alchemy 1), or take the tick off.
 - **The game is on a second screen left of the main one, or above it:** positions there are below 0, and the app takes that for "not set". In Windows: Settings > System > Display, click the
   game's screen, tick **Make this my main display**, then **Pick** again.
 
