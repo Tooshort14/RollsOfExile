@@ -25,7 +25,6 @@ import poe2_upgrades as UG
 from poe2_affixes import template
 
 LEVEL = "to level of all"
-MOST_LEVELS = 20                    # what a gem can be raised to with uncut gems
 JEWELS = ("Ruby", "Emerald", "Sapphire", "Diamond")
 CAMPAIGN = 65                       # Path of Building counts all of the campaign's passive points from this level on
 JEWEL_SIDES = 2                     # a rare jewel: two prefixes and two suffixes
@@ -200,7 +199,7 @@ def level_sources(ask, worn, pool, names, level, corrupted=lambda cls, base: [],
     sockets = {x["slot"]: x for x in ask("sockets", {})["items"]}
     runes = [(slot, r["name"], *got, r.get("limit")) for slot, x in sockets.items() for r in x["can"] for l in r["lines"] for got in [_levels(l)] if got and r["level"] <= level]
     enchants = [(slot, *got) for slot in places for l in corrupted(of[worn[slot]["base"]], worn[slot]["base"]) for got in [_levels(l)] if got]
-    made = [(slot, name, *got, groups, text) for slot in places for name, line, groups, text in crafted_levels(essences, of[worn[slot]["base"]]) for got in [_levels(line)] if got]
+    made = [(slot, name, *got, groups, text) for slot in places if not worn[slot].get("corrupted") and worn[slot].get("rarity") not in ("UNIQUE", "RELIC") for name, line, groups, text in crafted_levels(essences, of[worn[slot]["base"]]) for got in [_levels(line)] if got]
     kinds = sorted({t for _s, _n, _l, t, *_ in made} | {t for some in found.values() for x in some.values() for _n, t, *_ in x} | {t for *_x, t, _limit in runes} | {t for *_x, t in enchants} | {_levels(l)[1] for w in worn.values() for l in w.get("lines") or [] if _levels(l)})
     out = {"level": None, "gem": None, "left": None, "one": (None, None), "rows": [], "counts": []}
     if not places or not kinds:
@@ -260,8 +259,9 @@ def level_sources(ask, worn, pool, names, level, corrupted=lambda cls, base: [],
                 rows.append({"kind": "quality", "slot": slot, "what": f"{step['catalyst']}: +{step['from']:g} becomes +{step['to']:g} at {step['quality']}% quality", "lines": [], "has": 0, "more": step["to"] - step["from"],
                              "quality": step["quality"], "now_quality": q.get("quality") or 0, "price": step["catalyst"]})
                 break
-    if out["gem"] and out["gem"] < MOST_LEVELS:
-        rows.append({"kind": "gem", "slot": "", "what": f"Your gem is level {out['gem']}: raise it to {MOST_LEVELS}", "lines": [], "has": out["gem"], "more": MOST_LEVELS - out["gem"], "price": f"Uncut Skill Gem (Level {MOST_LEVELS})"})
+    can = about.get("can") or 0                                         # what his character can use now: a higher gem would lie in the stash
+    if out["gem"] and out["gem"] < can:
+        rows.append({"kind": "gem", "slot": "", "what": f"Your gem is level {out['gem']}: raise it to {can}", "lines": [], "has": out["gem"], "more": can - out["gem"], "price": f"Uncut Skill Gem (Level {can})", "later": about.get("later")})
     steps = sorted({row["more"] for row in rows} | {1})
     tell("Working out what the levels bring...")
     got = ask("plus", {"slot": places[0], "lines": [write(counts[0], n) for n in steps]})["each"]

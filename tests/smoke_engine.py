@@ -197,9 +197,23 @@ check(EN.best_skill({"main": 1, "skills": [one(1, 0), one(2, 5), one(3, 9)]})["l
 check(EN.best_skill({"main": 2, "skills": [one(1, 9000), one(2, 100)]}) is None, "not the first one on the list: somebody picked it")
 check(EN.best_skill({"main": 1, "skills": [one(1, 49), one(2, 3780, cond=True), one(3, 90)]}) is None and EN.best_skill({"main": 1, "skills": [one(1, 49), one(2, 3780, cond=True), one(3, 900)]})["label"] == "S3", "one that needs corpses or a full charge: its number is out of reach")
 check(EN.best_skill({"main": 1, "skills": [one(1, 49, key="MinionDPS"), one(2, 900)]}) is None, "a minion's damage can be that of one of many")
+# its main one is switched off or unknown to Path of Building: it isn't on the list, and another one counts in any case. The weapon's own basic attack only when nothing else has damage
+basic = lambda i, d: dict(one(i, d), basic=True)
+check([(EN.best_skill({"main": 1, "skills": x}) or {}).get("label") for x in ([one(2, 5), one(3, 9)], [one(2, 5)], [one(2, 5, True)], [one(2, 0)], [basic(3, 7)], [one(2, 5), basic(3, 90)])] == ["S3", "S2", "S2", "S2", "S3", "S2"], "the main one isn't on the list")
+check([(EN.best_skill({"main": 1, "skills": x}) or {}).get("label") for x in ([one(1, 0), one(2, 5), basic(3, 90)], [one(1, 7), basic(2, 900)], [one(1, 0), basic(2, 90)], [one(1, 0), one(2, 50, cond=True), basic(3, 90)])] == ["S2", None, "S2", None], "nobody plays the basic attack")
 # for real: Spark as the first skill, with skills of which Path of Building shows a number that nobody reaches
 GEM = lambda name, id_: TWO[i:j].replace('set1="false"', 'set1="true"').replace('nameSpec="Spark"', f'nameSpec="{name}"').replace(re.search(r'skillId="([^"]+)"', TWO[i:j]).group(0), f'skillId="{id_}"').replace(re.search(r'gemId="([^"]+)"', TWO[i:j]).group(0), "")
 loaded(BOTH[:j] + GEM("Detonate Dead", "DetonateDeadPlayer") + BOTH[j:], {}); all_, err = ask(e.ask, "skills", {}); dead = next(x for x in all_["skills"] if x["label"].startswith("Detonate Dead")); check(dead["cond"] and not all_["skills"][0]["cond"], [(x["label"], x["cond"], EN.damage(x["now"])) for x in all_["skills"]])
+# for real: the main one switched off, unknown to Path of Building, or only a support gem; and a bow's own Bow Shot, which has the most damage of all here
+import made_builds as MB
+OFF = BOTH[:i] + BOTH[i:].replace('<Skill enabled="true"', '<Skill enabled="false"', 1); ODD = BOTH[:i] + BOTH[i:].replace('nameSpec="Spark"', 'nameSpec="Nobody Knows"', 1).replace('skillId="SparkPlayer"', 'skillId="NobodyPlayer"', 1).replace('gemId="Metadata/Items/Gems/SkillGemSpark"', 'gemId="Metadata/Items/Gems/SkillGemNobody"', 1).replace('variantId="Spark"', 'variantId="Nobody"', 1)
+for xml in (OFF, ODD, MB.build(MB.group(MB.DOOM), MB.group(MB.SPARK_GEM))):
+    low, item = weak_(xml); check(low["main"] == 1 and low.get("picked") and low["picked"]["label"] == "Spark" and low["picked"]["instead"] == {"label": "", "damage": 0} and item["now"] == low["picked"]["now"] and EN.damage(item["now"]) > 0, ("the main one isn't on the list", low.get("picked")))
+ROD = [MB.gem(*x) for x in (("Barrage", "SkillGemBarrage", "BarragePlayer"), ("Lightning Rod", "SkillGemLightningRod", "LightningRodPlayer"))]; ROD[1] = ROD[1].replace("Items/Gems/", "Items/Gem/")          # the game has it in another folder
+BOW = lambda *gems: U.wear(MB.build(*[MB.group(g) for g in gems], custom=("+250 to Dexterity",)), "Weapon 1", MB.item("Warden Bow", "120% increased Physical Damage"))
+low, _item = weak_(BOW(*ROD)); all_, err = ask(e.ask, "skills", {}); d = {x["label"]: (EN.damage(x["now"]), bool(x.get("basic"))) for x in all_["skills"]}
+check(d["Bow Shot"][0] > d["Lightning Rod"][0] > 0 == d["Barrage"][0] and [d[x][1] for x in ("Bow Shot", "Lightning Rod", "Barrage")] == [True, False, False] and low["picked"]["label"] == "Lightning Rod", (d, low.get("picked")))
+low, _item = weak_(BOW(ROD[0])); check(low["picked"]["label"] == "Bow Shot", ("nothing else has damage", low.get("picked")))
 # the guide is an import, too: its strong skill, and only when it's asked for
 loaded(OLD); g_, err = ask(lambda x, then: e.look(x, then, {}, "", ["Spark (2)", "Spark"], far=True), WEAK); h_, err2 = ask(lambda x, then: e.look(x, then, {}, "", ["Spark (2)", "Spark"]), WEAK)
 check(not err and not err2 and g_["label"] == "Spark (2)" and h_["label"] == "Spark" and EN.damage(g_["now"]) > EN.FAR * EN.damage(h_["now"]), (err, err2, g_ and g_["label"], h_ and h_["label"]))

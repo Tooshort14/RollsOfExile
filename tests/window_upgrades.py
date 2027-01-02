@@ -90,6 +90,14 @@ if AGAIN:                                                          # the app was
     # he only imported half of it: the passives, not the gear
     bare = EN.tree(OWN); [bare.find("Items").remove(x) for x in list(bare.find("Items"))]; a._up_mine(BD.encode(EN.ET.tostring(bare, encoding="unicode")))
     check(done() and "There is no gear in it" in a.up_status.cget("text") and "Items and Skills" in a.up_status.cget("text") and "Nothing here" not in a.up_status.cget("text"), a.up_status.cget("text"))
+    # no skill in it, or nothing but the passives: it says so and doesn't wait for ever. Its main skill switched off: another one counts, and it says which
+    part = OWN.index(">", OWN.index("<SkillSet id=")) + 1, OWN.index("</SkillSet>"); none = lambda x: x[:part[0]] + x[part[1]:]; failed = lambda: not done() and a.up_state == "failed"
+    a._up_mine(BD.encode(none(OWN))); check(failed() and "finds no skill in this file" in a.up_status.cget("text") and not a.up_card.winfo_ismapped(), (a.up_state, a.up_status.cget("text")))
+    a._up_set_weight("survivability"); check(failed() and "finds no skill" in a.up_status.cget("text"), (a.up_state, a.up_status.cget("text"))); a._up_set_weight("both")
+    bare = EN.tree(none(OWN)); [bare.find("Items").remove(x) for x in list(bare.find("Items"))]; a._up_mine(BD.encode(EN.ET.tostring(bare, encoding="unicode"))); check(failed() and "There is no gear in it" in a.up_status.cget("text"), (a.up_state, a.up_status.cget("text")))
+    v["up_goals"].set(json.dumps({"Fire": 82, "spare": 30})); one = OWN[part[0]:part[1]]; a._up_mine(BD.encode(OWN[:part[0]] + one.replace('<Skill enabled="true"', '<Skill enabled="false"') + one + OWN[part[1]:]))
+    check(done() and a.en_label == "Spark" and "Counted for Spark (" in a.en_which.cget("text") and "is switched off, or Path of Building doesn't know it" in a.en_which.cget("text"), (a.en_label, a.en_which.cget("text")))
+    check(until(lambda: "sets" in a.ck_notes, 30) and "You are short of" in a.up_spirit_note.cget("text") and "Runes" not in a.up_spirit_note.cget("text"), ("nothing he wears has a socket", a.up_spirit_note.cget("text"))); v["up_goals"].set("{}")
     a._up_mine(v["build_code"].get()); check(done() and not a._own_got(), "a pasted code")
     # a guide from a file has gear but no numbers
     st = a._up_stage(); st.code = ""; a._up_changed(); check(done() and a.up_guide is None and a.up_rows["Ring 1"]["guide"]["name"] == "Guide Loop", a.up_state)

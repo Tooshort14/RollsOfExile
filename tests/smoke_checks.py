@@ -90,6 +90,7 @@ r, err = wait(lambda x, then: e.load(x, then, BD.Build(x).stats, rewards=["Voran
 BOTH = U.wear(U.wear(MB.build(MB.group(MB.SPARK_GEM)), "Weapon 1", MB.item("Withered Wand", "120% increased Spell Damage")), "Weapon 1 Swap", MB.item("Withered Wand", "10% increased Spell Damage"))
 loaded(BOTH); before = ask("slots", {})["now"]; r = ask("sets", {})["sets"]; check([x["set"] for x in r] == [1, 2] and "less from set 2" in C.sets_note(r, "Spark"), [(x["set"], EN.damage(x["now"])) for x in r])
 check(ask("slots", {})["now"] == before, "afterwards everything is as it was"); loaded(BOTH.replace('set2="true"', 'set2="false"').replace('set3="true"', 'set3="false"')); check(ask("sets", {})["sets"] == [], "only for one set: nothing to say")
+loaded(U.wear(MB.build(MB.group(MB.SPARK_GEM)), "Weapon 1", MB.item("Withered Wand", "120% increased Spell Damage"))); check([x["set"] for x in ask("sets", {})["sets"]] == [1], "nothing is worn in the other set: nobody casts from it")
 r = ask("points", {}); check(r["free"] == 113 and r["used"] == [0, 0], r)
 AURA = MB.gem("Archmage", "SkillGemArchmage", "ArchmagePlayer"); SP = ("+100 to Spirit",)
 loaded(MB.build(MB.group(MB.SPARK_GEM), MB.group(AURA), custom=SP)); on = ask("spirit", {}); check(len(on["on"]) == 1 and on["on"][0]["spirit"] > 0 and on["off"] == [] and on["free"] == on["total"] - on["on"][0]["spirit"], on)
@@ -113,6 +114,13 @@ import poe2_guide as G
 ESS = G.load_essences(); al = [x for x in C.crafted_levels(ESS, "Wands") if x[0] == "Celestial Alloy"]; check(al and al[0][1] == "+1 to Level of all Spell Skills" and "maximum Mana, +1" in al[0][3], al)
 r = loaded(U.wear(HIM, "Weapon 1", MB.item("Attuned Wand", "+4 to Level of all Fire Spell Skills"))); L = C.level_sources(ask, slots(), P.data, X.names, 90, lambda c, b: ["+1 to Level of all Cold Spell Skills"] if c == "Wands" else [], essences=ESS)
 got = {x["kind"]: x for x in L["rows"] if x["slot"] == "Weapon 1"}; check({"crafted", "corrupted"} <= set(got) and got["crafted"]["price"] == "Celestial Alloy" and got["crafted"]["more"] == 1 and not any("Sorcery" in str(x.get("price")) for x in L["rows"]), {k: v["what"] for k, v in got.items()})
+# nothing can be crafted onto a corrupted or a unique one
+for odd in (MB.item("Attuned Wand", "+4 to Level of all Fire Spell Skills") + "\nCorrupted", MB.item("Attuned Wand", "+4 to Level of all Fire Spell Skills").replace("RARE", "UNIQUE")):
+    loaded(U.wear(HIM, "Weapon 1", odd)); S = slots(); L = C.level_sources(ask, S, P.data, X.names, 90, essences=ESS); check(S["Weapon 1"]["corrupted"] == ("Corrupted" in odd) and L["rows"] and not any(x["kind"] == "crafted" and x["slot"] == "Weapon 1" for x in L["rows"]), (S["Weapon 1"], [(x["kind"], x["what"]) for x in L["rows"]]))
+# a gem only goes as high as his character can use it
+def gem_(level, gem): loaded(U.wear(MB.build(MB.group(MB.gem("Spark", "SkillGemSpark", "SparkPlayer", gem)), level=level), "Weapon 1", MB.item("Withered Wand", "+1 to Level of all Spell Skills"))); return [(x["what"], x["more"], x["price"], x["later"]) for x in C.level_sources(ask, slots(), P.data, X.names, level)["rows"] if x["kind"] == "gem"]
+check(gem_(90, 18) == [("Your gem is level 18: raise it to 20", 2, "Uncut Skill Gem (Level 20)", None)], gem_(90, 18))
+got = gem_(20, 1); can = ask("level", {})["can"]; check(1 < can < 10 and got == [(f"Your gem is level 1: raise it to {can}", can - 1, f"Uncut Skill Gem (Level {can})", got[0][3])] and got[0][3][0] == can + 1 and 20 < got[0][3][1] < 40 and gem_(20, can) == [], (can, got))
 # a rune with a level that is in the item already isn't a level to get, and another one in its place only counts for what it adds
 RUNE = "Hedgewitch Assandra's Rune of Wisdom"; wand_ = lambda *r: loaded(U.wear(HIM, "Weapon 1", MB.item("Attuned Wand", "+4 to Level of all Fire Spell Skills", *(["{enchant}{rune}+1 to Level of all Spell Skills"] if RUNE in r else []), runes=r)))
 some = lambda: [x for x in C.level_sources(ask, slots(), P.data, X.names, 90, essences=ESS)["rows"] if x["kind"] == "rune" and x["slot"] == "Weapon 1"]

@@ -1762,6 +1762,8 @@ for all other items.
   So the page looked for bows for the wrong skill, and for the wrong bow: weapon set 2.
 - **Now:** nobody picked a skill and another one has more than 3 times the damage (`FAR`): that one counts, and the page says so in orange with both numbers. His own pick always wins, and so does the guide's skill when he has it
   (but not when that is the small one). Hits aren't compared with damage a second. Nothing is written to `build_skill`.
+- **The main one isn't there** (switched off, unknown to Path of Building, only a support gem): another one counts in any case, and the page says so. A weapon's own basic attack without support gems ("Bow Shot", `basic`)
+  only counts when nothing else has damage. A file without any skill: a message (`UP_NO_SKILL`), until then the page waited for ever.
 - **Costs nothing:** it needs every skill's damage (3.6 s for 11 skills), and the list on the page needs the same: worked out once for a build (`every`).
 - **On his build, on the real site (by hand, in the browser):** his bow does 257 physical DPS. With Ice Shot and up to 50 Divine the search finds +63% for 40 Divine, +64% for 44, and +50% for 5. Bows with "+2 to Level of all Attack
   Skills" beat ones with 50 more DPS: the engine sees it, the question doesn't ask for it. Asking for it, or sorting by all DPS instead of physical, brought 4 points more at most: left as it is.
