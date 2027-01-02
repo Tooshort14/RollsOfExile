@@ -779,6 +779,7 @@ const problems = {
   none: 'No Temple Console found on the screen. Open it in the game, so that the whole board can be seen, and press the key again.',
   small: 'The picture is too small to read.',
   unclear: 'Too many tiles are hard to read. Close tooltips and windows over the board and try again. HDR can also be the reason.',
+  covered: 'Something lies over the board, or a part of it is cut off. Show the whole console, move the mouse beside it and press the key again.',
   cropped: 'The card list is cut off. Show the whole Temple Console.',
   odd: 'This doesn’t fit your temple. Show the whole console and press the key again.',
   console: 'The Architect isn’t connected on your board. Check the board, then press the key again.',
@@ -791,6 +792,8 @@ function received(result) {
     if (!result.board) return problem(result.width < 700 ? 'small' : 'none')
     if (result.hand?.partial) return problem('cropped')
     if (result.uncertain.length > 15) return problem(result.width < 700 ? 'small' : 'unclear')
+    // the first picture: nothing is known yet that could fill a gap, and a covered tile would count as an empty one
+    if (!state.board.some((c, i) => c && i !== 76) && state.board.some((_, i) => !(i in result.board) && !result.uncertain.includes(i))) return problem('covered')
   }
   if (result.inventory?.partial) result.inventory = null
   reading = { result, print: printOf(picture(result)) }
@@ -804,7 +807,9 @@ const picture = (r, print) => ({ ...r, hand: r.hand?.items ?? null, inventory: r
 function story() {
   const { result, print } = reading
   if (more.money) aim()
-  const told = understand(state, state.phase === 'review' && !state.encounter && !state.run ? plan : state.encounter?.review ? planEncounter(state) : plan, picture(result, print))
+  const e0 = state.encounter // "I defeated the Architect" was clicked before the picture: an empty console, the picture is this one and not the next visit
+  const from = e0 && !e0.cards.length && !e0.tiles.length ? { ...state, encounter: null } : state
+  const told = understand(from, state.phase === 'review' && !state.encounter && !state.run ? plan : state.encounter?.review ? planEncounter(state) : plan, picture(result, print))
   if (told?.ask) return question(told.ask[0], told.ask.length)
   if (!told) return problem(result.rewards ? (state.consoleUsed ? 'used' : 'console') : result.board ? 'odd' : 'cropped')
   brush = null
@@ -818,7 +823,7 @@ function story() {
   reading = null
 }
 // Temple Solver's own notes speak of pasting a screenshot; here the player presses a key.
-const ours = (note) => note.replace('then paste your next cards', 'then press the key with your next cards').replace('Paste your new cards next', 'Press the key with your new cards next').replaceAll('screenshot', 'picture')
+const ours = (note) => note.replace('then paste your next cards', 'then press the key with your next cards').replace('Paste your new cards next', 'Press the key with your new cards next').replace('paste again without the tooltip', 'press the key again without the tooltip').replaceAll('screenshot', 'picture')
 function askSpot(words, blocks) { // about a spot of a picture: the window shows what was read so far
   ask(words, blocks)
   dialog.spot = true

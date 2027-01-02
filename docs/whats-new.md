@@ -15,6 +15,7 @@
 
 **Waystone roller** (Full)
 - **No more Chaos Orbs:** tick what it may use: Alchemy, Exalted Orbs up to 6 modifiers, a Vaal Orb. A waystone with a modifier you avoid gets no more orbs.
+- **The right orb:** it looks what lies at an orb's place before it uses it. Before, a Vaal Orb in the wrong place was used, too. Same on Transmute & Augment.
 - **Price them:** which waystones of a tab are worth selling, for about how much, and where they are.
 
 **Chaos spam** (Full)

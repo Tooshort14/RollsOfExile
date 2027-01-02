@@ -78,6 +78,12 @@ def planner():
     nothing = p.see(640, 400, b"\x20\x20\x20\xff" * (640 * 400))
     check(nothing["phase"] == "setup" and nothing["heard"]["tone"] == "bad", nothing["heard"])
 
+    # something over the board on the first picture: a covered tile isn't an empty one (a card was told to go on a taken tile)
+    over = bytearray(px); bar = lambda y, x0, x1, c: over.__setitem__(slice((y * w + x0) * 4, (y * w + x1) * 4), bytes((*c, 255)) * (x1 - x0))
+    for y in range(h * 45 // 100, h * 66 // 100):                                  # like the game's tooltip: nearly black, with an edge and lines of text
+        bar(y, w * 30 // 100, w * 52 // 100, (70, 66, 58)); k = y - h * 45 // 100; bar(y, w * 30 // 100 + 1, w * 52 // 100 - 1, (150, 145, 130) if 20 < k < 80 and k % 19 < 4 else (8, 8, 9))
+    p.load(""); tip = p.see(w, h, bytes(over)); check(tip["phase"] == "setup" and tip["heard"] and "lies over the board" in tip["heard"]["note"] and tip["heard"]["tone"] == "bad", (tip["heard"], tip["blocks"][:2])); p.load("")
+
     # ---- one turn, from picture to picture
     page = p.see(w, h, px)
     check(page["phase"] == "review" and page["heard"]["note"].startswith("Read 7 tiles and 6 cards") and page["heard"]["undo"] and page["scale"] == 1.0 and page["geometry"]["dx"] > 30, page["heard"])
@@ -101,6 +107,11 @@ def planner():
     check({tile(i): c["id"] for i, c in enumerate(asks["board"]) if "id" in c} == ROAD and asks["status"] == "3 rooms read so far" and not asks["views"], "the tiles it has read, while it asks")
     asks = p.act("seen:path"); check("seenPath:7" in acts(asks), acts(asks)); told = p.act("seenPath:7")
     check(told["phase"] == "review" and "6 cards" in told["heard"]["note"], told["heard"])
+
+    # ---- the Architect is down: first the button, then the key on his console. That picture is this visit, not the next turn
+    way = {**{f"E{n}": "path" for n in range(4, 10)}, "F4": "path", "G4": "architect"}; p.load(""); p.see(*console(way, ("smithy", "golem", "garrison", "armoury", "generator", "vault")))
+    ran = p.act("confirm"); his = p.act("trigger:console"); check(his["phase"] == "console", his["phase"]); there = {tile(i): c["id"] for i, c in enumerate(his["board"]) if "id" in c}
+    gifts = p.see(*console(there, ("gems", "tablets", "uniques"), lit=[n for n in ("A1", "B1", "C1") if n not in there])); check(gifts["turn"] == ran["turn"] and gifts["phase"] == "console" and "isn" not in gifts["heard"]["note"], (ran["turn"], gifts["turn"], gifts["phase"], gifts["heard"]))
 
     # ---- by hand, without any picture
     p.load(""); p.act("byHand"); p.act("brush:garrison"); by_hand = p.act(f"cell:{at('D9')}"); check(by_hand["board"][at("D9")]["id"] == "garrison" and by_hand["brush"] == {"id": "garrison"}, "a room by hand")
