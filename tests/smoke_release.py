@@ -173,4 +173,21 @@ check(all(open(f, encoding="utf-8").read().count("actions/checkout@") == open(f,
 review = read("docs", "safety-review.md").replace("\r\n", "\n"); problem = RT.review_problem(version, review)
 check(not problem or tuple(map(int, version.split("."))) <= (0, 31, 1) and RT.GAP in review, ("docs/safety-review.md is about this version (the safety-checker writes it before a release)", problem))
 shutil.rmtree(out)
+# the script version starts with Python 3.9, too (the launchers take it): the tests run on 3.12, which reads more. An f-string with its own quotes inside is the newest trap (1 Jan 2027, found a minute before a release)
+import ast, io, tokenize
+def older(text, name):
+    """What Python 3.9 can't read in it: [line]."""
+    ast.parse(text, name, feature_version=(3, 9)); inside, out = [], []
+    kind = lambda word: re.sub(r"^[A-Za-z]*", "", word)[:3] if re.sub(r"^[A-Za-z]*", "", word)[:3] in ('"""', "\'\'\'") else re.sub(r"^[A-Za-z]*", "", word)[:1]
+    for t in tokenize.generate_tokens(io.StringIO(text).readline):
+        what = tokenize.tok_name[t.type]
+        if what in ("STRING", "FSTRING_START") and any(kind(t.string)[0] == q[0] and len(q) <= len(kind(t.string)) for q in inside) or what == "STRING" and inside and "\\" in t.string: out.append(t.start[0])
+        if what == "FSTRING_START": inside.append(kind(t.string))
+        if what == "FSTRING_END": inside.pop()
+    return out
+if sys.version_info >= (3, 12):
+    check(older("a = f\"{x['b']} {'c'}\"\n", "x") == [] and older('a = f"{"b" if x else 1}"\n', "x") == [1], "the check itself")
+for f in sorted(glob.glob(os.path.join(ROOT, "poe2_*.py"))):
+    with open(f, encoding="utf-8") as fh: found = older(fh.read(), f)
+    check(not found, (os.path.basename(f), "an older Python can't read these lines", found))
 print(ok, "checks passed")

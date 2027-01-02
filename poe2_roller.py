@@ -11750,7 +11750,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         say = f"{len(good)} of {len(out['rows'])} are worth selling." if good else (f"None of these {len(out['rows'])} brings" if len(out["rows"]) > 1 else "This one doesn't bring") + f" twice what any {tier} does." if any_ and not rare and not left else \
             f"None of these {len(out['rows'])} is surely worth selling." if any_ else f"Fewer than {WP.SELLERS} sellers have any {tier}, so there is no price to compare with: none is marked as worth selling."
         if any_ and rest:
-            say += f" {'The other ' if good and not rare and not left else ''}{rest} {"isn't" if rest == 1 else "aren't"} worth selling: any {tier} brings about {any_}." if good or rare or left else f" Sellers ask about {any_} for any {tier}."
+            arent = "isn't" if rest == 1 else "aren't"
+            say += f" {'The other ' if good and not rare and not left else ''}{rest} {arent} worth selling: any {tier} brings about {any_}." if good or rare or left else f" Sellers ask about {any_} for any {tier}."
         if rare:
             say += f" {len(rare)} {'has' if len(rare) == 1 else 'have'} a total that hardly anybody sells: the price is unknown, so look for yourself."
         if left:
