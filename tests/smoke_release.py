@@ -81,12 +81,12 @@ check("closes by itself" in said and "poe2_gone" in said, said)
 
 # ---- the packed programs: what a build has, and what stops it. PyInstaller only warns (PoE1, 25 Dec 2026: no tkinter, so no window at all)
 inside = {f[:-3] if f.endswith(".py") else f for f in needed} | {"tkinter", "tkinter.ttk", "tkinter.filedialog", "pyperclip", "ssl", "pynput", "pynput.keyboard._win32", "pynput.mouse._win32",
-                                                               "lupa", "lupa/luajit21.cp312-win_amd64.pyd"} | {f"part{i}" for i in range(100)}
+                                                               "lupa", "lupa/luajit21.cp312-win_amd64.pyd", "quickjs", "_quickjs.pyd"} | {f"part{i}" for i in range(100)}
 SAFE, FULL = (compile(text, "poe2_edition.py", "exec") for text in (MR.SAFE_EDITION, read("poe2_edition.py")))
 wrong = lambda names, edition, safe_: CB.wrong_exe(names, edition, safe_, windows=True)
 check(wrong(inside, SAFE, True) == "" == wrong(inside | {"pyautogui"}, FULL, False), ("a good build passes", wrong(inside, SAFE, True), wrong(inside | {"pyautogui"}, FULL, False)))
 check(wrong({n.replace("/", "\\") for n in inside}, SAFE, True) == "", "Windows writes the files' names its own way")
-for part in sorted(inside - {"lupa"} - {f"part{i}" for i in range(100)}):
+for part in sorted(inside - {"lupa", "quickjs"} - {f"part{i}" for i in range(100)}):
     check(part.split("/")[-1].split(".")[0] in wrong(inside - {part}, SAFE, True) or part == "poe2_roller", (part, "is missing", wrong(inside - {part}, SAFE, True)))
 check("can't see" in wrong({"poe2_roller"}, SAFE, True), "a file it can't look into isn't released")
 for extra in CB.CLICKS: check(extra in wrong(inside | {extra}, SAFE, True) and "Safe" in wrong(inside | {extra}, SAFE, True), f"nor a Safe edition with {extra} in it")

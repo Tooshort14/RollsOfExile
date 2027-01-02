@@ -245,7 +245,7 @@ else:
     check("clicks" in facts[0][1] and facts[0][0] is False and "own risk" in facts[0][1], ("Full says it first", facts[0]))
     check(not re.search(r"\b\d[\d,]* (clicks|keys)", text), ("Full shows no count", text))
 check("memory" in text and "password" in text, text)
-check("hotkeys" in text and "other windows isn't kept or sent" in text and ("picture of your screen" if SAFE_RUN else "looks at the screen only in a run") in text, ("it says that it hears keys, and what it sees of the screen", text))
+check("hotkeys" in text and "other windows isn't kept or sent" in text and ("looks at the screen only for the Temple page: one picture of the game's window each time you press its key" if SAFE_RUN else "looks at the screen only in a run") in text and "never saved or sent" in text or not SAFE_RUN and "No picture is saved or sent" in text, ("it says that it hears keys, and what it sees of the screen", text))
 code = open(os.path.join(ROOT, "poe2_roller.py"), encoding="utf-8").read()
 def where(word):
     """The functions of the app that use this."""
@@ -255,6 +255,9 @@ def where(word):
         if word in l and not l.lstrip().startswith("def "): found.add(now)
     return found
 check(where("screen_part(") == {"_omen_look"} and where("FM.screen") == {"_fast_ready", "_each_look"} and code.replace("def save_screen(", "").index("save_screen(") > code.index("def run_shots("), ("only a run looks at the screen, and only the check of the layout saves a picture", where("screen_part("), where("FM.screen")))
+temple = open(os.path.join(ROOT, "poe2_temple_page.py"), encoding="utf-8").read(); take = temple[temple.index("    def _take("):temple.index("    def open_picture(")]
+check(temple.count("FM.screen") == take.count("FM.screen") == 1 and temple.count("self.raw(") == take.count("self.raw(") == 1 and temple.count("self._take(") == 2 and "open(" not in take, "the Temple page takes its picture in one place, for the key and the button, and doesn't save it")
+import poe2_temple; check(not any(w in open(poe2_temple.__file__, encoding="utf-8").read() for w in ("FM.", "screen_part", "ImageGrab", "BitBlt", "urllib", "socket")), "the planner only gets the picture: it takes none and sends nothing")
 watch = " ".join(t for _g, t in TU.facts(False))
 check("stash or inventory" in watch and "Find my orbs" in watch and "stash or inventory" in open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "SECURITY.md"), encoding="utf-8").read(), ("and it says that a run looks which cells hold something", watch))
 check(all("Craft planner" in x and "item level" in x and "rarity" in x for x in (TU.SITES[0].why + TU.SITES[0].sent,)), "what the planner asks the trade site by itself")

@@ -107,14 +107,19 @@ def site_rows():
                    for h, n in sorted(now.items()) if site_of(h) is None]
 
 
+TEMPLE = "one picture of the game's window each time you press its key in the game or click \"Read the screen\"."
+
+
 def facts(safe):
     """[(good, sentence)]"""
     first = ((True, "0 clicks and 0 keys pressed. This edition never clicks, types or moves your mouse: the part that could isn't in it."),
-             (True, "It reads what you copied only after your own key press or click, once each time. It never takes a picture of your screen.")) if safe else (
+             (True, "It reads what you copied only after your own key press or click, once each time."),
+             (True, f"It looks at the screen only for the Temple page: {TEMPLE} The picture is read on this PC and thrown away, never saved or sent.")) if safe else (
              (False, "This edition clicks in the game for you, on the pages you start yourself. That goes against Grinding Gear Games' rules "
                      "and can get an account banned: it's at your own risk. The Safe edition can't click at all."),
              (True, "It clicks or types only in a run you start or when you press its key, and the Stop key ends a run."),
-             (True, "It looks at the screen only in a run or when you click \"Find my orbs\": at the light of the stash search in Fast mode, at which cells of your stash or inventory hold something, and at your Omens. No picture is kept or sent."))
+             (True, "It looks at the screen only in a run, when you click \"Find my orbs\", and for the Temple page. In a run: at the light of the stash search in Fast mode, at which cells of your "
+                   f"stash or inventory hold something, and at your Omens. For the Temple: {TEMPLE} No picture is saved or sent."))
     return list(first) + [
         (True, "It never reads the game's memory and never changes the game's files."),
         (True, "It hears your keys to know when you press one of its hotkeys, also while another window is in front. What you type in other windows isn't kept or sent."),

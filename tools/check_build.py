@@ -132,6 +132,8 @@ def wrong_exe(names, edition, safe, windows=os.name == "nt"):
         return problem
     if not any(re.match(r"lupa[./]luajit21\b", n) for n in inside):
         return "lupa.luajit21 isn't in it (the damage check needs it)"
+    if not any(re.match(r"_quickjs\b", n) for n in inside):
+        return "_quickjs isn't in it (the Temple page needs it)"
     clicks = sorted(n for n in inside if n.split(".")[0].split("/")[0].lower() in CLICKS)
     if safe and clicks:
         return f"what clicks got into the Safe edition: {clicks[:5]}"

@@ -31,9 +31,11 @@ if ! "$VENV/bin/python3" -c "import pyautogui, pyperclip, pynput" >/dev/null 2>&
   "$VENV/bin/python3" -m pip install --quiet --upgrade pip
   "$VENV/bin/python3" -m pip install --quiet $PACKAGES || { say_box "Could not install $PACKAGES. Check the internet connection."; exit 1; }
 fi
-# one more library, for the damage check on the Build page: the program runs without it, so it's tried once a week and never stops the start
-if ! "$VENV/bin/python3" -c "import lupa" >/dev/null 2>&1 && [ -z "$(find "$ROOT/lupa_tried.txt" -mtime -7 2>/dev/null)" ]; then
-  touch "$ROOT/lupa_tried.txt"
-  "$VENV/bin/python3" -m pip install --quiet --retries 1 --timeout 15 --only-binary ":all:" lupa >/dev/null 2>&1
-fi
+# two more libraries, for the damage check on the Build page and for the Temple page: the program runs without them, so each is tried once a week and never stops the start
+for one in lupa:lupa quickjs:quickjs-ng; do
+  if ! "$VENV/bin/python3" -c "import ${one%%:*}" >/dev/null 2>&1 && [ -z "$(find "$ROOT/${one%%:*}_tried.txt" -mtime -7 2>/dev/null)" ]; then
+    touch "$ROOT/${one%%:*}_tried.txt"
+    "$VENV/bin/python3" -m pip install --quiet --retries 1 --timeout 15 --only-binary ":all:" "${one#*:}" >/dev/null 2>&1
+  fi
+done
 exec "$VENV/bin/python3" poe2_roller.py

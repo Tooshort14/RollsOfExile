@@ -118,7 +118,7 @@ def folder_version(top, user):
     local = os.path.join(user, "AppData", "Local")
     made = os.path.join(local, "PoE2Roller", "venv")
     venv.create(made, system_site_packages=True, with_pip=False)
-    for name in ("pyautogui", "pyperclip", "pynput", "lupa"):
+    for name in ("pyautogui", "pyperclip", "pynput", "lupa", "quickjs"):
         with open(os.path.join(made, "Lib", "site-packages", name + ".py"), "w") as f:
             f.write("# a stand-in\n")
     os.environ["LOCALAPPDATA"] = local

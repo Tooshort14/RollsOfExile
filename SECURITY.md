@@ -14,7 +14,7 @@ this page is about the one for Windows.)
 | | Full | Safe |
 | --- | --- | --- |
 | Presses keys, clicks, moves the mouse | Yes, in a run you start or when you press its key | **Never.** The part that could isn't in the download |
-| Looks at your screen | Only in a run or when you click **Find my orbs**: the light of the stash search in Fast mode, which cells of your stash or inventory hold something, and your Omens. No picture is kept or sent | Never |
+| Looks at your screen | Only in a run, when you click **Find my orbs**, and for the Temple page. In a run: the light of the stash search in Fast mode, which cells of your stash or inventory hold something, and your Omens. For the Temple: as in the Safe edition. No picture is saved or sent | Only for the Temple page: one picture of the game's window each time you press its key in the game or click **Read the screen**. It is read on your PC and thrown away, never saved or sent |
 | Uses the clipboard | Reads the items it copies, and puts texts on it | Reads it after your own key press or click, and puts replies and search texts on it for you to paste |
 
 Both editions also:

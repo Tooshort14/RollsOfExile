@@ -8,7 +8,7 @@ import threading
 import time
 import tkinter as tk
 import webbrowser
-from tkinter import filedialog, font as tkfont, ttk
+from tkinter import ttk
 
 import poe2_temple as TP
 
@@ -47,8 +47,8 @@ class Board(tk.Canvas):
     """The temple: 81 tiles on their corner, like the console in the game. said(words): what is under the mouse."""
 
     def __init__(self, page, parent):
+        super().__init__(parent, bg=page.ui.CARD, highlightthickness=0, width=10, height=10, cursor="hand2")
         self.page, self.ui, self.cells, self.geo, self.over = page, page.ui, [], None, None
-        super().__init__(parent, bg=self.ui.CARD, highlightthickness=0, width=10, height=10, cursor="hand2")
         self.bind("<Configure>", lambda e: self.after_idle(self.draw))
         self.bind("<Button-1>", lambda e: self._click(e, "cell:"))
         self.bind("<Button-3>", lambda e: self._click(e, "clearTile:"))
@@ -369,6 +369,7 @@ class TemplePage:
         self._ask("screen", box[2] - box[0], box[3] - box[1], bits)
 
     def open_picture(self):
+        from tkinter import filedialog
         path = filedialog.askopenfilename(parent=self.app, title="A screenshot of the Temple Console", filetypes=[("PNG", "*.png")])
         if path:
             self.read_file(path)
@@ -542,6 +543,7 @@ class TemplePage:
     def _measure(self, font, words):
         key = ("font", font)
         if key not in self.pics:
+            from tkinter import font as tkfont
             self.pics[key] = tkfont.Font(root=self.app, font=font)
         return self.pics[key].measure(words)
 
