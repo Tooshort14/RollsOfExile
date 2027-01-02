@@ -1,29 +1,23 @@
-### New in 0.32.0
+### New in 0.33.0
 
-**Craft planner: start from a better item**
-- **Half-done items on sale:** after "Find routes" the app also looks for blue and rare items that already have some of your stats. It adds up what the seller asks and what's left to craft.
-- **Often much cheaper than white bases:** for boots with four stats, rare ones with three of them brought the average from about 480 to 30 Exalted Orbs (estimates from real listings, December 30).
-- **The steps follow:** when one kind is cheaper, the cards, the steps and the live helper use it by themselves.
-- **Single items, too:** got one? "I have it: show the steps" goes on from there.
-- **Fixed:** with one prefix and one suffix as the goal, the steps said "throw it away" about a finished blue item.
+**New page: Temple** (both editions)
+- **Which card goes where:** open the Temple Console in the game and press F3. The app reads your board, cards and medallions and says what to place, in which order, and which rooms to run. It never clicks.
+- **Your goal:** a full temple, one room for its currency, Smithies, the way to Atziri, or your own layout.
+- **Worth selling today:** what the currency rooms bring, and about how many runs they take (estimates).
+- **How it sees your temple:** one picture of the game's window each time you press the key. It's read on your PC and never saved or sent. "Is it safe?" says so now, also in Safe.
+- The planning is Temple Solver by HonorCodes (github.com/HonorCodes/a-temple-solver), which comes with the app.
 
-**Tablets**
-- **New in Safe:** the Tablets page. Look up what tablets with each affix ask for, mark the ones you want, copy a tablet, and it says: keep it, or 3 to 1.
-- **Faster in Full:** Tablets, Orb of Chance and "Find my orbs" skip empty cells. When the app isn't sure, it reads every cell as before.
+**Upgrades**
+- **The right skill:** a file from the game often names a small skill as your main one, and then the app looked for the wrong items. Now it takes the one with the most damage and says so. You can pick another.
+- **Better weapons:** it searches by DPS, the strongest you can pay for first. Before, it only saw the cheapest 50.
+- **More ways to get better:** one more level, runes, anointments, jewels, Spirit, what does nothing on your build, and your numbers before and after.
+- **Fixed:** items with Runic Ward looked much better than they are on some builds.
 
-**My shop is hidden for now**
-- **Why:** the trade site now shows a seller's shop only to people who are logged in, and this app never logs in. So the page couldn't check anybody's shop any more. Your settings for it are kept.
+**Waystone roller** (Full)
+- **No more Chaos Orbs:** Alchemy, Exalted Orbs up to 6 modifiers, and a Vaal Orb if you tick it. A waystone with a modifier you avoid gets no more orbs.
+- **Price them:** which waystones of a tab are worth selling, for about how much, and where they are.
 
-**Check every download yourself**
-- **Signed record:** each exe and zip now has one on GitHub that says where it was built. "Is it safe?" shows you how to check your copy, also without the app.
-- **No clean scan, no release:** nothing goes out unless Windows Defender calls every file clean.
-- **Fixed:** a build code made on purpose by somebody else could fill your PC's memory. The app refuses it now.
+**Chaos spam** (Full)
+- **A warning before a very long run:** if your stats take 1,000 orbs or more on average, it asks first.
 
-### New in 0.31.1 (December 30)
-
-**My shop**
-- **Comparing with other sellers:** the trade site now refuses large searches, and one rare item was enough to stop the whole check. The app asks smaller searches and checks the rest itself. (This didn't fix "Query is too complex" for your own shop: see 0.32.0.)
-- **One item can't stop the others any more:** if the site refuses every search for an item, its row says so, and the rest is still compared. The app suggests no lower price for that item.
-
-**All pages that ask for prices**
-- **Fewer unknown prices:** the trade site takes larger searches again than on December 29. The app now tries the larger one first and only then a small one.
+Everything new was tested with made-up data, not in the game yet. Something wrong? Please tell us.

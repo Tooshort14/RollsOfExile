@@ -1,6 +1,6 @@
 # Rolls of Exile in pictures
 
-Your crafting buddy for Path of Exile 2, version 0.32. The items and prices in the pictures are examples. All odds and costs are estimates.
+Your crafting buddy for Path of Exile 2, version 0.33. The items and prices in the pictures are examples. All odds and costs are estimates.
 
 [Download the newest version](https://github.com/Tooshort14/RollsOfExile/releases/latest) · Free to download and free to use
 
@@ -49,6 +49,10 @@ One click tries what's for sale on your build. The arrow beside an item shows wh
 **Stash sweep.** Copy the items of a tab one by one. One search then lights up the ones worth keeping, and the best ones to craft on are listed.
 
 ![Stash sweep with seven items, four of them keepers](docs/screenshots/safe_sweep.png)
+
+**Temple.** Press one key in the game: it reads your board and your cards, and says which card goes on which tile. It never clicks.
+
+![Temple page: the board with numbered cards, the order to place them, and which rooms to run](docs/screenshots/safe_temple.png)
 
 **Guide.** Step by step: set the app up, sell what you have, earn with crafting. "Show me" opens the right page.
 

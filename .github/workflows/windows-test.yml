@@ -23,7 +23,7 @@ jobs:
   pages:                                     # the Build and Upgrades pages, with Windows text at 100, 125 and 150%
     if: github.repository == 'Tooshort14/RollsOfExile'
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -49,6 +49,13 @@ jobs:
           mkdir -p "$RUNNER_TEMP/his"
           POE2ROLLER_EDITION=safe timeout 400 python tests/window_upgrades.py "$RUNNER_TEMP/his"
           POE2ROLLER_EDITION=full timeout 200 python tests/window_upgrades.py "$RUNNER_TEMP/his" again
+      - name: Temple page, both editions
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/temple1" "$RUNNER_TEMP/temple2"
+          POE2ROLLER_EDITION=safe timeout 200 python tests/window_temple.py "$RUNNER_TEMP/temple1"
+          POE2ROLLER_EDITION=full timeout 200 python tests/window_temple.py "$RUNNER_TEMP/temple2"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02      # v4
         if: ${{ !cancelled() }}
         with:

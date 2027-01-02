@@ -10,17 +10,17 @@
 - **Appraise:** found something good? It says: sell it now, or add this stat first.
 - **Stash sweep:** *Only in Safe:* copy your items, paste one search, and the keepers light up.
 - **Item check:** every tier and weapon DPS right at your mouse, plus what can still roll and the best next orb.
-- **Price check:** how many sellers a price comes from, price fixers, 3-to-1 swaps that pay.
+- **Price check:** how many sellers a price comes from, and price fixers.
 - **Vaal:** every corruption your item can get, with chances.
 - **Search regex:** click the mods you hate, paste, and bad waystones stand out.
 - **Tablets:** what each affix asks for, and if yours is worth keeping.
-- **Map tracker:** how long each map took, deaths, maps per hour.
+- **Temple:** press one key in the game, and it says which card goes on which tile.
 
 # :red_circle: FULL
 **The rest of those tools, plus it can click for you (ban risk)**
 - **Chaos spam:** rolls until YOUR stats land, then stops. Fast mode is about 3x faster.
 - **Transmute & Augment:** a whole tab of bases in one go.
-- **Waystone roller:** rolls until it has the mods you want.
+- **Waystone roller:** Alchemy, Exalted and Vaal on a whole tab.
 - **Tablets:** Transmute and Augment a whole tab.
 - **Orb of Chance:** a whole tab of white belts, rings or amulets. Uniques stay.
 - **Forgemaster's Bench:** does your 3-to-1 swaps by itself.
