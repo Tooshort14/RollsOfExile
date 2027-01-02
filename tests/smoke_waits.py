@@ -450,7 +450,7 @@ fam = lambda what: next(f["key"] for f in a.mapmods["Waystones"].fams if what in
 a.vars["wr_use_exalt"].set(False); a.vars["wr_use_vaal"].set(True); a.vars["wr_vaal_x"].set(CHAOS[0]); a.vars["wr_vaal_y"].set(CHAOS[1])      # here a Vaal Orb turns one into the other
 for first, want, avoid, used, good_ in ((0, "Shocked Ground", "", 0, 0), (1, "Shocked Ground", "", 1, 0), (0, "as Extra Cold", "Chilled Ground", 0, 0), (1, "", "Chilled Ground", 1, 0), (0, "Chilled Ground", "", 1, 0), (0, "as Extra Cold", "", 1, 1)):
     a.rx_sel["Waystones"] = {**({fam(want): "want"} if want else {}), **({fam(avoid): "avoid"} if avoid else {})}
-    stone = Korean(); stone.n = first; end, text, log, st = run(a._wr_launch, Game(stone))
+    stone = Korean(); stone.n = first; game = Game(stone); game.stacks[CHAOS][0] = "Vaal Orb"; end, text, log, st = run(a._wr_launch, game)
     check((end, st["vaal"], len(GAME.used), st["good"]) == ("DONE" if used else "LEFT ALONE", used, used, good_), ("read in Korean", first, want, avoid, end, text, st, log[-4:]))
 a.vars["wr_use_exalt"].set(True); a.vars["wr_use_vaal"].set(False)
 a.vars["wr_mode"].set(goal[0]); a.rx_sel.clear(); a.rx_sel.update(goal[1]); a.vars["wr_goal"].set("regex"); a.rxg["wr"].mode_changed()
