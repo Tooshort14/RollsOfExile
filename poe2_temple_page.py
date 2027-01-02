@@ -278,7 +278,9 @@ class TemplePage:
         self.worth_btn.grid(row=3, column=0, sticky="w", pady=(8, 0))
 
     def _resized(self, e):
-        if abs(e.width - self.wide) > 6:
+        """Another width: the texts are broken anew. Not for a little more room: while the page is built it is shorter for a moment, the scroll bar goes and comes back, and each of its steps would
+        build the page again, without end."""
+        if e.width < self.wide - 6 or e.width > self.wide + 24 * self.ui.ui_scale(self.app):
             self.wide = e.width
             if self.redraw:
                 self.app.after_cancel(self.redraw)

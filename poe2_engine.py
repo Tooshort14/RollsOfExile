@@ -971,7 +971,7 @@ class Engine:
     def look(self, xml, then, saved=None, skill="", mine=(), far=False):
         """Another build's numbers, once (the guide's): then the player's own is loaded again. skill: whose damage; mine: the player's skills, his main one
         first, when he hasn't picked any: then it's the other build's main skill if he has it, or his. A build without that skill: its main one.
-        far: the other build can be an import from the game, too: its strong skill counts as its main one (best_skill). That takes a few seconds.
+        far: the other build can be an import from the game, too: its strong skill counts as its main one (best_skill), unless a skill is named. That takes a few seconds.
         The answer: "now", "label" (the skill), "skills" (all their names) and "worn" ({place: the item with its text})."""
         self.q.put(("look", {"xml": xml, "saved": saved or {}, "skill": skill, "mine": list(mine), "far": far}, then, False))
 

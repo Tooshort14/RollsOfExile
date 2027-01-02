@@ -98,7 +98,7 @@ def planner():
     # ---- a card it can't read is asked for
     p.load(""); w3, h3, px3 = console(ROAD, ("smithy", "golem", "path:7", "spymaster", "synth", "vault"))
     asks = p.see(w3, h3, px3); check(asks["blocks"][0]["text"] == "What is at card 3?" and "seen:path" in acts(asks), texts(asks))
-    check({tile(i): c["id"] for i, c in enumerate(asks["board"]) if "id" in c} == ROAD and "read so far" in asks["status"] and not asks["views"], "the tiles it has read, while it asks")
+    check({tile(i): c["id"] for i, c in enumerate(asks["board"]) if "id" in c} == ROAD and asks["status"] == "3 rooms read so far" and not asks["views"], "the tiles it has read, while it asks")
     asks = p.act("seen:path"); check("seenPath:7" in acts(asks), acts(asks)); told = p.act("seenPath:7")
     check(told["phase"] == "review" and "6 cards" in told["heard"]["note"], told["heard"])
 

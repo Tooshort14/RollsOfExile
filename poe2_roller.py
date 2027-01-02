@@ -5369,7 +5369,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         seq, picked = self.up_seq, self.vars["build_skill"].get()
         stats = BD.Build(st.code).stats if st.own == PC.PobBuild(st.code).stage("").title else {}
         self.en.look(xml, lambda r, err: self.q.put(("engine", lambda: self._up_looked(r, err) if seq == self.up_seq else None)), stats,
-                     picked if picked == self.en_label else "", [self.en_label] + [s["label"] for s in self.en_names if s["label"] != self.en_label], far=bool(self.en_auto))
+                     picked if picked == self.en_label else "", [self.en_label] + [s["label"] for s in self.en_names if s["label"] != self.en_label], far=True)
 
     def _up_looked(self, r, err):
         self.up_guide = {"error": err} if err else {"now": r["now"], "label": r["label"], "gear": UG.guide_gear(r["worn"]), "spirit": r.get("spirit")}

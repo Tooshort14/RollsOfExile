@@ -55,6 +55,16 @@ def rests(what, widths, most=60):
                 a.update(); now = (page._bar_on, t.board.winfo_height())
                 if now != was: was, last = now, time.time()
             check(time.time() < end, f"{what}: never comes to rest at {broad} x {high}")
+        # the page built again (a click, prices): for a moment it is shorter, so the bar goes and comes back, and the width changes twice. Once, every such change built the page again: an endless loop
+        built, real = [0], t._again
+        def again(): built[0] += 1; real()
+        t._again = again
+        for high in range(min(top, max(tall)) - 72, min(top, max(tall) + 12), 6):
+            faulthandler.dump_traceback_later(20, exit=True)
+            a.geometry(f"{broad}x{high}"); a.update(); again(); built[0] = 0; end = time.time() + .4
+            while time.time() < end and built[0] < 4: a.tk.dooneevent(2) or time.sleep(.002)
+            check(built[0] < 3, f"{what}: builds itself again and again at {broad} x {high}")
+        t._again = real
     faulthandler.cancel_dump_traceback_later(); size(a, 1300, 1000)
 until(a, lambda: t.page_now and not t.busy, 30); check("Show the app your temple" in words() and "Press F3" in words() and "unknown" in " ".join(shown(t.worth_box)) and "0.0" not in " ".join(shown(t.worth_box)), words())
 fits("start"); shot(a, "temple_start")

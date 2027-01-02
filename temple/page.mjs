@@ -480,7 +480,7 @@ function afterPanel() {
   return [
     title('After the run'),
     quiet('An estimate. Every run also takes other rooms at random, a boss fight takes more.'),
-    lost.length ? rows(lost) : quiet('No room is certain to go, but any can.'),
+    lost.length ? rows(lost) : quiet('No room is certain to go, but any that isn’t locked can.'),
     avoid.length && head('What would it cost to use …'),
     avoid.length && chips(avoid.filter((i) => !plan.board[i].locked).map((i) => ({ text: `${plan.board[i].id === 'vault' ? 'The vault in the middle' : device(plan.board[i])} · ${coord(i)}`, card: card(plan.board[i]), act: 'used:' + i, on: used.includes(i) }))),
     buttons(button('Back to this turn', 'view:plan', 'main')),
@@ -1265,7 +1265,7 @@ function page() {
     views: reviewing ? [['current', 'Now'], ['plan', 'This turn'], ['after', 'After the run'], ['goal', state.rush ? 'Way to the boss' : layoutOf(state) ? 'The layout' : 'What may come']] : [],
     gaps: loose.length ? `Not connected to the entrance: ${places(loose)}. They give nothing.` : '',
     bonuses: bonuses(board),
-    status: asking ? some(forecast(board).count, 'room') + ' read so far' : status(board),
+    status: asking ? some(board.filter((c) => c && c.id !== 'path').length, 'room') + ' read so far' : status(board),
     heard: heard && heard.at === state ? { note: heard.note, undo: !!heard.undo, tone: heard.tone ?? '' } : null,
     notice: say,
     blocks: panel().flat().filter(Boolean),
