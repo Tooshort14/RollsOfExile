@@ -138,6 +138,15 @@ def planner():
     for room in ("sacrifice", "alchemy", "thaumaturge"):
         page = p.act("goal:money=" + room); check(page["money"] == room and page["layout"].startswith("TS1") and "Goal:" in texts(page), (room, page["layout"]))
     page = p.act("goal:farm"); check(page["money"] == "" and page["layout"] == "" and page["goal"] == "farm", "its own layout goes with it")
+
+    # ---- nothing on a tile that is taken, and only the medallions he has, each of them once
+    p.load(""); kept = json.loads(p.see(w4, h4, px4)["save"]); was = kept["state"]["board"]
+    for goal in ("farm", "money=corruption"):
+        for bag in ([], ["upgrade", "lock", "waystone"]):
+            kept["state"]["inventory"] = bag; p.load(json.dumps(kept)); page = p.act("goal:" + goal); up = sum("up" in c for c in page["board"])
+            check(steps(page) and not any(was[at(t)] for t, _room in steps(page).values()), ("a card on a tile that is taken", goal, bag, steps(page)))
+            end = json.loads(p.act("confirm")["save"])["state"]; locks = sum(bool(c and c.get("locked")) for c in end["board"]); used = [bag.count(x) - end["inventory"].count(x) for x in ("upgrade", "lock")]
+            check(used == [up, locks], ("medallions used, and gone from the bag", goal, bag, up, locks, end["inventory"]))
     return p
 on_thread(planner)
 
@@ -149,6 +158,7 @@ s = T.Solver(folder); page, error = ask(s, "page"); check(not error and page["ph
 page, _e = ask(s, "act", "load:demo"); check(page["phase"] == "review" and os.path.exists(os.path.join(folder, T.KEPT)) and not os.path.exists(os.path.join(folder, T.KEPT + ".new")), "saved")
 page, error = ask(s, "no_such_question"); check(page is None and error, "an error comes back"); again, error = ask(s, "page"); check(not error and again["phase"] == "review" and steps(again), "and the next question works")
 other, _e = ask(T.Solver(folder), "page"); check(steps(other) == steps(again), "the next start goes on where it was")
+ask(s, "act", "goal:rush"); other, _e = ask(T.Solver(folder), "page"); check(again["goal"] != "rush" == other["goal"], ("every change is saved, not only the first one", again["goal"], other["goal"]))
 with open(os.path.join(folder, T.KEPT), "w") as f: f.write("{broken")
 page, error = ask(T.Solver(folder), "page"); check(not error and page["phase"] == "setup" and page["heard"]["tone"] == "bad", page and page["heard"])
 held = b"\x20\x20\x20\x00" * 1200; before = sys.getrefcount(held); s3 = T.Solver(tempfile.mkdtemp()); ask(s3, "screen", 40, 30, held); got.clear(); end = time.time() + 5
