@@ -288,10 +288,11 @@ function do_.skills(q)
     if g.enabled and not (g.displaySkillList and #g.displaySkillList > 0) then      -- one for the other weapon set can be empty until it's looked at
       build.mainSocketGroup, build.buildFlag, moved = i, true, true; settle()
     end
-    if g.enabled and g.displaySkillList and #g.displaySkillList > 0 then
+    if g.enabled and g.displaySkillList and #g.displaySkillList > 0 and g.displayLabel ~= "<No active skills>" then      -- that one is a support gem all by itself
       local one = { index = i, label = StripEscapes(g.displayLabel or "") }
       seen[one.label] = (seen[one.label] or 0) + 1
       if seen[one.label] > 1 then one.label = one.label .. " (" .. seen[one.label] .. ")" end            -- the same skill twice: with other gems, or another weapon set
+      one.basic = g.source == "Default Attack" and #(g.gemList or {}) < 2 or nil            -- every weapon gives its own; with support gems somebody plays it
       if not q.names then
         build.mainSocketGroup = i; again(); added()
         one.now, one.average = numbers(build.calcsTab.mainOutput), average()
@@ -394,7 +395,7 @@ function do_.slots(q)
       if old then
         local d, texts = old.armourData or {}, function(ls) local t = {}; for i, l in ipairs(ls or {}) do t[i] = said(l) end; return t end
         one.item = { name = old.name, title = old.title or old.name, base = old.baseName, type = old.type, rarity = old.rarity, lines = texts(old.explicitModLines), own = texts(old.implicitModLines),
-          runes = texts(old.runeModLines), passive = texts(anointed(old.enchantModLines)), ar = d.Armour or 0, ev = d.Evasion or 0, es = d.EnergyShield or 0 }
+          runes = texts(old.runeModLines), sockets = old.itemSocketCount or 0, corrupted = old.corrupted and true or false, passive = texts(anointed(old.enchantModLines)), ar = d.Armour or 0, ev = d.Evasion or 0, es = d.EnergyShield or 0 }
       end
       local b = q.bases and q.bases[name] or old and old.baseName
       if b then one.bare, one.base = with(dressed(bare(b), name)), with(dressed(bare(b, true), name)) end
@@ -565,8 +566,9 @@ function do_.sets()
     if was[i] ~= false then
       for k = 1, 3 do g["set" .. k] = k == i end
       again()
-      local one = build.itemsTab.items[build.itemsTab.slots[weaponSetSlotName("Weapon 1", i)].selItemId]
-      if g["set" .. i] and weapons() == i then r[#r + 1] = { set = i, now = numbers(build.calcsTab.mainOutput), weapon = one and (one.title or one.name) or nil } end
+      local hand = function(name) return build.itemsTab.items[build.itemsTab.slots[weaponSetSlotName(name, i)].selItemId] end
+      local one = hand("Weapon 1")
+      if (one or hand("Weapon 2")) and g["set" .. i] and weapons() == i then r[#r + 1] = { set = i, now = numbers(build.calcsTab.mainOutput), weapon = one and (one.title or one.name) or nil } end
       for x, f in pairs(flags) do x.set1, x.set2, x.set3 = f[1], f[2], f[3] end
     end
   end
@@ -681,7 +683,14 @@ function do_.level()                           -- the level of the skill he cast
     local e = skill and skill.activeEffect
     if e and e.level and #(e.grantedEffect.levels or {}) > 1 then left = math.min(left or 1000, math.max(0, #e.grantedEffect.levels - e.level)) end
   end
-  return { level = levels(), left = left, gem = gem and not gem.fromItem and gem.gemData and gem.level or nil }
+  gem = gem and not gem.fromItem and gem.gemData and gem or nil
+  local can, later = nil, nil                  -- the highest level of this gem that his character can use, and the next one: { its level, the character's level for it }
+  for i = 1, gem and gem.gemData.naturalMaxLevel or 0 do
+    local row = gem.gemData.grantedEffect.levels[i]
+    local from = row and row.levelRequirement
+    if from and from <= build.characterLevel then can = i elseif from and not later then later = { i, from } end
+  end
+  return { level = levels(), left = left, gem = gem and gem.level, can = can, later = later }
 end
 function do_.quality(q)
   -- jewellery: from which quality on a line about levels of skills gives one more, for the catalyst that makes it stronger
@@ -1079,13 +1088,13 @@ class Engine:
         build's main one."""
         all_, instead = self._one(n, "skills", {"names": True}), None
         i = next((s["index"] for s in all_["skills"] if s["label"] == label), None) if label else None
-        if i is None and len(all_["skills"]) > 1:
+        if i is None and any(s["index"] != all_["main"] for s in all_["skills"]):
             all_ = self._all(n)
             best = best_skill(all_)
             if best:
                 i, label = best["index"], best["label"]
-                own = next(s for s in all_["skills"] if s["index"] == all_["main"])
-                instead = {"label": own["label"], "damage": damage(own["now"])}
+                own = next((s for s in all_["skills"] if s["index"] == all_["main"]), None)
+                instead = {"label": own["label"], "damage": damage(own["now"])} if own else {"label": "", "damage": 0}
         if i is None or i == all_["main"]:
             return answer
         self.skill = ("skill", {"index": i})
@@ -1265,14 +1274,18 @@ def best_skill(all_):
     """The skill that counts when nobody picked one and the build's main one is far behind: an import from the game makes the first skill on the list the main one, whatever it is (a player's bow
     character, 1 Jan 2027: 301 damage a second from a unique in the second weapon set, where his Ice Shot had 35,050; the page looked for bows for the wrong one). all_: the engine's answer to
     "skills", with the numbers. None: the build's main one stays: when it isn't the first on the list (then somebody picked it), and when it's a minion's (the number can be that of one of many).
-    Left out are skills with a number that nobody reaches, because they need corpses or a full charge ("cond"). Hits aren't compared with damage a second."""
-    own = all_["skills"][0] if all_["skills"] and all_["skills"][0]["index"] == all_["main"] else None
-    if own is None or own["now"].get("MinionDPS"):
+    Left out are skills with a number that nobody reaches, because they need corpses or a full charge ("cond"). Hits aren't compared with damage a second. The weapon's basic attack ("basic") only
+    counts when nothing else has damage. A main skill that isn't on the list is switched off, or Path of Building doesn't know it: then another one counts in any case."""
+    skills, much = all_["skills"], lambda s: damage(s["now"])
+    own = next((s for s in skills if s["index"] == all_["main"]), None)
+    if own and (own is not skills[0] or own["now"].get("MinionDPS")):
         return None
-    others = [s for s in all_["skills"][1:] if not s["average"] and not s.get("cond") and damage(s["now"]) > 0]
-    best = max(others, key=lambda s: damage(s["now"]), default=None)
-    has = damage(own["now"])
-    return best if best and (has <= 0 or not own["average"] and damage(best["now"]) > FAR * has) else None
+    real = [s for s in skills if much(s) > 0 and not s.get("basic")] or skills
+    best = max([s for s in real if s is not own and not s["average"] and not s.get("cond") and much(s) > 0], key=much, default=None)
+    if own is None:
+        return best or max(real, key=much, default=None)
+    has = much(own)
+    return best if best and (has <= 0 or not own["average"] and much(best) > FAR * has) else None
 
 
 def change(new, old):

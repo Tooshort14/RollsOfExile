@@ -4311,7 +4311,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         self.en, self.en_ready, self.en_slots, self.en_skills, self.en_unit, self.en_now, self.en_level = None, "", {}, [], "", None, 0
         self.en_parts, self.en_asks = None, []                                        # the skills his damage is added up from, and campaign rewards his code can't mention
         self.en_auto = None                                                           # the skill that counts in place of his file's own main one: {"label", "instead"}
-        self.en_names, self.en_label, self.en_listed = [], "", None                   # his skills, the one the numbers are for, and for which build the list has every skill's damage
+        self.en_names, self.en_label, self.en_listed = None, "", None                 # his skills, the one the numbers are for, and for which build the list has every skill's damage
         self.why_open, self.why_got = set(), {}                                       # the arrows that are open, and what the engine said for them
         self.en_shown = {}                                                            # the items on the Build page and on Item check: {box: how to work one out again}
         c.bind("<Map>", lambda e: self._en_need(), add="+")          # only when the page is looked at: the engine takes 400 MB
@@ -4319,7 +4319,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
     def _en_reset(self):
         """No build: nothing to compare."""
         self.en_ready, self.en_slots, self.en_skills, self.en_now = "", {}, [], None
-        self.en_names, self.en_label, self.en_listed = [], "", None
+        self.en_names, self.en_label, self.en_listed = None, "", None
         self.why_open, self.why_got = set(), {}
         for box in (self.en_box, self.en_lines, self.en_look):
             for w in box.winfo_children():
@@ -4359,7 +4359,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         if self.en_ready == key:
             self._en_list()
             return True
-        self.en_ready, self.en_now, self.en_names, self.en_skills, self.en_listed, self.why_got, self.en_auto = key, None, [], [], None, {}, None
+        self.en_ready, self.en_now, self.en_names, self.en_skills, self.en_listed, self.why_got, self.en_auto = key, None, None, [], None, {}, None
         if self.en is None:
             self.en = EN.Engine()
         self.en_note.config(text="Starting Path of Building's engine: a few seconds...", fg=MUTED)
@@ -4448,11 +4448,12 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             return ""
         now = f" ({self._en_short(EN.damage(self.en_now))} a second)" if self.en_now else ""
         was = f"far less ({self._en_short(a['instead']['damage'])} a second)" if a["instead"]["damage"] else "no damage"
-        return f"Counted for {a['label']}{now}. Your file has {a['instead']['label']} as its main skill, and that one does {was}. Not the one you play? Pick yours in the list."
+        why = f"Your file has {a['instead']['label']} as its main skill, and that one does {was}." if a["instead"]["label"] else "The main skill of your file is switched off, or Path of Building doesn't know it."
+        return f"Counted for {a['label']}{now}. {why} Not the one you play? Pick yours in the list."
 
     def _en_use(self, label, then=None):
         """From here on the numbers are for this skill. then(): they are there. False: he has no such skill."""
-        i = next((s["index"] for s in self.en_names if s["label"] == label), None)
+        i = next((s["index"] for s in self.en_names or [] if s["label"] == label), None)
         if i is None:
             return False
         self.en_label, self.en_now = label, None
@@ -5357,7 +5358,10 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
 
     def _up_ready(self):
         """The player's build is there, with the numbers of his skill: now the guide's, once, then the places."""
-        if self.up_state != "loading" or not self.en_names or self.en_now is None or self._up_what() is None:
+        if self.up_state != "loading" or self.en_names is None or self.en_now is None or self._up_what() is None:
+            return
+        if not self.en_names:                                       # the engine would count his bare fists
+            self._up_failed("", self.UP_NO_SKILL if self.en_slots else self.UP_NO_GEAR)
             return
         self.up_state, xml, st = "guide", self._up_guide_xml(), self._up_stage()
         if not xml:
@@ -5427,12 +5431,15 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 post(lambda: self._up_failed(text))
         threading.Thread(target=work, daemon=True).start()
 
-    def _up_failed(self, err):
+    UP_NO_GEAR = "There is no gear in it. In Path of Building, import Items and Skills as well, then save it again."
+    UP_NO_SKILL = "Path of Building finds no skill in this file, so there is no damage to compare. Add one there, or load another file."
+
+    def _up_failed(self, err, text=""):
         if self.up_state in ("idle", "done"):
             return
         self.up_state, self.up_was, self.up_buy_next = "failed", {}, False
         self.up_after.clear()
-        self._up_say(self.up_status, f"Path of Building's engine can't work with this build: {err[:200]}", RED)
+        self._up_say(self.up_status, text or f"Path of Building's engine can't work with this build: {err[:200]}", ORANGE if text else RED)
         if self.en_now is not None:
             self._en_list()
 
@@ -5453,7 +5460,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         todo, _fine = UG.order(list(self.up_rows.values()))
         text, col = "" if todo else "Nothing here that a good rare would make better. To go on: better rolls of the same stats, passives and gems.", MUTED
         if not self.en_slots:                                        # half an import is easy to do: the passives have a button of their own
-            text, col = "There is no gear in it. In Path of Building, import Items and Skills as well, then save it again.", ORANGE
+            text, col = self.UP_NO_GEAR, ORANGE
         elif self._up_blind():
             text, col = f"Path of Building has no damage number for {self.en_label or 'this skill'}, so what brings more of it is unknown. Pick your main skill above, or Survivability.", ORANGE
         self._up_say(self.up_status, text, col)
@@ -6938,7 +6945,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             elif x["kind"] == "rune":
                 what, _x = f"{x['slot']}: {x['what']}", notes.append(f"Costs: {self._ck_price(x['price'])}. " + ("It goes in the empty socket." if x["free"] else "The rune that is there now is lost."))
             else:
-                what, _x = x["what"], notes.append(f"{x['price']}: {self._ck_price(x['price'])}.")
+                what, _x = x["what"], notes.append(f"{x['price']}: {self._ck_price(x['price'])}." + (" You can use level {} from character level {}.".format(*x["later"]) if x.get("later") else ""))
             if x["counts"] < x["more"]:
                 notes.append((f"Only {x['counts']:g} of these {x['more']:g} still count.", ORANGE))
             rows.append((what, notes, [(f"+{x['more']:g}", TEXT), *self._ck_gain(x["damage"], x["survivability"])], buttons, None))
@@ -7203,7 +7210,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             name, takes, more = x["next"][0]
             short = f"Next step in Spirit: {name} takes {takes:g}, " + (f"{more:g} more than you have free." if more else "and you have enough for it.")
         gap = CK.gap_words(self.up_all["now"], self._up_goals()) if self.up_all else ""
-        gap = f"You are short of {gap}. Other runes are often the cheapest way to get it: click Runes under More ways to get better." if CK.gaps(self.up_all["now"] if self.up_all else {}, self._up_goals()) else ""
+        sockets = any((x.get("item") or {}).get("sockets") for x in (self.up_all or {"slots": {}})["slots"].values())
+        gap = f"You are short of {gap}." + (" Other runes are often the cheapest way to get it: click Runes under More ways to get better." if sockets else "") if CK.gaps(self.up_all["now"] if self.up_all else {}, self._up_goals()) else ""
         self._up_say(self.up_spirit_note, "\n".join(t for t in (gap, short) if t), ORANGE if gap or x and x["short"] else MUTED)
 
     # ---------- Market: prices ----------
