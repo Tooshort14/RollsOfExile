@@ -123,14 +123,15 @@ m.game_front = lambda: (0, 0, 64, 48); a._on_key(K(a.temple_key or "f3")); time.
 a.temple._ask = lambda *x: actions.append(("read", *x[:3])); a.temple.busy, a.temple.raw = False, lambda box: looked.append(box) or b"x"; a.temple.key_pressed(); m.game_front = was_
 import poe2_temple; check(looked == ([] if poe2_temple.missing() else [(0, 0, 64, 48)]) and [x[0] for x in actions] == ["read"] * len(looked), (looked, actions)); del actions[:], looked[:]
 # the window in front has to be the game's own: a browser tab "Path of Exile 2 - Wiki" isn't, and F3 means "find next" there
-was_ = m.front_window, m.game_windows, m.window_rect
+was_ = m.front_window, m.VO.game_in_front, m.window_rect
 m.front_window, m.window_rect = lambda: 7, lambda win: (1, 2, 3, 4)
-m.game_windows = lambda: [5, 6]; check(m.game_front() is None, "another window with the game's name in its title")
-m.game_windows = lambda: [5, 7]; check(m.game_front() == (1, 2, 3, 4), "the game")
+m.VO.game_in_front = lambda: False; check(m.game_front() is None, "another window is in front")
+m.VO.game_in_front = lambda: True; check(m.game_front() == (1, 2, 3, 4), "the game")
 m.front_window = lambda: None; check(m.game_front() is None, "not on Windows")
 def broken(): raise OSError("no such window")
 m.front_window = broken; check(m.game_front() is None, "can't be told: no picture")
-m.front_window, m.game_windows, m.window_rect = was_
+m.front_window, m.VO.game_in_front, m.window_rect = was_
+check(not m.VO.is_game("Path of Exile 2 - Wiki - Google Chrome", "Chrome_WidgetWin_1") and m.VO.is_game("Path of Exile 2", "POEWindowClass"), "by the rule that counts before every click")
 # which windows are the game's, with a made-up Windows: also with something behind the name (Kakao's version), the plain name first; a browser, a folder and a text file about the game aren't
 if not m.IS_WIN:
     import ctypes

@@ -240,7 +240,7 @@ def game_front():
     """window_rect() of the game when it is in front, or None. Only for a window that is really the game's (game_windows): "Path of Exile 2 - Wiki" in a browser isn't."""
     try:
         win = front_window()
-        return window_rect(win) if win and win in game_windows() else None
+        return window_rect(win) if win and VO.game_in_front() else None
     except Exception:
         return None
 
@@ -3722,7 +3722,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                   ("Chaos spam", "Roll a rare with Chaos Orbs until it hits your stats"),
                   ("Upgrades", "What to get next for your character"),
                   ("Search regex", "Stash search text and your waystone no-go list"),
-                  ("Waystone roller", "Fill and corrupt a tab of waystones"),
+                  ("Waystone roller", "Fill a tab of waystones, and price them"),
                   ("Prices", "What anything is worth"),
                   ("Temple", "Which card goes where, read from your screen"))
 
@@ -5365,7 +5365,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         if not xml or self.up_guide is not None:
             self._up_work()
             return
-        self._up_say(self.up_status, "Reading your guide...")
+        self._up_say(self.up_status, "Reading your guide. This can take half a minute...")
         seq, picked = self.up_seq, self.vars["build_skill"].get()
         stats = BD.Build(st.code).stats if st.own == PC.PobBuild(st.code).stage("").title else {}
         self.en.look(xml, lambda r, err: self.q.put(("engine", lambda: self._up_looked(r, err) if seq == self.up_seq else None)), stats,
@@ -11471,6 +11471,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
     # Waystone roller tab
     # =====================================================================
     WR_ORBS = (("alch", "Alchemy"), ("exalt", "Exalted"), ("vaal", "Vaal"))
+    WR_NAMES = {"alch": "Orb of Alchemy", "exalt": "Exalted Orb", "vaal": "Vaal Orb"}
     WR_TICKS = {"alch": ("Alchemy normal and magic ones first", "Makes a normal (white) or magic (blue) waystone rare. A magic one loses the mods it has. Without this, they are skipped."),
                 "exalt": ("Exalted Orbs up to 6 modifiers", "Fills the open slots. It looks again after each orb, and stops when a mod you avoid comes."),
                 "vaal": ("Vaal Orb at the end", "Corrupts it: no orb can change it after that. It can go a tier up or down, get more modifiers, have all of them turned into prefixes or "
@@ -11589,12 +11590,13 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
 
     def _wr_show_cost(self):
         self.wr_cost_lbl.config(text=self._wr_cost() + "\nOne with a mod you avoid gets no more orbs" + (
-            ", and no Vaal Orb: it can still go into the 3 to 1 at the Forgemaster's Bench." if self.vars["wr_use_vaal"].get() else "."))
+            ", and no Vaal Orb: below Tier 15 it can still go into the 3 to 1 at the Forgemaster's Bench." if self.vars["wr_use_vaal"].get() else "."))
 
     # ---- what are they worth? (poe2_waystones)
-    WR_WORTH_TIP = ("Reads the waystones in the cells you chose (no clicks), then asks the trade site what sellers want for ones with the same totals at the top: Monster Effectiveness, Item Rarity, "
-                    "Pack Size, Waystone Drop Chance and Monster Rarity. About ten questions for the whole tab, however many waystones are in it.\n\n"
-                    "An estimate: what sellers ask, the cheapest five on average, and only for the best total. One with two good totals can bring more. The app never lists anything for you.\n\n"
+    WR_WORTH_TIP = ("Moves your mouse over the cells you chose and copies each waystone (no clicks, but it is automation: ban risk). Then it asks the trade site what sellers want for ones with the same totals at the top: Monster Effectiveness, Item Rarity, "
+                    "Pack Size, Waystone Drop Chance and Monster Rarity. About ten searches for the whole tab, however many waystones are in it: up to 22 of the requests below.\n\n"
+                    "Worth selling means: at least twice what any waystone of that tier brings. An estimate: what sellers ask, the cheapest five on average, and only for the best total. One with two good totals can bring "
+                    "more. The app never lists anything for you.\n\n"
                     "The trade site allows 30 requests in ten minutes, your browser included. When they are used up it waits and goes on by itself.")
     WR_WORTH_COLS = (("cell", "Cell", 122), ("price", "They ask", 90), ("n", "Sellers", 80), ("why", "For its", 160), ("tier", "Tier", 48))
 
@@ -11636,7 +11638,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         t = self.__dict__.get("wr_texts")
         self.wr_worth_lbl.config(foreground=fg or MUTED, text=text or (
             f"The run that ended at {t['when']} read {len(t['texts'])} of them: they can be priced right away." if t else
-            "Reads the chosen cells (no clicks) and asks the trade site about 10 questions for the whole tab. You get a list: which ones sell, for about how much, and where they are."))
+            "Moves the mouse over the chosen cells, copies each waystone (no clicks) and asks the trade site about 10 questions for the whole tab. You get a list: which ones sell, for about how much, and where they are."))
 
     def _wr_worth(self):
         """Price them: what the last run read, or read them first. While it asks: stop."""
@@ -11686,10 +11688,12 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 league, cpd, epc, prices, _stamp, other = self._up_prices(lambda: seq == self.wr_seq)
 
                 def ask(need):
+                    if seq != self.wr_seq:
+                        raise UG.Stopped
                     total, got = client.prices(WP.query(need, TR.MARKET_STATUS), league, 10)
                     s_ = TR.price_summary([TR.to_chaos(x, cpd, epc, prices) for x in got])
                     return {"price": s_["low"] if s_ else None, "n": s_["n"] if s_ else 0, "total": total}
-                out = dict(WP.work(ways, ask, tell), league=league, other=other, when=time.strftime("%H:%M"))
+                out = dict(WP.work(ways, ask, tell), league=league, other=other, when=time.strftime("%H:%M"), read=t.get("when"))
             except UG.Stopped:
                 return
             except TR.RateLimited as e:
@@ -11730,16 +11734,17 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         out["good"], rest = good + rare, len(out["rows"]) - len(good) - len(rare) - left
         floor = out["floor"]
         any_ = self._price_words(floor["price"]) if WP.sold(floor) else ""
-        say = f"{len(good)} of {len(out['rows'])} are worth selling." if good else f"None of these {len(out['rows'])} is worth more than any other {tier}." if any_ and not rare and not left else \
+        say = f"{len(good)} of {len(out['rows'])} are worth selling." if good else f"None of these {len(out['rows'])} brings twice what any {tier} does." if any_ and not rare and not left else \
             f"None of these {len(out['rows'])} is surely worth selling." if any_ else f"Fewer than {WP.SELLERS} sellers have any {tier}, so there is no price to compare with: none is marked as worth selling."
         if any_ and rest:
-            say += f" {'The other ' if good and not rare and not left else ''}{rest} bring{'s' if rest == 1 else ''} about {any_}, like any {tier}." if good or rare or left else f" Those ask about {any_}."
+            say += f" {'The other ' if good and not rare and not left else ''}{rest} bring{'s' if rest == 1 else ''} less than twice the {any_} of any {tier}." if good or rare or left else f" Any {tier} asks about {any_}."
         if rare:
             say += f" {len(rare)} {'has' if len(rare) == 1 else 'have'} a total that hardly anybody sells: the price is unknown, so look for yourself."
         if left:
             say += f" {left} can be worth more: there {'was' if left == 1 else 'were'} no question{'' if left == 1 else 's'} left for {'it' if left == 1 else 'them'}."
         say += f" {out['lower']} of a lower tier {'was' if out['lower'] == 1 else 'were'}n't looked at." if out["lower"] else ""
         say += f" It stopped early ({str(out['cut'])[:90]}), so some can be worth more." if out["cut"] else ""
+        say += f" The waystones as they were at {out['read']}." if out.get("read") not in (None, out["when"]) else ""
         say += f" Estimates at {out['when']}: what sellers ask, the five cheapest on average" + (f", counted with prices from {out['other']}." if out["other"] else ".")
         self._wr_worth_end(say, ORANGE if out["cut"] or not any_ else None)
         tv = self.wr_worth_tree
@@ -11980,8 +11985,11 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 ox, oy = stacks[kind][idx[kind]]
                 self._use_ctx = ("Waystone roller", names[kind])
                 try:
-                    self._apply_orb(ox, oy, x, y, cfg)
-                except _NoOrb:
+                    self._orb_ready(ox, oy, cfg, self.WR_NAMES[kind], True)          # the orb that is meant, not only any stack: a Vaal Orb there would corrupt all of them
+                    self._apply_orb(ox, oy, x, y, cfg, checked=True)
+                except _NoOrb as e:
+                    if e.found:
+                        q.put(("log", e.text(), RED))
                     self._use_ctx = None
                     idx[kind] += 1                    # empty stack, found before any click: try the next one
                     if idx[kind] < len(stacks[kind]):
@@ -12171,7 +12179,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                     q.put(("wcell", r, c, "hit" if how == "good" else "miss"))
                 push()
                 if single and how == "left" and not cfg["dry_run"]:
-                    result = ("LEFT ALONE", ACCENT, f"{say[0].upper() + say[1:]}. " + "It stays uncorrupted, so it can still go into a 3 to 1. " * cfg["use_vaal"] + self._wr_orbs_used(st))
+                    result = ("LEFT ALONE", ACCENT, f"{say[0].upper() + say[1:]}. " + "It stays uncorrupted: below Tier 15 it can still go into a 3 to 1. " * cfg["use_vaal"] + self._wr_orbs_used(st))
                     return
                 if how != "left" and not cfg["dry_run"] and cfg["stop_on_hit"]:
                     break
@@ -12222,7 +12230,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 out.append(f"{st['spoiled']} of them {'has' if st['spoiled'] == 1 else 'have'} a mod you avoid now, or {'misses' if st['spoiled'] == 1 else 'miss'} your goal.")
         if st["left"]:
             one = st["left"] == 1
-            out.append(f"{st['left']} {('stays' if one else 'stay') + ' uncorrupted' if vaal else 'left'}: a mod you avoid, or short of your goal. {'It' if one else 'They'} can still go into a 3 to 1.")
+            out.append(f"{st['left']} {('stays' if one else 'stay') + ' uncorrupted' if vaal else 'left'}: a mod you avoid, or short of your goal. Below Tier 15 {'it' if one else 'they'} can still go into a 3 to 1.")
         return " ".join(out + [self._wr_orbs_used(st)])
 
     def wr_test_positions(self):
@@ -19659,8 +19667,11 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 ox, oy = stacks[kind][idx[kind]]
                 self._use_ctx = ("Transmute & Augment", names[kind])
                 try:
-                    self._apply_orb(ox, oy, x, y, cfg)
-                except _NoOrb:
+                    self._orb_ready(ox, oy, cfg, f"Orb of {names[kind]}")
+                    self._apply_orb(ox, oy, x, y, cfg, checked=True)
+                except _NoOrb as e:
+                    if e.found:
+                        q.put(("log", e.text(), RED))
                     self._use_ctx = None
                     idx[kind] += 1                    # empty stack, found before any click: try the next one
                     if idx[kind] < len(stacks[kind]):
@@ -20502,11 +20513,11 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
     def _copy_item(self, cfg):
         return self._copy_at(cfg["item_x"], cfg["item_y"], cfg)
 
-    def _orb_ready(self, ox, oy, cfg, want=""):
+    def _orb_ready(self, ox, oy, cfg, want="", only=False):
         """Before an orb is right-clicked: is a stack there? With none, the right-click does nothing and the left-click
         after it picks the item up (seen in the game 2026-12-21). The stack is copied (no click) once and counted
         down, so a full stack costs one extra copy; at zero it is read again. Raises _NoOrb when nothing is there, or
-        (English text, when `want` is given) a different currency. Returns the orb's name when it read the stack."""
+        (English text, when `want` is given) a different currency. only: a Greater or Perfect one is a different one, too. Returns the orb's name when it read the stack."""
         left = self.__dict__.setdefault("_orb_left", {})
         self._orb_at = ox, oy
         if left.get((ox, oy), 0) > 0:
@@ -20517,7 +20528,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         n, name = orb_stack(text)
         if not n:
             raise _NoOrb(want, name)
-        if want and "Stack Size:" in text and want.lower() not in name.lower():
+        if want and "Stack Size:" in text and (want.lower() != name.lower() if only else want.lower() not in name.lower()):
             raise _NoOrb(want, name)
         left[(ox, oy)] = n - 1
         return name

@@ -24,10 +24,10 @@ check(T.rgba(bytes((1, 2, 3, 0, 9, 8, 7, 0))) == bytes((3, 2, 1, 255, 7, 8, 9, 2
 # ---- what the rooms are worth: nothing known is unknown, never 0
 P = {"architect's orb": 2.0, "vaal cultivation orb": 2.0, "crystallised corruption": .5, "vaal armourer's infuser": .2, "vaal catalysing infuser": 2.5}
 rows = T.worth(lambda n: P.get(n.lower())); by = {r["id"]: r for r in rows}
-check([r["id"] for r in rows[:2]] == sorted(("corruption", "sacrifice"), key=lambda i: T.RUNS[i][0]) and T.best(rows) == rows[0]["id"], [(r["id"], r["each"]) for r in rows])
+check([r["id"] for r in rows[:2]] == sorted(("corruption", "sacrifice"), key=lambda i: T.RUNS[i][0][1]) and T.best(rows) == rows[0]["id"], [(r["id"], r["each"]) for r in rows])
 check(by["alchemy"]["low"] is None and by["alchemy"]["each"] is None and by["smithy"]["each"] is None and by["smithy"]["middle"] is None and (by["smithy"]["low"], by["smithy"]["high"]) == (.2, 2.5), by)
 none = T.worth(lambda n: None); check(T.best(none) == "" and len(none) == 5 and all(r["low"] is None and r["high"] is None for r in none), none)
-check(all(a < b for a, b in T.RUNS.values()) and set(T.RUNS) == {r[0] for r in T.ROOMS}, "the unlucky number is the larger one")
+check(all(a[0] <= a[1] < b[0] <= b[1] for a, b in T.RUNS.values()) and set(T.RUNS) == {r[0] for r in T.ROOMS}, "the unlucky number is the larger one")
 
 if T.missing():
     print(f"smoke_temple: {checks} checks OK (the planner not run: no {T.missing()})"); sys.exit(0)
@@ -154,9 +154,9 @@ page, error = ask(T.Solver(folder), "page"); check(not error and page["phase"] =
 held = b"\x20\x20\x20\x00" * 1200; before = sys.getrefcount(held); s3 = T.Solver(tempfile.mkdtemp()); ask(s3, "screen", 40, 30, held); got.clear(); end = time.time() + 5
 while sys.getrefcount(held) > before and time.time() < end: time.sleep(.05)
 check(sys.getrefcount(held) == before, "nothing holds on to a picture after its answer")
-quick = T.Solver(tempfile.mkdtemp(), idle=.3); ask(quick, "page"); end = time.time() + 10
-while quick.thread is not None and time.time() < end: time.sleep(.05)
-check(quick.thread is None, "the memory is free after a while"); check(ask(quick, "page")[0]["phase"] == "setup", "and it starts again")
+real_ = T.Solver._kept; T.Solver._kept = lambda self: (_ for _ in ()).throw(PermissionError("locked")); page, error = ask(T.Solver(folder), "act", "load:demo"); T.Solver._kept = real_
+check(page is None and "locked" in error and open(os.path.join(folder, T.KEPT)).read() == "{broken", "a file that is locked for a moment isn't an empty temple: nothing is saved over it")
+import inspect; check("timeout" not in inspect.getsource(T.Solver._run), "it stays while the app is open: after ten quiet minutes the steps to undo and an open question were gone")
 lost = T.Solver(os.path.join(folder, "nowhere")); page, error = ask(lost, "act", "load:demo"); check(not error and "couldn't be saved" in page["unsaved"], "a folder that can't be written")
 
 from own_screen import before

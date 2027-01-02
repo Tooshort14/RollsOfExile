@@ -901,6 +901,14 @@ def serve(inp=None, out=None):
         pass
 
 
+def _temple():
+    """Only for tools/try_engine.py, before a release: does the Temple page's planner work in the packed program, too? It is its example, planned."""
+    import poe2_temple as TP
+    planner = TP.Planner()
+    planner.load("")
+    return {"steps": [b["text"] for b in planner.act("load:demo")["blocks"] if b["k"] == "step"], "fast": planner.lua is not None}
+
+
 def _serve(inp, out):
     def say(d):
         line = memoryview(json.dumps(d).encode() + b"\n")
@@ -921,7 +929,7 @@ def _serve(inp, out):
         try:
             q = json.loads(line)
             t = time.time()
-            say({"id": q["id"], "answer": ask(q["do"], q.get("with") or {}), "seconds": round(time.time() - t, 3)})
+            say({"id": q["id"], "answer": _temple() if q["do"] == "temple" else ask(q["do"], q.get("with") or {}), "seconds": round(time.time() - t, 3)})
         except Gone:
             raise
         except Exception as e:

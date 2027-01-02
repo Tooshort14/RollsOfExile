@@ -27,7 +27,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 FILE = os.path.join(HERE, "data", "temple.zip")
 KEPT = "temple.json"
 SOURCE = "https://github.com/HonorCodes/a-temple-solver"
-IDLE = 600                                    # seconds without a question, then the memory is free again
 STACK = 32 * 1024 * 1024                      # the planner calls itself often
 MOST_LINES = 1600                             # a higher picture is halved: 4K becomes 1080 lines
 _BYTES = {"image": {3}, "greys": {3}, "even": {1}, "icon": {0}, "match": {1, 4}, "period": {0}}       # fast.lua: which of its arguments are bytes ...
@@ -194,8 +193,8 @@ class Planner:
 class Solver:
     """The window's side: then(page, error) comes on the planner's own thread, so the window passes it on to itself. The temple is saved after every change."""
 
-    def __init__(self, folder, idle=IDLE, planner=Planner):
-        self.path, self.idle, self.make = os.path.join(folder, KEPT), idle, planner
+    def __init__(self, folder, planner=Planner):
+        self.path, self.make = os.path.join(folder, KEPT), planner
         self.q, self.thread, self.lock, self.saved = queue.Queue(), None, threading.Lock(), None
 
     def ask(self, what, *args, then):
@@ -217,8 +216,8 @@ class Solver:
         try:
             with open(self.path, encoding="utf-8") as f:
                 return f.read()
-        except (OSError, UnicodeDecodeError):
-            return ""
+        except (FileNotFoundError, UnicodeDecodeError):
+            return ""                                       # another error goes on: a file that is only locked for a moment isn't an empty temple, and the next click would save that over it
 
     def _keep(self, text):
         if text == self.saved:
@@ -235,14 +234,7 @@ class Solver:
     def _run(self):
         planner = None
         while True:
-            try:
-                job = self.q.get(timeout=self.idle)
-            except queue.Empty:
-                with self.lock:                             # nobody asked for a while: the memory is free, the next question starts anew
-                    if self.q.empty():
-                        self.thread = None
-                        return
-                continue
+            job = self.q.get()                              # it stays for as long as the app is open: a run takes longer than any pause, and the steps to undo and an open question would be gone (it is 10 MB)
             if job is None:
                 return
             what, args, then = job
@@ -266,14 +258,14 @@ class Solver:
 
 # ---------------------------------------------------------------- what the rooms give
 # What stands in a room at tier III and sells on the Currency Exchange (game data by raiddex.com and poexile.com, read 1 Jan 2027). runs: how many runs it took in our
-# own simulation from an empty temple (temple/simulate.mjs: 6 cards, a third of them Paths, a run takes a tenth of the tiles): half of the temples had it by the first
+# own simulation from an empty temple (temple/simulate.mjs: 6 cards, a run takes a tenth of the tiles; each number from a third of the cards being Paths, as Temple Solver has it, to half, as the wiki says): half of the temples had it by the first
 # number, 9 in 10 by the second. Without medallions. ALTAR: these two grow with Sacrifice Room cards, and the simulation gives one every run once the Altar stands. How often they really come, nobody has
 # counted. With one in a third of the runs it takes 10 to 13 runs (9 in 10: 30 to 33) for the Apex and 11 (27 to 29) for the Cathedral, so the page names the condition.
 ROOMS = (("corruption", "Locus of Corruption", ("Architect's Orb",), False), ("sacrifice", "Apex of Oblation", ("Vaal Cultivation Orb",), False),
          ("alchemy", "Grand Phylactory", ("Core Destabiliser",), False), ("thaumaturge", "Thaumaturge's Cathedral", ("Crystallised Corruption",), False),
          ("smithy", "Golden Forge", ("Vaal Armourer's Infuser", "Vaal Blacksmith's Infuser", "Vaal Arcanist's Infuser", "Vaal Catalysing Infuser"), True))
 ALTAR = ("sacrifice", "thaumaturge")
-RUNS = {"corruption": (8, 21), "sacrifice": (6, 16), "alchemy": (10, 21), "thaumaturge": (7, 16), "smithy": (9, 18)}
+RUNS = {"corruption": ((8, 11), (21, 23)), "sacrifice": ((6, 6), (16, 19)), "alchemy": ((10, 12), (21, 26)), "thaumaturge": ((7, 10), (16, 22)), "smithy": ((9, 12), (18, 25))}
 
 
 def worth(price_of):
@@ -283,9 +275,9 @@ def worth(price_of):
     for rid, room, names, stays in ROOMS:
         prices = [(n, price_of(n)) for n in names]
         known = [p for _n, p in prices if p is not None]
-        half, most = RUNS[rid]
+        half, most = RUNS[rid]                              # the larger number of each counts for the order: nobody knows which is right
         out.append({"id": rid, "room": room, "prices": prices, "stays": stays, "runs": half, "unlucky": most, "low": min(known) if known else None, "high": max(known) if known else None,
-                    "gaps": len(names) - len(known), "middle": statistics.median(known) if len(known) == len(names) else None, "each": known[0] / half if len(names) == 1 and known else None})
+                    "gaps": len(names) - len(known), "middle": statistics.median(known) if len(known) == len(names) else None, "each": known[0] / half[1] if len(names) == 1 and known else None})
     return sorted(out, key=lambda r: (r["each"] is None, -(r["each"] or 0), -(r["high"] or 0)))
 
 

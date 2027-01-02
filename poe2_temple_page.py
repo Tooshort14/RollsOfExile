@@ -44,6 +44,11 @@ def tile_at(px, py, x, y, dx, dy):
     return r * 9 + c if 0 <= c < 9 and 0 <= r < 9 else None
 
 
+def span(two):
+    """(8, 11): "8 to 11"; (6, 6): "6"."""
+    return f"{two[0]} to {two[1]}" if two[0] != two[1] else f"{two[0]}"
+
+
 class Board(tk.Canvas):
     """The temple: 81 tiles on their corner, like the console in the game. said(words): what is under the mouse."""
 
@@ -187,7 +192,7 @@ class TemplePage:
 
     def __init__(self, app, ui, folder):
         self.app, self.ui, self.pics, self.raw, self.page_now, self.open_folds = app, ui, {}, None, None, set()
-        self.solver, self.busy, self.wide, self.redraw, self.taken = TP.Solver(folder), False, 0, None, None
+        self.solver, self.busy, self.wide, self.redraw, self.taken, self.drawn = TP.Solver(folder), False, 0, None, None, 0.0
         root = app._tab("Temple")
         root.columnconfigure(0, weight=11, uniform="t")
         root.columnconfigure(1, weight=9, uniform="t")
@@ -297,7 +302,7 @@ class TemplePage:
         self.show_worth()
         need = TP.missing()
         if need:
-            return self._trouble("This page needs one more library (quickjs-ng). Close the app and start it with " + self.ui.DK.words()["start"] + ": it gets it by itself." if need == "library"
+            return self._trouble("This page needs one more library (quickjs-ng). Close the app and start it with " + self.ui.DK.words()["start"] + ": it gets it by itself. If that doesn't help, it needs the internet and Python 3.10 or newer." if need == "library"
                                  else "A file of this page is missing (data/temple.zip). Install the app again.")
         if self.page_now is None and not self.busy:
             self._ask("page")
@@ -310,7 +315,7 @@ class TemplePage:
         self.solver.ask(what, *args, then=then)
 
     def act(self, what):
-        if self.page_now is not None:
+        if self.page_now is not None and not self.busy:              # the second click of a double click is meant for what was there before
             self._ask("act", what)
 
     def _answer(self, page, error):
@@ -347,8 +352,10 @@ class TemplePage:
         return self.ui.hk_show(self.app.temple_key) if self.app.temple_key else ""
 
     def key_pressed(self):
-        """The player pressed the key in the game: one picture, now."""
+        """The player pressed the key in the game: one picture, now. The app shows this page then, whatever was open."""
         self._take(self.ui.game_front())
+        tabs = self.app.tabs
+        tabs.select(next(i for i in range(tabs.index("end")) if tabs.tab(i, "text") == "Temple"))
 
     def read_now(self):
         box = None
@@ -362,7 +369,9 @@ class TemplePage:
         self._take(box)
 
     def _take(self, box):
-        if self.busy or TP.missing():
+        if TP.missing():
+            return self.opened()                     # it says what is missing
+        if self.busy:
             return
         if box and self.raw is None:
             self.raw = self.ui.FM.screen() or False
@@ -371,6 +380,8 @@ class TemplePage:
             self.raw.close()                         # the memory the picture was in: nothing of it stays
         if not bits:
             return self._say_heard({"note": "The game's window couldn't be read.", "tone": "bad"})
+        if max(max(bits[k::4 * 997], default=0) for k in range(3)) < 8:                # about 2,000 points of it, all colours
+            return self._say_heard({"note": "The picture is black: Windows gives no picture of a game in exclusive full screen. Set the game to Windowed Fullscreen in its options and press the key again.", "tone": "bad"})
         self.taken = box
         self._say_heard({"note": "Reading your temple …"})
         self._ask("screen", box[2] - box[0], box[3] - box[1], bits)
@@ -382,6 +393,8 @@ class TemplePage:
             self.read_file(path)
 
     def read_file(self, path):
+        if TP.missing():
+            return self.opened()
         try:
             with open(path, "rb") as f:
                 head = f.read(24)
@@ -458,6 +471,7 @@ class TemplePage:
         self._clear(self.turn)
         self._blocks(self.turn, page["blocks"])
         self.show_worth()
+        self.drawn = time.monotonic()
 
     def do(self, act):
         if act == "money":
@@ -514,9 +528,14 @@ class TemplePage:
         todo = [w]
         while todo:
             x = todo.pop()
-            x.bind("<Button-1>", lambda e: self.do(act))
+            x.bind("<Button-1>", lambda e: self._tap(act))
             x.config(cursor="hand2")
             todo += x.winfo_children()
+
+    def _tap(self, act):
+        """A click on one of them. Not right after the page was drawn: that is the second click of a double click, and another card lies there now."""
+        if time.monotonic() - self.drawn > .25:
+            self.do(act)
 
     def _picture(self, box, item, size, bg):
         """The small picture of a card or a medallion, or None."""
@@ -764,8 +783,8 @@ class TemplePage:
             w = max(110, room - round(150 * ui.ui_scale(self.worth_box)))
             tk.Label(f, text=f"{name}: {price}", bg="#1f232b", fg=ui.GREEN if r["id"] == top else ui.TEXT, font=("Segoe UI Semibold", 10), anchor="w", justify="left", wraplength=w).grid(
                 row=0, column=1, sticky="ew", padx=8, pady=(4, 0))
-            how = f"{r['room']} · from an empty temple, half have it by run {r['runs']}, 9 in 10 by run {r['unlucky']}" + (" · which one is luck, the room stays" if r["stays"] else "") + \
-                (" · with a Sacrifice Room card every run" if r["id"] in TP.ALTAR else "")
+            how = f"{r['room']} · from an empty temple, half have it by run {span(r['runs'])}, 9 in 10 by run {span(r['unlucky'])}" + (" · which one is luck, the room stays" if r["stays"] else "") + \
+                (" · with a Sacrifice Room card every run, longer with fewer" if r["id"] in TP.ALTAR else "")
             tk.Label(f, text=how, bg="#1f232b", fg=ui.MUTED, font=("Segoe UI", 8), anchor="w", justify="left", wraplength=w).grid(row=1, column=1, sticky="ew", padx=8, pady=(0, 4))
             btn = ttk.Button(f, text="Your goal" if going == r["id"] else "Go for it", style="Small.TButton", command=lambda i=r["id"]: self.act("goal:money=" + i))
             btn.grid(row=0, column=2, rowspan=2, padx=(0, 8))
@@ -776,7 +795,7 @@ class TemplePage:
         known = any(r["low"] is not None for r in rows)
         age = self.app.book.age_text() if self.app.book.when else ""
         self.worth_lbl.config(text=("Green brings the most for each run, of the rooms with one orb and a known price. The forge isn't compared. " if top else "") + ("Prices from poe.ninja" + (f", {age}. " if age else ". ") if known else "No prices yet. ") +
-                              "All of it is an estimate: the runs come from our own simulation without medallions. Using or taking what stands in a room costs you the room, only the forge stays.")
+                              "All of it is an estimate: the runs come from our own simulation without medallions, and the range from not knowing how many cards are Paths. Using or taking what stands in a room costs you the room, only the forge stays.")
         self.worth_btn.config(text="New prices" if known else "Load prices")
 
     def load_prices(self):

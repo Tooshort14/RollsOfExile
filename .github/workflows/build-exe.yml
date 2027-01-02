@@ -135,7 +135,7 @@ jobs:
             $log = Get-ChildItem -Path "try/$n", "$env:APPDATA", "$env:LOCALAPPDATA" -Filter errors.log -Recurse -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match "Exile|Roller|try" }
             if ($log) { Get-Content $log[0].FullName; exit 1 }
             python tools/try_engine.py "try/$n/$n.exe"
-            if ($LASTEXITCODE -ne 0) { Write-Host "$n.exe: the damage check doesn't work"; exit 1 }
+            if ($LASTEXITCODE -ne 0) { Write-Host "$n.exe: the damage check or the Temple page doesn't work"; exit 1 }
           }
           Remove-Item -Recurse -Force try -ErrorAction SilentlyContinue      # Windows may hold an exe for a moment after it ends
       - name: Checksum

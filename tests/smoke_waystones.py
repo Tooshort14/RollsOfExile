@@ -53,11 +53,13 @@ class Tab(Game):
 class Hole:
     def take(s, orb): return False
     def text(s): return ""
-def go(ways, deaf=(), stacks=None, then=None, **settings):
+def go(ways, deaf=(), stacks=None, then=None, names=None, **settings):
     """One run: (label, detail, log, numbers, {place: what the cell shows}). ways: one waystone, or a list of them for a stash tab."""
     global GAME
     many = isinstance(ways, list)
     GAME = Tab({(300 + 50 * i, 400): w for i, w in enumerate(ways)} if many else {STONE_AT: ways}, deaf, then=then)
+    for at, name in (names or {}).items():
+        GAME.stacks[at][:] = [name, 20]
     for at, n in (stacks or {}).items():
         GAME.stacks[at][1] = n
     a.vars["wr_mode"].set("stash" if many else "single")
@@ -183,6 +185,10 @@ end, text, log, st, cells = go([Way(), Way(adds=[COLD_GROUND] + SIX), Way("Rare"
 check(cells == {0: "hit", 1: "miss", 2: "hit"} and "2 waystones ready" in text and "1 left: a mod you avoid" in text and "2 Alchemy, 2 Exalted" in text and "Vaal" not in text, (cells, text))
 ticks()
 
+# ---- another orb at an orb's place (the inventory has shifted): it is never used. Vaal Orbs where the Alchemy should be corrupted ten of ten, and the page called them "Used: 10 Alchemy"
+real_go = dict(alch=ALCH, exalt=EX, vaal=VAAL)
+for at, wrong in ((ALCH, "Vaal Orb"), (EX, "Chaos Orb"), (EX, "Vaal Orb"), (EX, "Perfect Exalted Orb"), (VAAL, "Exalted Orb")):
+    wp = Way(); end, text, log, st, _c = go(wp, names={at: wrong}); check(GAME.stacks[at] == [wrong, 20] and end == "STOPPED" and "Out of" in text and any(wrong in str(l) for l in log), (wrong, end, text, GAME.used, log[-3:]))
 # ---- missed clicks, empty stacks ----
 picks()
 for deaf in ({1}, {2, 3}, {4}, {1, 3, 5, 7}):
@@ -264,12 +270,12 @@ gone = Rated("Rare", SIX, eff=63); gone.corrupted = True
 tab = [Rated("Rare", SIX, eff=52, drop=90), Rated("Normal"), gone, Rated("Rare", SIX, drop=70, tier=16), Rated("Unique", SIX[:2], head="Odd Isle\n", eff=90), Rated("Rare", SIX, drop=80)]
 got, said = price(tab)
 check([x[:3] for x in got] == [("row 1, column 3", "2.2 div", 9), ("row 1, column 1", "15 chaos", 9), ("row 1, column 4", "3 chaos", 9)], (got, said))
-check(got[0][3] == "63% Monster Effectiveness" and got[2][3] == "Tier 16" and "3 of 5 are worth selling" in said and "The other 2 bring about 1 chaos, like any Tier 15" in said and "Estimates" in said, (got, said))
+check(got[0][3] == "63% Monster Effectiveness" and got[2][3] == "Tier 16" and "3 of 5 are worth selling" in said and "The other 2 bring less than twice the 1 chaos of any Tier 15" in said and "Estimates" in said, (got, said))
 check(not GAME.used and not GAME.lefts and not GAME.rights and not GAME.takes, ("it only reads", GAME.used, GAME.lefts))
 check(all(l == "Test league" for l, _f in shop.got) and len(shop.got) <= WP.ASKS and {"map_tier": 15, "map_magic_monsters": 60} in [f for _l, f in shop.got], shop.got)
 check(a.wr_grid.state.get((0, 2)) == "sell" and a.wr_grid.state.get((0, 5)) != "sell", a.wr_grid.state)
 check(a._wr_look is False and a.wr_texts is None, "the next Start uses orbs again, and the next Price them reads again")
-got, said = price([Rated("Rare", SIX, drop=60)]); check(got == [] and "None of these 1 is worth more than any other Tier 15" in said, said)
+got, said = price([Rated("Rare", SIX, drop=60)]); check(got == [] and "None of these 1 brings twice what any Tier 15 does. Any Tier 15 asks about 1 chaos" in said, said)
 got, said = price([Way("Rare", SIX, extra="Unidentified")]); check("no waystone to price" in said and not shop.got, said)
 def tired(*x): raise TR.RateLimited("too many requests: try again in 9 minutes")
 shop.prices, real_ = tired, shop.prices; got, said = price(tab); check("The trade site is busy" in said and got == [], said); shop.prices = real_
@@ -286,7 +292,7 @@ check("map_magic_monsters" in opened[0] and "60" in opened[0] and "Test%20league
 def says(ways, ask): list_.clear(); line.clear(); a._wr_priced(dict(WP.work([WP.Way((0, i), 15, {**{k: 0 for k in WP.NAME}, **w}, False, "") for i, w in enumerate(ways)], ask), league="L", other="", when="12:00"), ""); return list(list_), line[-1]
 got, said = says([{"effectiveness": 62}, {}], lambda need: {"price": 1.0, "n": 2, "total": 2}); check(got and got[0][1] == "unknown" and "none is marked as worth selling" in said and "are worth selling" not in said, (got, said))
 got, said = says([{"effectiveness": 82}, {}, {}], lambda need: {"price": None, "n": 0, "total": 0} if need.get("effectiveness", 0) > 70 else {"price": 1.0, "n": 9, "total": 90})
-check([x[1:4] for x in got] == [("unknown", "hardly any", "82% Monster Effectiveness")] and "None of these 3 is surely worth selling" in said and "1 has a total that hardly anybody sells" in said and "2 bring about 1 chaos, like any Tier 15" in said, (got, said))
+check([x[1:4] for x in got] == [("unknown", "hardly any", "82% Monster Effectiveness")] and "None of these 3 is surely worth selling" in said and "1 has a total that hardly anybody sells" in said and "2 bring less than twice the 1 chaos of any Tier 15" in said, (got, said))
 steep = lambda need: {"price": 1 + sum(v / 10 for k, v in need.items() if k != "tier"), "n": 9, "total": 90}
 got, said = says([{k: 10 * ((i * n) % 9) for n, k in enumerate(WP.NAME, 1)} for i in range(60)], steep); check("can be worth more: there were no questions left for them" in said or "no question left for it" in said, said)
 

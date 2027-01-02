@@ -4,7 +4,7 @@
 - **Which card goes where:** open the Temple Console in the game and press F3. The app reads your board, cards and medallions and says what to place, in which order, and which rooms to run. It never clicks.
 - **Your goal:** a full temple, one room for its currency, Smithies, the way to Atziri, or your own layout.
 - **Worth selling today:** what the currency rooms bring, and about how many runs they take (estimates).
-- **How it sees your temple:** one picture of the part of the screen where the game is, each time you press the key. It's read on your PC and never saved or sent. "Is it safe?" says so now, also in Safe.
+- **How it sees your temple:** one picture of the part of the screen where the game is, each time you press the key or click Read the screen. It's read on your PC and never saved or sent. "Is it safe?" says so now, also in Safe.
 - The planning is Temple Solver by HonorCodes (github.com/HonorCodes/a-temple-solver), which comes with the app.
 
 **Upgrades**
@@ -14,7 +14,7 @@
 - **Fixed:** items with Runic Ward looked much better than they are on some builds.
 
 **Waystone roller** (Full)
-- **No more Chaos Orbs:** Alchemy, Exalted Orbs up to 6 modifiers, and a Vaal Orb if you tick it. A waystone with a modifier you avoid gets no more orbs.
+- **No more Chaos Orbs:** tick what it may use: Alchemy, Exalted Orbs up to 6 modifiers, a Vaal Orb. A waystone with a modifier you avoid gets no more orbs.
 - **Price them:** which waystones of a tab are worth selling, for about how much, and where they are.
 
 **Chaos spam** (Full)

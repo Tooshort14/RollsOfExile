@@ -262,7 +262,7 @@ function visits(board, now) {
   const { loot: here, beyond } = lootRooms(state, board)
   const clearing = now?.clearing && board === (state.run ? state.board : plan?.board) ? now.clearing : clearAdvice(state, board)
   const short = now?.rooms ? now : null
-  const labs = [...reachable(board)].filter((i) => sealedLab(board[i]))
+  const labs = [...reachable(board)].filter((i) => sealedLab(board[i]) && !(more.money === 'alchemy' && !state.run))
   const crossing = labs.filter((i) => short?.rooms.some((r) => r.i === i))
   const out = []
   if (labs.length)
@@ -270,7 +270,7 @@ function visits(board, now) {
       text(`Alchemy Lab at ${places(crossing.length ? crossing : labs)}: ${crossing.length ? 'its doors can lock on this way.' : 'skip it, its doors can lock.'} Using or taking the Soul Core Infuser can turn it into a Path.`, '', 'warn'),
     )
   if (!short && !state.run?.atziri && !state.run?.architectDefeated && clearing.clear)
-    out.push(strong(labs.length ? 'Clear everything you can reach without the Lab.' : 'Clear every room.'), quiet(clearing.reason))
+    out.push(strong(labs.length ? 'Clear everything you can reach without the Lab.' : 'Clear every room.'), quiet(why(clearing.reason)))
   if (short) {
     if (!short.rooms.length) {
       if (!short.boss && !state.run) out.push(strong('Nothing is worth running.'), quiet('Go in, leave and close the temple. Your next cards come either way.'))
@@ -279,7 +279,7 @@ function visits(board, now) {
       out.push(
         head(
           boss ? `Run these to reach ${boss === 'atziri' ? 'Atziri' : 'the Architect'}` : 'Worth running',
-          boss ? 'The door opens once half of the temple’s rooms are done. These are enough.' : `In walking order. ${clearing.reason} Your next cards come either way.`,
+          boss ? 'The door opens once half of the temple’s rooms are done. These are enough.' : `In walking order. ${why(clearing.reason)} Your next cards come either way.`,
         ),
         chips(short.rooms.map(({ i, reason, small }, n) => ({ text: `${n + 1}  ${small ? coord(i) : room(i, board)}`, card: card(board[i]), act: 'inspect:' + i, tip: reason }))),
       )
@@ -501,13 +501,16 @@ function futurePanel() {
   ]
 }
 
+// The layout that the app itself makes for a currency room isn't one the player made.
+const why = (reason) => (more.money ? reason.replace('Your custom layout is in place.', 'The rooms for your goal are in place.') : reason)
+
 // ---- a currency room ----
 function moneyText(board) {
   const name = gameName(tile(more.money, 3))
   const { done, at, have, how } = moneyStep(board, more.money, layoutOf(state))
   const now = moneyStep(state.board, more.money, layoutOf(state))
   if (more.money === 'smithy') return done ? [strong(`Take the Vaal Infuser from every ${name}. The room stays.`, how, 'good')] : [quiet(`Goal: ${name}. ${have}`, how)]
-  if (done) return [strong(`The ${name} at ${at} is ready${now.done && now.at === at ? '' : ' after these steps'}. Take the currency in it.`, 'Using it there or taking it costs you the room, so sell it on the Currency Exchange or use it.', 'good')]
+  if (done) return [strong(`The ${name} at ${at} is ready${now.done && now.at === at ? '' : ' after these steps'}. Take the currency in it.${more.money === 'alchemy' ? ' Its doors can lock while you are inside.' : ''}`, 'Using it there or taking it costs you the room, so sell it on the Currency Exchange or use it.', 'good')]
   return [quiet(`Goal: ${name}. ${have}`, how)]
 }
 
@@ -808,12 +811,14 @@ function story() {
   const changed = told.next !== state
   if (changed) change(told.next, told.plan ?? null)
   if (state.example) state = { ...state, example: false }
-  heard = told.note ? { note: told.note, undo: changed } : null
+  heard = told.note ? { note: ours(told.note), undo: changed } : null
   const e = state.encounter
   if (e && !e.review)
     heard = { note: !e.cards.length ? 'No offered cards found. Click the ones you see.' : !e.tiles.length ? 'No lit tiles found. Select a card in the game and press the key again, or click the tiles.' : 'Check the cards and the lit tiles, then plan the rewards.', undo: changed }
   reading = null
 }
+// Temple Solver's own notes speak of pasting a screenshot; here the player presses a key.
+const ours = (note) => note.replace('then paste your next cards', 'then press the key with your next cards').replace('Paste your new cards next', 'Press the key with your new cards next').replaceAll('screenshot', 'picture')
 function askSpot(words, blocks) { // about a spot of a picture: the window shows what was read so far
   ask(words, blocks)
   dialog.spot = true

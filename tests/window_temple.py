@@ -93,6 +93,13 @@ a.vars["temple_key"].set("F6"); t.key_changed(); check(a.temple_key == "" and "n
 del t._take; t._take(None); check(until(a, lambda: "couldn't be read" in words(), 5), words()[-200:])
 shut = []; bits = bytes(b"".join(bytes((px[i + 2], px[i + 1], px[i], 0)) for i in range(0, len(px), 4))); t.raw = lambda box: bits; t.raw.close = lambda: shut.append(1); t._take((5, 7, 5 + w, 7 + h)); until(a, lambda: not t.busy, 60); check(t.page_now["taken"] == (5, 7, 5 + w, 7 + h), "where the picture was taken")
 check(shut == [1], "the memory the picture was in is given back at once")
+# a game in exclusive full screen gives a black picture: that is said, not "open the console"
+t.raw = lambda box: b"\x00\x00\x00\xff" * 64000; t._take((0, 0, 320, 200)); check(until(a, lambda: "Windowed Fullscreen" in words(), 5) and not t.busy, words()[-300:])
+# the key shows this page, whatever was open; the second click of a double click takes nothing away
+index = lambda name: next(i for i in range(a.tabs.index("end")) if a.tabs.tab(i, "text") == name)
+a.tabs.select(index("Home")); a.update(); m.game_front = lambda: None; t.key_pressed(); a.update(); check(a.tabs.tab(a.tabs.select(), "text") == "Temple", a.tabs.tab(a.tabs.select(), "text"))
+did = []; real_ask, t._ask = t._ask, lambda *x: did.append(x); t.busy = False; t.drawn = time.monotonic(); t._tap("remove:0"); check(not did, "right after it was drawn"); t.drawn -= 1; t._tap("remove:0"); check(did == [("act", "remove:0")], did)
+t.busy = True; t._tap("remove:1"); t.act("undo"); check(len(did) == 1, "while it calculates"); t.busy = False; t._ask = real_ask
 # a picture made to fill the memory: refused before it is opened. And what isn't a PNG
 import struct, zlib
 big = os.path.join(DIR, "big.png"); chunk = lambda kind, body: struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))

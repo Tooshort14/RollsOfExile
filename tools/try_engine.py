@@ -26,6 +26,12 @@ asked.wait(60)
 r = why.get("r") or {}
 arrow = bool(r.get("survivability")) and all(r.get(k) for k in ("new", "gone", "numbers"))          # which stats of an item do it
 print(f"the arrow: {r.get('new')} new, {len(r.get('gone') or [])} gone {why.get('err') or ''}")
+temple, told = {}, threading.Event()                          # the Temple page: its library, its file and the fast reader are in the program, and they work
+engine.ask("temple", {}, lambda r, err: (temple.update(r=r, err=err), told.set()))
+told.wait(120)
+t = temple.get("r") or {}
+plans = len(t.get("steps") or []) > 2 and bool(t.get("fast"))
+print(f"the Temple: {t or temple.get('err') or 'no answer'}")
 p = engine.p
 engine.close()
 try:
@@ -35,4 +41,4 @@ except Exception:
 time.sleep(1)
 left = set(glob.glob(os.path.join(tempfile.gettempdir(), "_MEI*"))) - before             # ...and takes the folder it unpacked itself into with it
 print(f"stopped: {code}, folders left behind: {len(left)}")
-sys.exit(0 if n and not apart and arrow and code == 0 and not left else 1)
+sys.exit(0 if n and not apart and arrow and plans and code == 0 and not left else 1)

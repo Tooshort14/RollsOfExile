@@ -23,7 +23,7 @@ sys.path.insert(0, ROOT)
 import poe2_update as UP
 
 MAIN = "poe2_roller.py"
-DATA = re.compile(r"PoE2_\w+\.(json|csv)|pob_\w+\.zip|RollsOfExile(_\d+)?\.png")          # what the program's own data files are called
+DATA = re.compile(r"PoE2_\w+\.(json|csv)|pob_\w+\.zip|temple\.zip|RollsOfExile(_\d+)?\.png")          # what the program's own data files are called
 BESIDE = ("Start_RollsOfExile.bat", "Start-RollsOfExile.ps1", "Start_RollsOfExile.command", "README_FIRST.txt", "README.md", "LICENSE", "requirements.txt")
 CLICKS = ("pyautogui", "pymsgbox", "pytweening", "pyscreeze", "mouseinfo", "pygetwindow")       # the library that presses keys and clicks, and what comes with it
 # The version that players have does the next update. This is what the updaters from 0.21.0 to 0.23.0 take: a file with another kind of name would stay

@@ -274,7 +274,7 @@ def _maps(full, copy):
         *_only(full,
                head("Make a whole tab ready"),
                step("Open Waystone roller and tick the orbs you want to use: an Orb of Alchemy, Exalted Orbs up to 6 modifiers, and a Vaal Orb at the end if you like.", "Waystone roller", "Exalted Orbs up to 6 modifiers"),
-               step("It uses the mods you just picked. A waystone with one you avoid gets no more orbs, so it can still go into the 3 to 1.", "Waystone roller", "Choose mods..."),
+               step("It uses the mods you just picked. A waystone with one you avoid gets no more orbs. Below Tier 15 it can still go into the 3 to 1.", "Waystone roller", "Choose mods..."),
                step("Test it on the first one, then start.", "Waystone roller", "Test read"),
                step("Which ones to sell? This asks the trade site about ten questions for the whole tab and lists the ones that bring more than the rest, with their price and where they are.", "Waystone roller", "Price them"),
                careful("This page clicks in the game for you: ban risk."),
@@ -307,11 +307,11 @@ def _maps(full, copy):
 def _temple(full):
     return Chapter("temple", "Your temple", "Your temple", "Which card goes on which tile, so that the good rooms stay and the bad ones get lost. Without counting by yourself.", [
         head("Show it your temple"),
-        step("In the game, open the Temple Console, with your cards to see. Nothing may lie over it, and the mouse should be beside the board.", "Temple", "YOUR TEMPLE"),
+        step("In the game, open the Temple Console, with your cards showing. Nothing may lie over it, and the mouse should be beside the board.", "Temple", "YOUR TEMPLE"),
         step("Press the key. F3 is set at first, you can choose another one. The app takes one picture of the screen where the game's window is, reads the board, your cards and your medallions, and throws the picture away.", "Temple", "Read the screen"),
         text("It never clicks in the game. You place the cards yourself, in the order of the numbers."),
         bullet("Something it can't read? It asks you what it is, instead of guessing."),
-        bullet("Another screenshot tool or no Windows? Save a PNG and open it with \"Open a picture\"."),
+        bullet("Not on Windows, or the key doesn't work? Save a screenshot as PNG and open it with \"Open a picture\"."),
         head("Every turn"),
         step("Place the cards in the order of the list. The tile's name is on the right, and the board shows the same numbers.", "Temple", "THIS TURN"),
         why("Some tiles are lost after every run, and the loose ends go first. So the app builds the good rooms beside the road and puts the cards you don't need at the ends, to take the losses."),
