@@ -108,10 +108,14 @@ def planner():
     asks = p.act("seen:path"); check("seenPath:7" in acts(asks), acts(asks)); told = p.act("seenPath:7")
     check(told["phase"] == "review" and "6 cards" in told["heard"]["note"], told["heard"])
 
-    # ---- the Architect is down: first the button, then the key on his console. That picture is this visit, not the next turn
-    way = {**{f"E{n}": "path" for n in range(4, 10)}, "F4": "path", "G4": "architect"}; p.load(""); p.see(*console(way, ("smithy", "golem", "garrison", "armoury", "generator", "vault")))
-    ran = p.act("confirm"); his = p.act("trigger:console"); check(his["phase"] == "console", his["phase"]); there = {tile(i): c["id"] for i, c in enumerate(his["board"]) if "id" in c}
-    gifts = p.see(*console(there, ("gems", "tablets", "uniques"), lit=[n for n in ("A1", "B1", "C1") if n not in there])); check(gifts["turn"] == ran["turn"] and gifts["phase"] == "console" and "isn" not in gifts["heard"]["note"], (ran["turn"], gifts["turn"], gifts["phase"], gifts["heard"]))
+    # ---- the Architect is down: first the button, then the key on his console. That picture is this visit, not the next turn (once the turn counted twice, and after Atziri his console couldn't be read at all)
+    road = lambda first: {f"E{n}": "path" for n in range(first, 10)}; both = {**road(1), "D5": "access", "F4": "path", "G4": "architect", "D8": "garrison", "F8": "smithy", "D7": "alchemy", "F7": "spymaster"}
+    for way, before in (({**road(4), "F4": "path", "G4": "architect"}, ()), (both, ("goal:rush", "defeated"))):
+        p.load("") if not before else (p.load(""), p.act(before[0])); p.see(*console(way, ("smithy", "golem", "garrison", "armoury", "generator", "vault"))); ran = p.act("confirm")
+        for a in before[1:]: p.act(a)
+        his = p.act("trigger:console"); check(ran["turn"] == 2 and his["phase"] == "console", (ran["turn"], his["phase"], his["notice"])); there = {tile(i): c["id"] for i, c in enumerate(his["board"]) if "id" in c}
+        gifts = p.see(*console(there, ("gems", "tablets", "augments"), lit=("A1", "B1", "I1"))); check("isn" not in gifts["heard"]["note"] and json.loads(gifts["save"])["state"]["run"], ("this visit is forgotten", gifts["heard"]))
+        p.act("solveEvent"); left = p.act("applyEvent"); check(left["phase"] == "run" and left["turn"] == 2, ("the turn counts twice", left["phase"], left["turn"]))
 
     # ---- by hand, without any picture
     p.load(""); p.act("byHand"); p.act("brush:garrison"); by_hand = p.act(f"cell:{at('D9')}"); check(by_hand["board"][at("D9")]["id"] == "garrison" and by_hand["brush"] == {"id": "garrison"}, "a room by hand")

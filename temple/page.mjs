@@ -808,7 +808,7 @@ function story() {
   const { result, print } = reading
   if (more.money) aim()
   const e0 = state.encounter // "I defeated the Architect" was clicked before the picture: an empty console, the picture is this one and not the next visit
-  const from = e0 && !e0.cards.length && !e0.tiles.length ? { ...state, encounter: null } : state
+  const from = e0 && !e0.cards.length && !e0.tiles.length && (state.run || result.rewards) ? { ...state, encounter: null } : state
   const told = understand(from, state.phase === 'review' && !state.encounter && !state.run ? plan : state.encounter?.review ? planEncounter(state) : plan, picture(result, print))
   if (told?.ask) return question(told.ask[0], told.ask.length)
   if (!told) return problem(result.rewards ? (state.consoleUsed ? 'used' : 'console') : result.board ? 'odd' : 'cropped')
