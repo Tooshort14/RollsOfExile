@@ -270,7 +270,7 @@ gone = Rated("Rare", SIX, eff=63); gone.corrupted = True
 tab = [Rated("Rare", SIX, eff=52, drop=90), Rated("Normal"), gone, Rated("Rare", SIX, drop=70, tier=16), Rated("Unique", SIX[:2], head="Odd Isle\n", eff=90), Rated("Rare", SIX, drop=80)]
 got, said = price(tab)
 check([x[:3] for x in got] == [("row 1, column 3", "2.2 div", 9), ("row 1, column 1", "15 chaos", 9), ("row 1, column 4", "3 chaos", 9)], (got, said))
-check(got[0][3] == "63% Monster Effectiveness" and got[2][3] == "Tier 16" and "3 of 5 are worth selling" in said and "The other 2 bring less than twice the 1 chaos of any Tier 15" in said and "Estimates" in said, (got, said))
+check(got[0][3] == "63% Monster Effectiveness" and got[2][3] == "Tier 16" and "3 of 5 are worth selling" in said and "The other 2 aren't worth selling: any Tier 15 brings about 1 chaos" in said and "Estimates" in said, (got, said))
 check(not GAME.used and not GAME.lefts and not GAME.rights and not GAME.takes, ("it only reads", GAME.used, GAME.lefts))
 check(all(l == "Test league" for l, _f in shop.got) and len(shop.got) <= WP.ASKS and {"map_tier": 15, "map_magic_monsters": 60} in [f for _l, f in shop.got], shop.got)
 check(a.wr_grid.state.get((0, 2)) == "sell" and a.wr_grid.state.get((0, 5)) != "sell", a.wr_grid.state)
@@ -293,7 +293,7 @@ check("map_magic_monsters" in opened[0] and "60" in opened[0] and "Test%20league
 def says(ways, ask): list_.clear(); line.clear(); a._wr_priced(dict(WP.work([WP.Way((0, i), 15, {**{k: 0 for k in WP.NAME}, **w}, False, "") for i, w in enumerate(ways)], ask), league="L", other="", when="12:00"), ""); return list(list_), line[-1]
 got, said = says([{"effectiveness": 62}, {}], lambda need: {"price": 1.0, "n": 2, "total": 2}); check(got and got[0][1] == "unknown" and "none is marked as worth selling" in said and "are worth selling" not in said, (got, said))
 got, said = says([{"effectiveness": 82}, {}, {}], lambda need: {"price": None, "n": 0, "total": 0} if need.get("effectiveness", 0) > 70 else {"price": 1.0, "n": 9, "total": 90})
-check([x[1:4] for x in got] == [("unknown", "hardly any", "82% Monster Effectiveness")] and "None of these 3 is surely worth selling" in said and "1 has a total that hardly anybody sells" in said and "2 bring less than twice the 1 chaos of any Tier 15" in said, (got, said))
+check([x[1:4] for x in got] == [("unknown", "hardly any", "82% Monster Effectiveness")] and "None of these 3 is surely worth selling" in said and "1 has a total that hardly anybody sells" in said and "2 aren't worth selling: any Tier 15 brings about 1 chaos" in said, (got, said))
 steep = lambda need: {"price": 1 + sum(v / 10 for k, v in need.items() if k != "tier"), "n": 9, "total": 90}
 got, said = says([{k: 10 * ((i * n) % 9) for n, k in enumerate(WP.NAME, 1)} for i in range(60)], steep); check("can be worth more: there were no questions left for them" in said or "no question left for it" in said, said)
 

@@ -4430,6 +4430,11 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             self._up_failed(err)
             return
         self.en_names = r["skills"]
+        if not self.en_names:                           # the last build's skill would stay in the box
+            self.en_skills, self.en_listed = [], self.en_ready
+            self.en_skill.config(values=[])
+            self.en_skill.set("")
+            self.en_note.config(text=self.UP_NO_SKILL + " Until then, ignore damage on this page.", fg=ORANGE)
         self.en_label = next((s["label"] for s in r["skills"] if s["index"] == r["main"]), "")
         want = self.en_auto["label"] if self.en_auto else self.vars["build_skill"].get()
         if want == self.en_label or not self._en_use(want):
@@ -11745,7 +11750,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         say = f"{len(good)} of {len(out['rows'])} are worth selling." if good else (f"None of these {len(out['rows'])} brings" if len(out["rows"]) > 1 else "This one doesn't bring") + f" twice what any {tier} does." if any_ and not rare and not left else \
             f"None of these {len(out['rows'])} is surely worth selling." if any_ else f"Fewer than {WP.SELLERS} sellers have any {tier}, so there is no price to compare with: none is marked as worth selling."
         if any_ and rest:
-            say += f" {'The other ' if good and not rare and not left else ''}{rest} bring{'s' if rest == 1 else ''} less than twice the {any_} of any {tier}." if good or rare or left else f" Sellers ask about {any_} for any {tier}."
+            say += f" {'The other ' if good and not rare and not left else ''}{rest} {"isn't" if rest == 1 else "aren't"} worth selling: any {tier} brings about {any_}." if good or rare or left else f" Sellers ask about {any_} for any {tier}."
         if rare:
             say += f" {len(rare)} {'has' if len(rare) == 1 else 'have'} a total that hardly anybody sells: the price is unknown, so look for yourself."
         if left:

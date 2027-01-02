@@ -94,6 +94,7 @@ if AGAIN:                                                          # the app was
     part = OWN.index(">", OWN.index("<SkillSet id=")) + 1, OWN.index("</SkillSet>"); none = lambda x: x[:part[0]] + x[part[1]:]; failed = lambda: not done() and a.up_state == "failed"
     a._up_mine(BD.encode(none(OWN))); check(failed() and "finds no skill in this file" in a.up_status.cget("text") and not a.up_card.winfo_ismapped(), (a.up_state, a.up_status.cget("text")))
     a._up_set_weight("survivability"); check(failed() and "finds no skill" in a.up_status.cget("text"), (a.up_state, a.up_status.cget("text"))); a._up_set_weight("both")
+    check(a.en_skill.get() == "" and not a.en_skills and "ignore damage" in a.en_note.cget("text"), ("the Build page doesn't keep the last build's skill", a.en_skill.get(), a.en_note.cget("text")))
     bare = EN.tree(none(OWN)); [bare.find("Items").remove(x) for x in list(bare.find("Items"))]; a._up_mine(BD.encode(EN.ET.tostring(bare, encoding="unicode"))); check(failed() and "There is no gear in it" in a.up_status.cget("text"), (a.up_state, a.up_status.cget("text")))
     v["up_goals"].set(json.dumps({"Fire": 82, "spare": 30})); one = OWN[part[0]:part[1]]; a._up_mine(BD.encode(OWN[:part[0]] + one.replace('<Skill enabled="true"', '<Skill enabled="false"') + one + OWN[part[1]:]))
     check(done() and a.en_label == "Spark" and "Counted for Spark (" in a.en_which.cget("text") and "is switched off, or Path of Building doesn't know it" in a.en_which.cget("text"), (a.en_label, a.en_which.cget("text")))

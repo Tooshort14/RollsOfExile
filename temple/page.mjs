@@ -1275,7 +1275,7 @@ function page() {
     views: reviewing ? [['current', 'Now'], ['plan', 'This turn'], ['after', 'After the run'], ['goal', state.rush ? 'Way to the boss' : layoutOf(state) ? 'The layout' : 'What may come']] : [],
     gaps: loose.length ? `Not connected to the entrance: ${places(loose)}. They give nothing.` : '',
     bonuses: bonuses(board),
-    status: asking ? some(board.filter((c) => c && c.id !== 'path').length, 'room') + ' read so far' : status(board),
+    status: asking ? some(board.filter((c) => c && c.id !== 'path' && c.id !== 'architect').length, 'room') + ' read so far' : status(board),
     heard: heard && heard.at === state ? { note: heard.note, undo: !!heard.undo, tone: heard.tone ?? '' } : null,
     notice: say,
     blocks: panel().flat().filter(Boolean),

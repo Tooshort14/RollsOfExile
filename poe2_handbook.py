@@ -323,7 +323,7 @@ def _temple(full):
         bullet("Currency room: one room at tier III, then you take its orb and the room is gone. Good if you want to sell something soon."),
         bullet("Smithies, Atziri, or a layout of your own."),
         step("See what the rooms are worth today. The orbs have live prices, and beside each one stands how many runs it takes until the room is there.", "Temple", "WORTH SELLING TODAY"),
-        careful("How many runs it takes is an estimate from 600 simulated temples for each room, all starting empty. A price nobody knows is shown as unknown. And an orb for a lot of money isn't worth it if it takes you twenty runs."),
+        careful("How many runs it takes is an estimate from hundreds of simulated temples for each room, all starting empty. A price nobody knows is shown as unknown. And an orb for a lot of money isn't worth it if it takes you twenty runs."),
         text("The planning is done by Temple Solver, a free program by HonorCodes, which comes with this app. Its rules are what players have measured, because the game doesn't tell."),
     ])
 

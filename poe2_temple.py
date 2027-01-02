@@ -265,7 +265,7 @@ ROOMS = (("corruption", "Locus of Corruption", ("Architect's Orb",), False), ("s
          ("alchemy", "Grand Phylactory", ("Core Destabiliser",), False), ("thaumaturge", "Thaumaturge's Cathedral", ("Crystallised Corruption",), False),
          ("smithy", "Golden Forge", ("Vaal Armourer's Infuser", "Vaal Blacksmith's Infuser", "Vaal Arcanist's Infuser", "Vaal Catalysing Infuser"), True))
 ALTAR = ("sacrifice", "thaumaturge")
-RUNS = {"corruption": ((8, 11), (21, 23)), "sacrifice": ((6, 6), (16, 19)), "alchemy": ((10, 12), (21, 26)), "thaumaturge": ((7, 10), (16, 22)), "smithy": ((9, 12), (18, 25))}
+RUNS = {"corruption": ((8, 11), (21, 23)), "sacrifice": ((6, 6), (16, 19)), "alchemy": ((10, 12), (21, 28)), "thaumaturge": ((7, 9), (16, 19)), "smithy": ((9, 12), (18, 25))}
 
 
 def worth(price_of):
