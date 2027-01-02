@@ -98,6 +98,7 @@ def planner():
     # ---- a card it can't read is asked for
     p.load(""); w3, h3, px3 = console(ROAD, ("smithy", "golem", "path:7", "spymaster", "synth", "vault"))
     asks = p.see(w3, h3, px3); check(asks["blocks"][0]["text"] == "What is at card 3?" and "seen:path" in acts(asks), texts(asks))
+    check({tile(i): c["id"] for i, c in enumerate(asks["board"]) if "id" in c} == ROAD and "read so far" in asks["status"] and not asks["views"], "the tiles it has read, while it asks")
     asks = p.act("seen:path"); check("seenPath:7" in acts(asks), acts(asks)); told = p.act("seenPath:7")
     check(told["phase"] == "review" and "6 cards" in told["heard"]["note"], told["heard"])
 
@@ -129,8 +130,9 @@ def planner():
     w4, h4, px4 = console(full, ("sacrifice", "garrison", "smithy", "golem", "vault", "armoury")); p.load(""); p.see(w4, h4, px4)
     page = p.act("goal:money=corruption"); put = [x for x in steps(page).values() if x[1] == "sacrifice"]
     check(page["money"] == "corruption" and put and put[0][0] in ("C8", "D7"), ("the Altar goes next to it", steps(page)))
-    check(page["board"][at("D8")]["t"] == 3 and "is ready" in texts(page), texts(page)[:300]); check("Corruption Altar" not in texts(page), "the room it is all about isn't one to leave alone")
+    check(page["board"][at("D8")]["t"] == 3 and "is ready after these steps" in texts(page), texts(page)[:300]); check("Corruption Altar" not in texts(page), "the room it is all about isn't one to leave alone")
     kept = json.loads(page["save"]); kept["state"]["inventory"] = ["upgrade", "waystone"]; kept["state"]["board"][at("D8")]["t"] = 2; kept["state"]["hand"] = [c for c in kept["state"]["hand"] if c["id"] != "sacrifice"]
+    there = json.loads(json.dumps(kept)); there["state"]["board"][at("D8")]["t"] = 3; there["state"]["inventory"] = []; page = p.load(json.dumps(there)); check("is ready. Take" in texts(page), ("it is ready already", texts(page)[:300]))
     page = p.load(json.dumps(kept)); up = [i for i, c in enumerate(page["board"]) if c.get("up")]
     check(up == [at("D8")] and page["board"][at("D8")]["t"] == 3, ("Quipolatl's Medallion goes on the currency room", up, texts(page)[:400]))
     for room in ("sacrifice", "alchemy", "thaumaturge"):

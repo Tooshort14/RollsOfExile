@@ -66,6 +66,8 @@ class Board(tk.Canvas):
             return
         s = self.ui.ui_scale(self)
         dx = min((w - 24 * s) / 18, 44 * s)
+        if self.geo and 0 < dx - self.geo[2] < 1.5 * s and self.geo[2] >= 2:
+            dx = self.geo[2]                    # a little more room: it stays as it is. It would be higher, the page's scroll bar would come, take the room away and go again, without end
         dy = dx * 6 / 7
         x, y = w / 2, 1.9 * dy + 4
         self.geo = (x, y, dx, dy)
@@ -217,7 +219,7 @@ class TemplePage:
         row = tk.Frame(f, bg=ui.CARD)
         row.grid(row=2, column=0, sticky="ew", pady=(8, 0))
         ttk.Label(row, text="Key in the game").pack(side="left")
-        self.key_box = ttk.Combobox(row, textvariable=self.app.vars["temple_key"], values=["Off"] + [ui.hk_show(k) for k in KEYS], state="readonly", width=9)
+        self.key_box = ttk.Combobox(row, textvariable=self.app.vars["temple_key"], values=["Off"] + [ui.hk_show(k) for k in KEYS], state="readonly", width=max(len(ui.hk_show(k)) for k in KEYS))
         self.key_box.pack(side="left", padx=(8, 0))
         self.key_box.bind("<<ComboboxSelected>>", lambda e: self.key_changed())
         ui.InfoIcon(row, "Press it in the game with the Temple Console open. The app takes one picture of the screen where the game's window is and reads your board, cards and medallions from it. "
@@ -333,7 +335,7 @@ class TemplePage:
         others = {self.app.vars[f"hk_{a}"].get().lower() for a, *_r in self.app._hk_actions()} | set(self.ui.HOTKEYS.values())
         clash = key != "off" and key in others
         self.app.temple_key = "" if key == "off" or clash else key
-        self.key_note.config(text=f"{self.ui.hk_show(key)} does something else already: see the Hotkeys page." if clash else "")
+        self.key_note.config(text=f"{self.ui.hk_show(key)} does something else already (see the Hotkeys page), so no key is set. Pick another one." if clash else "")
         self.key_note.grid(row=3, column=0, sticky="w", pady=(4, 0)) if clash else self.key_note.grid_remove()
         if not first:
             self.app._save_config(quiet=True)

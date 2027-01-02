@@ -1,6 +1,6 @@
 """The Temple page in the real window: every step's page, every text fits, also with larger text and in a small window. Started by smoke_temple.py in both editions.
 Usage: python tests/window_temple.py FOLDER"""
-import json, os, sys, time
+import faulthandler, json, os, sys, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.environ.setdefault("POE2ROLLER_EDITION", "full")
 sys.path.insert(0, ROOT); sys.path.insert(0, os.path.join(ROOT, "tests")); sys.dont_write_bytecode = True
@@ -8,6 +8,7 @@ import urllib.request
 def no_net(*a, **k): raise OSError("no network in the tests")
 urllib.request.urlopen = no_net
 import poe2_roller as m
+import own_screen
 from own_screen import larger_text, shot, size, until, restless, cut_off
 from temple_scene import console
 DIR = sys.argv[1]; m.DATA_DIR = DIR; m.CONFIG_FILE = os.path.join(DIR, "c.json"); m.ERROR_LOG = os.path.join(DIR, "errors.log")
@@ -36,8 +37,28 @@ def fits(what):
 def do(what, name=None):
     t.do(what); until(a, lambda: not t.busy, 30); a.update(); fits(what)
     if name: shot(a, name)
+# heights, too: the scroll bar takes width from the board, a narrower board is lower, and where the page just fitted the bar came and went without end (the app hung). So every height is tried at which
+# the page fits with the bar and not without it. In a hang there the test ends itself
+page = t.board
+while not isinstance(page, m.ScrollFrame): page = page.master
+def rests(what, widths, most=60):
+    top = a.winfo_screenheight()
+    for wide in widths:
+        broad = min(round(wide * own_screen.TEXT), a.winfo_screenwidth()); tall = []
+        for high in (700, top):                                                   # with the bar, and without it
+            a.geometry(f"{broad}x{high}"); until(a, lambda: False, .6); tall.append(page.inner.winfo_reqheight() + a.winfo_height() - page.canvas.winfo_height())
+        print(what, broad, tall, flush=True)
+        for high in range(min(tall) - 6, min(top, max(tall) + 7, min(tall) + most)):
+            faulthandler.dump_traceback_later(20, exit=True)
+            a.geometry(f"{broad}x{high}"); end, last, was = time.time() + 1.5, time.time(), None
+            while time.time() < end and time.time() - last < .06:
+                a.update(); now = (page._bar_on, t.board.winfo_height())
+                if now != was: was, last = now, time.time()
+            check(time.time() < end, f"{what}: never comes to rest at {broad} x {high}")
+    faulthandler.cancel_dump_traceback_later(); size(a, 1300, 1000)
 until(a, lambda: t.page_now and not t.busy, 30); check("Show the app your temple" in words() and "Press F3" in words() and "unknown" in " ".join(shown(t.worth_box)) and "0.0" not in " ".join(shown(t.worth_box)), words())
 fits("start"); shot(a, "temple_start")
+rests("start", (1600, 1400, 1353))
 a.book.put("Test", {"architect's orb": 2.1, "vaal cultivation orb": 1.4, "core destabiliser": 1.0, "crystallised corruption": .42, "vaal armourer's infuser": .14, "vaal blacksmith's infuser": 1.1, "vaal arcanist's infuser": .008,
                     "vaal catalysing infuser": 2.2}, 15.8, 21.7, {})
 w, h, px = console({"E9": "path", "E8": "path", "E7": "path", "E6": "path", "E5": "path", "G4": "architect", "F9": "surgeon", "D8": "garrison", "D7": "commander"}, ("smithy", "golem", "spymaster", "synth", "alchemy", "vault"))
@@ -58,7 +79,7 @@ check(not restless(a, range(1050, 1090, 3), 1000), "the page never comes to rest
 # the key: heard only with the game in front, kept away from keys that do something already
 m.game_front = lambda: None; K = type("K", (), {"name": "f3"}); a._on_key(K); check(a.q.empty() or all(x[0] != "temple" for x in list(a.q.queue)), "the game isn't in front")
 taken = []; t._take = taken.append; m.game_front = lambda: (0, 0, 1920, 1080); a._on_key(K); until(a, lambda: taken, 5); check(taken == [(0, 0, 1920, 1080)], taken)
-a.vars["temple_key"].set("F6"); t.key_changed(); check(a.temple_key == "" and "something else" in t.key_note.cget("text"), a.temple_key); a.vars["temple_key"].set("Off"); t.key_changed(); check(a.temple_key == "" and not t.key_note.winfo_ismapped(), "off")
+a.vars["temple_key"].set("F6"); t.key_changed(); check(a.temple_key == "" and "no key is set" in t.key_note.cget("text"), a.temple_key); a.vars["temple_key"].set("Off"); t.key_changed(); check(a.temple_key == "" and not t.key_note.winfo_ismapped(), "off")
 del t._take; t._take(None); check(until(a, lambda: "couldn't be read" in words(), 5), words()[-200:])
 shut = []; bits = bytes(b"".join(bytes((px[i + 2], px[i + 1], px[i], 0)) for i in range(0, len(px), 4))); t.raw = lambda box: bits; t.raw.close = lambda: shut.append(1); t._take((5, 7, 5 + w, 7 + h)); until(a, lambda: not t.busy, 60); check(t.page_now["taken"] == (5, 7, 5 + w, 7 + h), "where the picture was taken")
 check(shut == [1], "the memory the picture was in is given back at once")

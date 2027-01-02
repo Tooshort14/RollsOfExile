@@ -1783,6 +1783,12 @@ temple_scene.py (a pretend console) and window_temple.py.
 - **Currency room** (our addition): `bestTarget` makes a small layout around what already stands, `planMoney` lets Temple Solver follow it, `moneyStep` puts Quipolatl's Medallion on the room. `RUNS` in poe2_temple.py are from
   simulate.mjs with 300 games a room.
 - **Worth selling today:** the prices every other page uses, no new website. Each row: what it gives, how many runs (half of the temples, 9 in 10). "Best" is the price per run. A Smithy gives one of four, so it has a range and is never called the best.
+- **The hang found by the screen check:** the board's height comes from its width. Where the page just fitted, the scroll bar took width, the board got lower, the bar went, the board grew, without end, and the
+  app stood still. So the board stays as it is when it gets only a little more room. window_temple.py tries every height at which the bar comes. Anything else with a height made from its width needs the same.
+- **The game's window** is what `VO.is_game` says, everywhere: `game_windows()`, and `game_front()` for the key. A title that only starts with the name ("Path of Exile 2 - Wiki") isn't it.
+- **While it asks about a spot**, the board shows the tiles it has read from that picture (`readCells` in page.mjs).
+- **Later** (found in the checks of 0.33.0, small): at 150% text in the smallest window "Open a picture" and "What may come" are cut off; the "What's new" window has no scroll bar; no row of the weapon results says its
+  DPS; pynput's license (LGPL) belongs into temple/libraries.txt, too; an advice "or try Perfect Chaos Orbs first" doesn't say what it costs.
 - **Not tried in the game.** One real screenshot of the owner's console (1920x1080) was read without a mistake. Not known: other resolutions and HDR on a real screen, the game in another language (it reads pictures, not words, so it should work).
 - Idea, asked and not answered: the numbers on the game's own board, as an overlay that only shows.
 

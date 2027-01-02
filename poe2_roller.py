@@ -11596,7 +11596,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                     "Pack Size, Waystone Drop Chance and Monster Rarity. About ten questions for the whole tab, however many waystones are in it.\n\n"
                     "An estimate: what sellers ask, the cheapest five on average, and only for the best total. One with two good totals can bring more. The app never lists anything for you.\n\n"
                     "The trade site allows 30 requests in ten minutes, your browser included. When they are used up it waits and goes on by itself.")
-    WR_WORTH_COLS = (("cell", "Cell", 128), ("price", "They ask", 112), ("n", "Sellers", 64), ("why", "For its", 170), ("tier", "Tier", 40))
+    WR_WORTH_COLS = (("cell", "Cell", 122), ("price", "They ask", 90), ("n", "Sellers", 80), ("why", "For its", 160), ("tier", "Tier", 48))
 
     def _wr_worth_card(self, parent, row):
         c, f = self._card(parent, "WHAT ARE THEY WORTH?")

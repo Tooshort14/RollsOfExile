@@ -315,7 +315,7 @@ function wishList(now) {
     chips(
       now.wishes.map(({ item, reason, except }) => ({
         text: item === 'add' ? 'Uromoti’s Medallion: any ' + (except?.length ? 'but ' + except.map((id) => gameName(tile(id, minimum(id)))).join(' or ') : 'room') : medalTitle(item),
-        medal: item, tip: reason,
+        medal: item, tip: reason === 'No help in Rush' ? 'No help on the way to the boss' : reason,
       })),
     ),
   ]
@@ -340,7 +340,7 @@ function placement(m, n, c, note = '') {
   return {
     k: 'step', n: n + 1, card: card(c), text: c.id === 'path' ? 'Path' : gameName(c), at: coord(m.i), act: m.spare ? 'cut' : 'inspect:' + m.i,
     sub: [
-      c.source ? 'With Uromoti’s Medallion, first' : c.id === 'path' ? exitNames(c.mask) : kindName(c.id),
+      c.source ? 'Use Uromoti’s Medallion to place it' : c.id === 'path' ? exitNames(c.mask) : kindName(c.id),
       turned, m.spare ? 'Only to sacrifice it' : spare ? (c.id === 'path' ? 'For now' : 'Spare room') : '', note,
     ].filter(Boolean).join(' · '),
   }
@@ -444,7 +444,7 @@ function turnPanel() {
     ...(reroll ? [] : rushDone()),
     ...(more.money ? moneyText(plan.board) : []),
     ...steps(false),
-    unsure.length && head('Won’t the game take it?', 'When a run hits a road tile you still need, the game rebuilds it. It still connects, but takes no new Paths. Click the tile that didn’t work for a new plan.'),
+    unsure.length && head('Does the game refuse one of these? Click it', 'When a run hits a road tile you still need, the game rebuilds it. It still connects, but takes no new Paths. Click the tile that didn’t work for a new plan.'),
     unsure.length && chips(unsure.map((i) => ({ text: coord(i), act: 'refused:' + i }))),
     ...sacrificeStep(),
     ...steps(true),
@@ -480,7 +480,7 @@ function afterPanel() {
   return [
     title('After the run'),
     quiet('An estimate. Every run also takes other rooms at random, a boss fight takes more.'),
-    lost.length ? rows(lost) : quiet('Nothing is lost for sure.'),
+    lost.length ? rows(lost) : quiet('No room is certain to go, but any can.'),
     avoid.length && head('What would it cost to use …'),
     avoid.length && chips(avoid.filter((i) => !plan.board[i].locked).map((i) => ({ text: `${plan.board[i].id === 'vault' ? 'The vault in the middle' : device(plan.board[i])} · ${coord(i)}`, card: card(plan.board[i]), act: 'used:' + i, on: used.includes(i) }))),
     buttons(button('Back to this turn', 'view:plan', 'main')),
@@ -505,8 +505,9 @@ function futurePanel() {
 function moneyText(board) {
   const name = gameName(tile(more.money, 3))
   const { done, at, have, how } = moneyStep(board, more.money, layoutOf(state))
+  const now = moneyStep(state.board, more.money, layoutOf(state))
   if (more.money === 'smithy') return done ? [strong(`Take the Vaal Infuser from every ${name}. The room stays.`, how, 'good')] : [quiet(`Goal: ${name}. ${have}`, how)]
-  if (done) return [strong(`The ${name} at ${at} is ready. Take the currency in it.`, 'Using it there or taking it costs you the room, so sell it on the Currency Exchange or use it.', 'good')]
+  if (done) return [strong(`The ${name} at ${at} is ready${now.done && now.at === at ? '' : ' after these steps'}. Take the currency in it.`, 'Using it there or taking it costs you the room, so sell it on the Currency Exchange or use it.', 'good')]
   return [quiet(`Goal: ${name}. ${have}`, how)]
 }
 
@@ -813,13 +814,17 @@ function story() {
     heard = { note: !e.cards.length ? 'No offered cards found. Click the ones you see.' : !e.tiles.length ? 'No lit tiles found. Select a card in the game and press the key again, or click the tiles.' : 'Check the cards and the lit tiles, then plan the rewards.', undo: changed }
   reading = null
 }
+function askSpot(words, blocks) { // about a spot of a picture: the window shows what was read so far
+  ask(words, blocks)
+  dialog.spot = true
+}
 function question([key, i], left) {
   reading.ask = { key, i }
   const spot = key === 'board' ? coord(i) : key === 'hand' ? `card ${i + 1}` : `medallion ${i + 1}`
   const choices = key === 'inventory'
     ? { k: 'cards', items: [...Object.keys(medallions).filter((k) => k !== 'add'), ...medallionRooms.map((id) => 'add:' + id)].map((k) => ({ medal: k, text: medalTitle(k), sub: '', act: 'seen:' + k, tip: '' })) }
     : picker(key === 'board' ? (i === 76 ? ['path'] : everything) : ['path', ...order, 'sacrificial'], 'seen')
-  ask(`What is at ${spot}?`, [
+  askSpot(`What is at ${spot}?`, [
     quiet('The app can’t read this spot.' + (left > 1 ? ` ${left} left.` : '')),
     choices,
     buttons(button('Never mind', 'forgetPicture'), key === 'board' && button('It’s empty', 'seenNothing'), key === 'board' && state.phase !== 'setup' && button('Same as before', 'seenSame')),
@@ -1129,8 +1134,8 @@ const acts = {
   seen: (x, room2) => {
     const { key, i } = reading.ask
     if (key === 'inventory') return answered(room2 ? `${x}:${room2}` : x)
-    if (x === 'path') return ask(`Path at ${key === 'board' ? coord(i) : 'this card'}: its exits`, [exitsPicker('seenPath', 0, (m) => key !== 'board' || i !== 76 || m & 4), buttons(button('Back', 'seenAgain'))])
-    if (key === 'board' && rooms[x].max > 1) return ask(`${gameName(tile(x, minimum(x)))} at ${coord(i)}: its tier`, [tierPicker(tile(x, 0), 'seenTier:' + x), buttons(button('Back', 'seenAgain'))])
+    if (x === 'path') return askSpot(`Path at ${key === 'board' ? coord(i) : 'this card'}: its exits`, [exitsPicker('seenPath', 0, (m) => key !== 'board' || i !== 76 || m & 4), buttons(button('Back', 'seenAgain'))])
+    if (key === 'board' && rooms[x].max > 1) return askSpot(`${gameName(tile(x, minimum(x)))} at ${coord(i)}: its tier`, [tierPicker(tile(x, 0), 'seenTier:' + x), buttons(button('Back', 'seenAgain'))])
     answered(tile(x, minimum(x)))
   },
   seenPath: (x) => answered(tile('path', 1, Number(x))),
@@ -1196,6 +1201,14 @@ function cells(board, now) {
     }
   })
 }
+// While the app asks about a spot of a picture: the tiles it has read, so that the player finds the one it means.
+function readCells(board) {
+  const { ask } = reading
+  return board.map((c, i) => ({
+    ...(c ? { ...card(c), t: rooms[c.id].max > 1 ? c.t : 0, name: fullName(c) } : {}),
+    ...(ask.key === 'board' && ask.i === i ? { asked: true } : {}),
+  }))
+}
 const shown = ['rarity', 'packs', 'rare', 'chestRarity', 'rareChests', 'rareEffect', 'rareMods', 'magic']
 function bonuses(board) {
   const mods = displayedTotals(board, undefined, rules())
@@ -1233,10 +1246,11 @@ function page() {
   if (state.encounter?.review && !plan) plan = planEncounter(state)
   if (!state.encounter && !state.run) solve()
   if (view === 'goal') lookAhead()
-  const reviewing = state.phase === 'review' && plan && !state.encounter && !state.run && !needsLayout()
-  const board = shownBoard()
+  const asking = dialog?.spot && reading?.ask && reading.result.board
+  const reviewing = !asking && state.phase === 'review' && plan && !state.encounter && !state.run && !needsLayout()
+  const board = asking ? state.board.map((_, i) => asking[i] ?? null) : shownBoard()
   const now = state.run ? advice() : null
-  const loose = disconnected(board)
+  const loose = asking ? [] : disconnected(board)
   const say = notice
   notice = ''
   if (heard && !('at' in heard)) heard.at = state
@@ -1245,13 +1259,13 @@ function page() {
     turn: state.turn,
     goal: strategy(),
     money: more.money,
-    board: cells(board, now),
+    board: asking ? readCells(board) : cells(board, now),
     brush: brush ? (brush.id === 'erase' ? 'erase' : card(brush)) : null,
     view: reviewing ? view : '',
     views: reviewing ? [['current', 'Now'], ['plan', 'This turn'], ['after', 'After the run'], ['goal', state.rush ? 'Way to the boss' : layoutOf(state) ? 'The layout' : 'What may come']] : [],
     gaps: loose.length ? `Not connected to the entrance: ${places(loose)}. They give nothing.` : '',
     bonuses: bonuses(board),
-    status: status(board),
+    status: asking ? some(forecast(board).count, 'room') + ' read so far' : status(board),
     heard: heard && heard.at === state ? { note: heard.note, undo: !!heard.undo, tone: heard.tone ?? '' } : null,
     notice: say,
     blocks: panel().flat().filter(Boolean),
