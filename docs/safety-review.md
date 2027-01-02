@@ -1,7 +1,7 @@
 # Safety review of Rolls of Exile 0.33.0
 
 - **Commits:** [v0.32.0...v0.33.0](https://github.com/Tooshort14/RollsOfExile/compare/v0.32.0...v0.33.0)
-- **Reviewed commit:** `7915f6159be762f6e3722ff0b1524027525492fe`
+- **Reviewed commit:** `9f1148d0635ea51e27094458ec4af24f157c0bdf`
 - **Date:** January 1, 2027
 - **Who did it:** an AI agent (Claude) that didn't write the changes. It read the changes to the program since the last version before it came out (what it only searched stands at the end). This is not an independent audit by a person,
   and the changes were written with the same kind of AI, so both can miss the same thing. It says what was looked at, not that nothing bad can happen.
@@ -37,8 +37,8 @@ This review found these. They were fixed in commit f3d4252 (the first one also i
 - "From the game" on Upgrades reads the builds you saved in the game's own build planner. Neither "Is it safe?" nor SECURITY.md said so.
 - A small picture file made on purpose could fill your PC's memory when you opened it on the Temple page. Now the app looks at the size first and refuses pictures that are too large.
 
-Another check of this version found that the whole app could hang on the Temple page at some window heights, because the board and the scroll bar kept changing each other's size. Fixed in commit 7915f61. Here that change was
-only read.
+Another check of this version found that the whole app could hang on the Temple page at some window heights, because the board and the scroll bar kept changing each other's size. Fixed in commit 7915f61. Then our
+tests on one of GitHub's Windows machines found a second loop: the page built itself again and again. Fixed in commit 9f1148d. Here both changes were only read.
 
 Found and left as it is:
 
