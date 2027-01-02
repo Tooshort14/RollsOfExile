@@ -904,9 +904,22 @@ def serve(inp=None, out=None):
 def _temple():
     """Only for tools/try_engine.py, before a release: does the Temple page's planner work in the packed program, too? It is its example, planned."""
     import poe2_temple as TP
-    planner = TP.Planner()
-    planner.load("")
-    return {"steps": [b["text"] for b in planner.act("load:demo")["blocks"] if b["k"] == "step"], "fast": planner.lua is not None}
+    got, old = {}, threading.stack_size(TP.STACK)           # as on the page: the planner calls itself often, and a program's first thread has 1 MB of stack on Windows
+
+    def work():
+        try:
+            planner = TP.Planner()
+            planner.load("")
+            got.update(steps=[b["text"] for b in planner.act("load:demo")["blocks"] if b["k"] == "step"], fast=planner.lua is not None)
+        except Exception as e:
+            got.update(error=f"{type(e).__name__}: {e}"[:300])
+    t = threading.Thread(target=work)
+    try:
+        t.start()
+    finally:
+        threading.stack_size(old)
+    t.join()
+    return got
 
 
 def _serve(inp, out):

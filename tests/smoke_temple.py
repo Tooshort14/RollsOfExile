@@ -182,6 +182,7 @@ check(sys.getrefcount(held) == before, "nothing holds on to a picture after its 
 real_ = T.Solver._kept; T.Solver._kept = lambda self: (_ for _ in ()).throw(PermissionError("locked")); page, error = ask(T.Solver(folder), "act", "load:demo"); T.Solver._kept = real_
 check(page is None and "locked" in error and open(os.path.join(folder, T.KEPT)).read() == "{broken", "a file that is locked for a moment isn't an empty temple: nothing is saved over it")
 import inspect; check("timeout" not in inspect.getsource(T.Solver._run), "it stays while the app is open: after ten quiet minutes the steps to undo and an open question were gone")
+import poe2_engine; tried = poe2_engine._temple(); check(len(tried.get("steps") or []) > 2 and tried["fast"], ("what tools/try_engine.py asks a packed program before a release", tried))
 lost = T.Solver(os.path.join(folder, "nowhere")); page, error = ask(lost, "act", "load:demo"); check(not error and "couldn't be saved" in page["unsaved"], "a folder that can't be written")
 
 from own_screen import before
