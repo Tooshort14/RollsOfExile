@@ -12015,7 +12015,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                     self._use_ctx = None
                     idx[kind] += 1                    # empty stack, found before any click: try the next one
                     if idx[kind] < len(stacks[kind]):
-                        q.put(("log", f"{names[kind]} stack {idx[kind]} can't be used, now stack {idx[kind] + 1}.",
+                        q.put(("log", f"{names[kind]} stack {idx[kind]} is {'another orb' if kind in wrong else 'empty'}, using stack {idx[kind] + 1}.",
                                ACCENT))
                     continue
                 text, info, rd = read(x, y, before=before)
