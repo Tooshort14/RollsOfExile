@@ -131,6 +131,21 @@ m.front_window = lambda: None; check(m.game_front() is None, "not on Windows")
 def broken(): raise OSError("no such window")
 m.front_window = broken; check(m.game_front() is None, "can't be told: no picture")
 m.front_window, m.game_windows, m.window_rect = was_
+# which windows are the game's, with a made-up Windows: also with something behind the name (Kakao's version), the plain name first; a browser, a folder and a text file about the game aren't
+if not m.IS_WIN:
+    import ctypes
+    there = {1: ("Path of Exile 2 - Wiki - Google Chrome", "Chrome_WidgetWin_1"), 2: ("Path of Exile 2", "CabinetWClass"), 3: ("Path of Exile 2 KAKAO", "POEWindowClass"), 4: ("path of exile 2.txt - Notepad", "Notepad"),
+             5: ("Path of Exile 2", "POEWindowClass"), 6: ("", "x")}
+    class User:
+        GetWindowTextLengthW = staticmethod(lambda h: len(there[h][0])); IsWindowVisible = staticmethod(lambda h: True)
+        @staticmethod
+        def GetWindowTextW(h, buf, n): buf.value = there[h][0]
+        @staticmethod
+        def GetClassNameW(h, buf, n): buf.value = there[h.value][1]
+        @staticmethod
+        def EnumWindows(cb, x): [cb(h, x) for h in there]
+    ctypes.windll, ctypes.WINFUNCTYPE = type("W", (), {"user32": User}), lambda *kinds: lambda f: f
+    check(m.game_windows() == [5, 3], m.game_windows()); del ctypes.windll, ctypes.WINFUNCTYPE
 
 # the item keys read what the player copied
 ITEM = "Item Class: Rings\nRarity: Rare\nVortex Loop\nSapphire Ring\n--------\nItem Level: 79\n--------\n"

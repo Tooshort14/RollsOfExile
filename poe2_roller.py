@@ -298,11 +298,13 @@ def game_windows():
         if n and user32.IsWindowVisible(hwnd):
             buf = ctypes.create_unicode_buffer(n + 1)
             user32.GetWindowTextW(hwnd, buf, n + 1)
-            if buf.value.strip() == "Path of Exile 2" and not VO.is_folder(user32, hwnd):
-                found.append(hwnd)
+            kind = ctypes.create_unicode_buffer(64)
+            user32.GetClassNameW(ctypes.c_void_p(hwnd), kind, 64)
+            if VO.is_game(buf.value, kind.value):       # the same rule as before every click
+                found.append((buf.value.strip() != "Path of Exile 2", len(found), hwnd))
         return True
     user32.EnumWindows(cb, 0)
-    return found
+    return [x[2] for x in sorted(found)]                # the plain name first
 
 
 def game_open():

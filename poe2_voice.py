@@ -308,14 +308,6 @@ def key_down(vk):
     return bool(ctypes.windll.user32.GetAsyncKeyState(vk) & 0x8000)
 
 
-def is_folder(u, hwnd):
-    """A folder window? The game's own folder in Documents has the game's name, and so has its window."""
-    import ctypes
-    kind = ctypes.create_unicode_buffer(64)
-    u.GetClassNameW(ctypes.c_void_p(hwnd), kind, 64)
-    return kind.value == "CabinetWClass"
-
-
 def is_game(title, kind):
     """The game's own window, by its title and its kind (Windows' class name)? Kakao's version may write something behind the name. A browser, a folder and other programs that show something about the
     game have its name in their title, too: "Path of Exile 2 on Steam - Google Chrome"."""
