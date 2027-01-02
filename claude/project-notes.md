@@ -1791,8 +1791,14 @@ temple_scene.py (a pretend console) and window_temple.py.
   (1353 x 1080 there, 48 heights in a row here). `_resized` now builds only for less room, or for clearly more.
 - **The game's window** is what `VO.is_game` says, everywhere: `game_windows()`, and `game_front()` for the key. A title that only starts with the name ("Path of Exile 2 - Wiki") isn't it.
 - **While it asks about a spot**, the board shows the tiles it has read from that picture (`readCells` in page.mjs).
-- **Later** (found in the checks of 0.33.0, small): at 150% text in the smallest window "Open a picture" and "What may come" are cut off; the "What's new" window has no scroll bar; no row of the weapon results says its
-  DPS; pynput's license (LGPL) belongs into temple/libraries.txt, too; an advice "or try Perfect Chaos Orbs first" doesn't say what it costs; a mostly physical weapon still hides stronger elemental ones.
+- **Ten helpers (1 Jan 2027, the owner: "at least 10 agents, if it can help")** found in two hours what the three usual checks had not: a roller that used any orb lying at an orb's place (also 0.32.0), undo gone after ten
+  quiet minutes, a tooltip over the first picture read as empty tiles, advice against the goal. Worth doing before a release: one piece each (update from the last version, the whole run with every setting, a whole page played
+  for a thousand turns, mutations of the code to test the tests, every text against the code, facts on the web, Windows calls under Wine, the release build). On this machine: one heavy process at a time (a lock).
+- **Later** (found in the checks of 0.33.0, small): at 150% text in the smallest window "Open a picture" and "What may come" are cut off; the "What's new" window has no scroll bar; no row of the weapon results says its DPS;
+  pynput's license (LGPL) belongs into temple/libraries.txt; "or try Perfect Chaos Orbs first" doesn't say what it costs; a mostly physical weapon still hides stronger elemental ones; the launchers try a library that
+  failed to download again only after 7 days; Fast mode never gives its picture's memory back (`grab.close`); Custom route doesn't look which orb lies there; "My regex" with "!corrupted" and a Vaal Orb calls every waystone
+  spoiled; the trade site's maintenance page shows "Expecting value"; mirrored items get essence advice; money.mjs wants both Paths open where the newer one is enough (Temple Solver's README); temple_scene.py draws bends
+  as crossings; no Korean for the new texts.
 - **Not tried in the game.** One real screenshot of the owner's console (1920x1080) was read without a mistake. Not known: other resolutions and HDR on a real screen, the game in another language (it reads pictures, not words, so it should work).
 - Idea, asked and not answered: the numbers on the game's own board, as an overlay that only shows.
 
