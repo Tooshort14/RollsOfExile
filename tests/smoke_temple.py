@@ -16,6 +16,7 @@ about = T.about()
 check(about["fingerprint"] == B.fingerprint(), "temple/ changed and wasn't packed again: python temple/build.py")
 check(about["from"] == T.SOURCE and len(about["commit"]) == 40 and "Mozilla Public License Version 2.0" in T.licence()[:60], about)
 check(B.needed(B.SOLVER) == sorted(os.listdir(B.SOLVER)), "a file of the planner too many or too few")
+import zipfile; libs = zipfile.ZipFile(T.FILE).read("libraries.txt").decode("utf-8"); check(all(x in libs for x in ("Ganesh Viswanathan", "Fabrice Bellard", "Stefan Behnel", "Mike Pall")) and libs.count("Permission is hereby granted") >= 4, "the licenses of the libraries come along")
 ic = T.icons(); check(len(ic) == 39 and all(len(raw) == w * h * 4 for w, h, raw in ic.values()), len(ic))
 small = T.scaled(*ic["IconSmithy"], 24); check(len(small) == 24 * 24 * 4 and max(small[3::4]) > 200 and T.png(24, 24, small)[:4] == b"\x89PNG", "an icon for the window")
 check(T.rgba(bytes((1, 2, 3, 0, 9, 8, 7, 0))) == bytes((3, 2, 1, 255, 7, 8, 9, 255)), "blue and red change places")
@@ -148,6 +149,9 @@ page, error = ask(s, "no_such_question"); check(page is None and error, "an erro
 other, _e = ask(T.Solver(folder), "page"); check(steps(other) == steps(again), "the next start goes on where it was")
 with open(os.path.join(folder, T.KEPT), "w") as f: f.write("{broken")
 page, error = ask(T.Solver(folder), "page"); check(not error and page["phase"] == "setup" and page["heard"]["tone"] == "bad", page and page["heard"])
+held = b"\x20\x20\x20\x00" * 1200; before = sys.getrefcount(held); s3 = T.Solver(tempfile.mkdtemp()); ask(s3, "screen", 40, 30, held); got.clear(); end = time.time() + 5
+while sys.getrefcount(held) > before and time.time() < end: time.sleep(.05)
+check(sys.getrefcount(held) == before, "nothing holds on to a picture after its answer")
 quick = T.Solver(tempfile.mkdtemp(), idle=.3); ask(quick, "page"); end = time.time() + 10
 while quick.thread is not None and time.time() < end: time.sleep(.05)
 check(quick.thread is None, "the memory is free after a while"); check(ask(quick, "page")[0]["phase"] == "setup", "and it starts again")

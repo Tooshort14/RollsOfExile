@@ -44,6 +44,7 @@ pool = a.pool.data["Two Hand Swords"]["Greatsword"]
 check(LR.share(None, 100) is None and LR.share(4500, 0) == 0, "nothing known, or no orbs")
 check(abs(LR.share(3590, 7000) - .858) < .002 and abs(LR.share(4500, 100) - .022) < .001 and LR.share(1, 5) == 1, LR.share(3590, 7000))
 check(LR.in_hundred(.858) == "about 86 in 100" and LR.in_hundred(.002) == "fewer than 1 in 100" and LR.in_hundred(.9991) == "more than 99 in 100", "in words")
+check(LR.hits({"mean": 7000.0}, 7000) == "about 63 in 100" and LR.hits({"mean": None, "floor": 95000.0}, 10000) == "at most 10 in 100", ("only the least average is known: that is the best chance, not the chance", LR.hits({"mean": None, "floor": 95000.0}, 10000)))
 
 # ---------------------------------------------------------------- the odds of the item in the slot, not of the one on the page
 def one(t, floor=0):                          # one mod can change, and it comes back as a prefix or a suffix: the whole pool is in the draw

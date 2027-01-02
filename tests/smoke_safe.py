@@ -117,11 +117,20 @@ time.sleep(0.6)
 check(actions == [], f"nothing pressed, clicked or moved: {actions[:5]}")
 check(looked == [], ("and the screen isn't looked at", looked[:3]))
 # but for the Temple page, when the player presses its key with the game in front: one picture, and still nothing is pressed
-was_, m.game_rect = m.game_rect, lambda: None
+was_, m.game_front = m.game_front, lambda: None
 a._on_key(K(a.temple_key or "f3")); time.sleep(.1); check(all(x[0] != "temple" for x in list(a.q.queue)), "another window is in front: nothing")
-m.game_rect = lambda: (0, 0, 64, 48); a._on_key(K(a.temple_key or "f3")); time.sleep(.1); check([x[0] for x in list(a.q.queue)].count("temple") == 1, "its key, once")
-a.temple._ask = lambda *x: actions.append(("read", *x[:3])); a.temple.busy, a.temple.raw = False, lambda box: looked.append(box) or b"x"; a.temple.key_pressed(); m.game_rect = was_
+m.game_front = lambda: (0, 0, 64, 48); a._on_key(K(a.temple_key or "f3")); time.sleep(.1); check([x[0] for x in list(a.q.queue)].count("temple") == 1, "its key, once")
+a.temple._ask = lambda *x: actions.append(("read", *x[:3])); a.temple.busy, a.temple.raw = False, lambda box: looked.append(box) or b"x"; a.temple.key_pressed(); m.game_front = was_
 import poe2_temple; check(looked == ([] if poe2_temple.missing() else [(0, 0, 64, 48)]) and [x[0] for x in actions] == ["read"] * len(looked), (looked, actions)); del actions[:], looked[:]
+# the window in front has to be the game's own: a browser tab "Path of Exile 2 - Wiki" isn't, and F3 means "find next" there
+was_ = m.front_window, m.game_windows, m.window_rect
+m.front_window, m.window_rect = lambda: 7, lambda win: (1, 2, 3, 4)
+m.game_windows = lambda: [5, 6]; check(m.game_front() is None, "another window with the game's name in its title")
+m.game_windows = lambda: [5, 7]; check(m.game_front() == (1, 2, 3, 4), "the game")
+m.front_window = lambda: None; check(m.game_front() is None, "not on Windows")
+def broken(): raise OSError("no such window")
+m.front_window = broken; check(m.game_front() is None, "can't be told: no picture")
+m.front_window, m.game_windows, m.window_rect = was_
 
 # the item keys read what the player copied
 ITEM = "Item Class: Rings\nRarity: Rare\nVortex Loop\nSapphire Ring\n--------\nItem Level: 79\n--------\n"

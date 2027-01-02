@@ -1,7 +1,7 @@
 """The damage and survivability check (poe2_engine.py): the numbers against the ones Path of Building itself saved, items, lines, ranking, the
 process. The two builds in tests/builds were made with the official versions 0.26.0 and 0.27.0. Without the library "lupa" only the words and
 the code are checked. Usage: python tests/smoke_engine.py"""
-import json, os, sys, threading, time
+import re, json, os, sys, threading, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT); sys.dont_write_bytecode = True
 import poe2_engine as EN
@@ -182,18 +182,27 @@ check(two_["picked"]["label"] == "Spark (2)" and two_["picked"]["now"] == other[
 e.close(); e.t.join(5) if hasattr(e, "t") else None; e = EN.Engine(); two_, other = first_("Spark (2)"); check(two_["picked"]["now"] == other["now"], "also when the engine has just been started")
 r = loaded(NEW.replace(' weaponSet="1"', ' useSecondWeaponSet="true"'), {}); check(r["set"] == 2, "an older code says it in other words")
 # a character imported from the game has the first skill on the list as its main one: a small one of the other weapon set (a player's bow character, 1 Jan 2027: Blazing Vortex with 301 a second, Ice Shot with 35,050)
-WEAK = BOTH.replace('mainSocketGroup="1"', 'mainSocketGroup="2"')
+WEAK = TWO[:i] + BOTH[j:j + len(BOTH) - len(TWO)] + TWO[i:]
 def weak_(xml, skill=""):
     ev, got = threading.Event(), []; e.load(xml, lambda r, err: got.append((r, err)), {}, skill=skill); e.ask("item", {"text": stick(150)}, lambda r, err: (got.append((r, err)), ev.set())); check(ev.wait(90), "no answer"); check(not got[0][1] and not got[1][1], got); return got[0][0], got[1][0]
-loaded(BOTH, {}); many, _err = ask(e.ask, "skills", {}); far = EN.damage(many["skills"][0]["now"]) / EN.damage(many["skills"][1]["now"]); check(far > EN.FAR, ("the two skills of the test are far enough apart", far))
-low, item = weak_(WEAK); check(low["main"] == 2 and low["picked"]["label"] == "Spark" and low["picked"]["instead"]["label"] == "Spark (2)" and low["picked"]["now"] == item["now"] and EN.damage(low["picked"]["now"]) > EN.FAR * low["picked"]["instead"]["damage"] > 0, ("the skill with much more damage counts", low.get("picked")))
-his, item = weak_(WEAK, "Spark (2)"); check("picked" not in his and item["now"] == his["now"], "the one he picks himself counts, however small")
-gone, _i = weak_(WEAK, "Nobody has it"); check(gone["picked"]["label"] == "Spark" and "instead" in gone["picked"], "a pick from another character")
+loaded(WEAK, {}); many, _err = ask(e.ask, "skills", {}); far = EN.damage(many["skills"][1]["now"]) / EN.damage(many["skills"][0]["now"]); check(far > EN.FAR, ("the two skills of the test are far enough apart", far))
+low, item = weak_(WEAK); check(low["main"] == 1 and low["picked"]["label"] == "Spark (2)" and low["picked"]["instead"]["label"] == "Spark" and low["picked"]["now"] == item["now"] and EN.damage(low["picked"]["now"]) > EN.FAR * low["picked"]["instead"]["damage"] > 0, ("the skill with much more damage counts", low.get("picked")))
+his, item = weak_(WEAK, "Spark"); check("picked" not in his and item["now"] == his["now"], "the one he picks himself counts, however small")
+gone, _i = weak_(WEAK, "Nobody has it"); check(gone["picked"]["label"] == "Spark (2)" and "instead" in gone["picked"], "a pick from another character")
 t = time.time(); again, err = ask(e.ask, "skills", {}); check(time.time() - t < .2 and [x["label"] for x in again["skills"]] == ["Spark", "Spark (2)"] and "now" in again["skills"][0], "it knows every skill's damage already")
-one = lambda i, d, avg=False: {"index": i, "label": f"S{i}", "now": {"CombinedDPS": d}, "average": avg}
+one = lambda i, d, avg=False, cond=False, key="CombinedDPS": {"index": i, "label": f"S{i}", "now": {key: d}, "average": avg, "cond": cond}
 check(EN.best_skill({"main": 1, "skills": [one(1, 100), one(2, 250)]}) is None and EN.best_skill({"main": 1, "skills": [one(1, 100), one(2, 5000, True)]}) is None, "not far enough; a hit isn't compared with damage a second")
 check(EN.best_skill({"main": 1, "skills": [one(1, 0), one(2, 5), one(3, 9)]})["label"] == "S3" and EN.best_skill({"main": 1, "skills": [one(1, 0), one(2, 0)]}) is None and EN.best_skill({"main": 1, "skills": [one(1, 10, True), one(2, 5000)]}) is None
       and EN.best_skill({"main": 1, "skills": []}) is None, "no damage at all: the one that has some")
+check(EN.best_skill({"main": 2, "skills": [one(1, 9000), one(2, 100)]}) is None, "not the first one on the list: somebody picked it")
+check(EN.best_skill({"main": 1, "skills": [one(1, 49), one(2, 3780, cond=True), one(3, 90)]}) is None and EN.best_skill({"main": 1, "skills": [one(1, 49), one(2, 3780, cond=True), one(3, 900)]})["label"] == "S3", "one that needs corpses or a full charge: its number is out of reach")
+check(EN.best_skill({"main": 1, "skills": [one(1, 49, key="MinionDPS"), one(2, 900)]}) is None, "a minion's damage can be that of one of many")
+# for real: Spark as the first skill, with skills of which Path of Building shows a number that nobody reaches
+GEM = lambda name, id_: TWO[i:j].replace('set1="false"', 'set1="true"').replace('nameSpec="Spark"', f'nameSpec="{name}"').replace(re.search(r'skillId="([^"]+)"', TWO[i:j]).group(0), f'skillId="{id_}"').replace(re.search(r'gemId="([^"]+)"', TWO[i:j]).group(0), "")
+loaded(BOTH[:j] + GEM("Detonate Dead", "DetonateDeadPlayer") + BOTH[j:], {}); all_, err = ask(e.ask, "skills", {}); dead = next(x for x in all_["skills"] if x["label"].startswith("Detonate Dead")); check(dead["cond"] and not all_["skills"][0]["cond"], [(x["label"], x["cond"], EN.damage(x["now"])) for x in all_["skills"]])
+# the guide is an import, too: its strong skill, and only when it's asked for
+loaded(OLD); g_, err = ask(lambda x, then: e.look(x, then, {}, "", ["Spark (2)", "Spark"], far=True), WEAK); h_, err2 = ask(lambda x, then: e.look(x, then, {}, "", ["Spark (2)", "Spark"]), WEAK)
+check(not err and not err2 and g_["label"] == "Spark (2)" and h_["label"] == "Spark" and EN.damage(g_["now"]) > EN.FAR * EN.damage(h_["now"]), (err, err2, g_ and g_["label"], h_ and h_["label"]))
 # the guide's numbers, once, for one skill; then the player's own build is there again
 loaded(OLD)
 a, err = ask(lambda x, then: e.look(x, then, BD.Build(NEW).stats, "Spark"), NEW)

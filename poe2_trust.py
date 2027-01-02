@@ -26,7 +26,8 @@ import poe2_update as UP
 Site = namedtuple("Site", "name hosts why sent")
 SITES = (
     Site("Path of Exile", ("pathofexile.com", "poecdn.com"), "The official trade site: price checks, what the Craft planner can start from, upgrades for sale, stat names, pictures.",
-         "What a price check, the Craft planner, Upgrades or the Tablets page's price list looks for (item type, base, stats, rarity, item level, highest price, league)."),
+         "What a price check, the Craft planner, Upgrades, the Waystone roller or the Tablets page's price list looks for (item type, base, stats, damage, defences, waystone tier, rarity, item level, the "
+         "level your character has, highest price, league)."),
     Site("poe.ninja", ("poe.ninja",), "Prices of currency, omens, essences and runes.", "The name of your league."),
     Site("GitHub", ("github.com", "githubusercontent.com"), 'New versions of this app, and "Check my copy".',
          "Nothing about you. \"Check my copy\" asks for the SHA-256 number of the app's file: its fingerprint, the same for everybody with that version."),
@@ -34,7 +35,7 @@ SITES = (
     Site("Discord", ("discord.com", "discordapp.com"), "Only when you typed your own webhook in Settings.",
          "Your alert: a hit, or a buyer with the item and price."),
 )
-BROWSER_ONLY = ("www.craftofexile.com",)                        # opened in the player's own browser, never asked by the app
+BROWSER_ONLY = ("www.craftofexile.com", "honorcodes.github.io")  # opened in the player's own browser, never asked by the app
 
 contacted = {}
 _lock = threading.Lock()
@@ -107,7 +108,7 @@ def site_rows():
                    for h, n in sorted(now.items()) if site_of(h) is None]
 
 
-TEMPLE = "one picture of the game's window each time you press its key in the game or click \"Read the screen\"."
+TEMPLE = "one picture of the part of the screen where the game's window is, each time you press its key in the game or click \"Read the screen\". What lies over the game there is in it, too."
 
 
 def facts(safe):
@@ -130,7 +131,7 @@ def facts(safe):
                   "game's folder by itself. Yours isn't changed." if safe else
                   ". When you press \"Write filter\" in the Craft planner, it reads your loot filter and writes a new one into the game's filter folder. "
                   "Yours isn't changed.")
-               + " On the Upgrades page it reads the Path of Building file you open there, again when you save it."
+               + " On the Upgrades page it reads the Path of Building file you open there, again when you save it, and the builds you saved in the game's own build planner when you click \"From the game\"."
                + ("" if safe else " It also looks up your keys in the game's settings, to tell you when one gets in the way of a run.")),
         (True, "The whole code is public, so anyone can check this.")]
 

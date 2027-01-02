@@ -87,8 +87,8 @@ def sold(answer):
 
 
 def work(ways, ask, tell=lambda n, what: None, most=ASKS):
-    """What a tab is worth: {"rows": [{"way", "price" (Chaos Orbs, None: unknown), "n" (sellers), "why" (the total that brings it), "step", "few" (nobody sells one with that much), "worth"}], the
-    dearest first, "floor": the answer for any of this tier, "floor16", "tier", "lower": how many are of a lower tier, "asked"}. Errors of ask() go through when nothing is
+    """What a tab is worth: {"rows": [{"way", "price" (Chaos Orbs, None: unknown), "n" (sellers), "why" (the total that brings it), "step", "few" (nobody sells one with that much), "worth",
+    "rare" (few, and what is known of it costs no more than any other: its price is unknown), "open" (there was no question left for a step it reaches: it can be worth more)}], the dearest first, "floor": the answer for any of this tier, "floor16", "tier", "lower": how many are of a lower tier, "asked"}. Errors of ask() go through when nothing is
     known yet, else the tab is priced with what it got ("cut": the error)."""
     p, cut = _Plan(ways, ask, tell), None
     floor = p.ask()
@@ -132,8 +132,14 @@ def work(ways, ask, tell=lambda n, what: None, most=ASKS):
         rows = _rows(p, base, high)
         if not any(p.known.values()) and high is None:
             raise
-    rows.sort(key=lambda r: (r["price"] is None, -(r["price"] or 0), r["way"].cell))
+    rows.sort(key=lambda r: (not r["worth"], r["price"] is None, -(r["price"] or 0), r["way"].cell))
     return {"rows": rows, "floor": floor, "floor16": high, "tier": p.tier, "lower": len(ways) - len(p.ways), "asked": p.asked, "cut": cut}
+
+
+def _unasked(known, total, base):
+    """Is there a step this total reaches that could be worth more than any other, and nobody asked? The steps are asked from the top down, until one costs no more than any other."""
+    step = total // STEP * STEP
+    return step >= STEP and (not known or step < min(known) and not (sold(known[min(known)]) and known[min(known)]["price"] < WORTH * base))
 
 
 def _rows(p, base, high):
@@ -146,7 +152,9 @@ def _rows(p, base, high):
         if base is not None and base >= (price or 0):
             price, n, why, step = base, None, "", 0              # like any other
         beyond = [k for k, known in p.known.items() for v, a in known.items() if v <= w.totals[k] and not sold(a)]       # nobody, or hardly anybody, sells one with that much
-        out.append({"way": w, "price": price, "n": n, "why": why, "step": step, "few": bool(beyond), "worth": bool(beyond) or price is not None and base is not None and price >= WORTH * base})
-        if beyond and not (got and price):
-            out[-1]["why"] = f"{w.totals[beyond[0]]}% {NAME[beyond[0]]}"
+        worth = price is not None and base is not None and price >= WORTH * base                            # without a price for any of this tier there is nothing to compare with
+        if beyond and not worth:
+            price, n, why, step = None, 0, f"{w.totals[beyond[0]]}% {NAME[beyond[0]]}", 0
+        out.append({"way": w, "price": price, "n": n, "why": why, "step": step, "few": bool(beyond), "worth": worth, "rare": bool(beyond) and not worth,
+                    "open": base is not None and not worth and not beyond and any(_unasked(p.known[k], w.totals[k], base) for k in NAME)})
     return out

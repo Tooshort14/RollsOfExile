@@ -38,6 +38,12 @@ def in_hundred(p):
     return "fewer than 1 in 100" if n < 1 else "more than 99 in 100" if n > 99 else f"about {n} in 100"
 
 
+def hits(res, orbs):
+    """How many of 100 runs with so many orbs hit, in words. Too few hits for an average: the least it can be is known, so the chance is the most it can be."""
+    said = in_hundred(share(mean_of(res), orbs))
+    return said.replace("about", "at most") if res.get("mean") is None else said
+
+
 def _on(pool, names, text, targets):
     """(the mods its base can have, the copied item as poe2_regex reads it, its level), or None when the app doesn't know the base."""
     cls = targets[0].family.cls

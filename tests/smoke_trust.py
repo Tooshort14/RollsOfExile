@@ -23,7 +23,9 @@ for f in sorted(glob.glob(os.path.join(ROOT, "poe2_*.py"))):
     text = open(f, encoding="utf-8").read()
     for h in re.findall(r"https?://([A-Za-z0-9.-]+\.[a-z]{2,})", text):
         hosts.setdefault(h.lower(), os.path.basename(f))
-check(len(hosts) >= 8, hosts)
+for f in sorted(glob.glob(os.path.join(ROOT, "temple", "*.mjs"))):           # the Temple page's own part: a link there opens in the browser
+    for h in re.findall(r"https?://([A-Za-z0-9.-]+\.[a-z]{2,})", open(f, encoding="utf-8").read()): hosts.setdefault(h.lower(), os.path.basename(f))
+check(len(hosts) >= 8 and "honorcodes.github.io" in hosts, hosts)
 for h, f in hosts.items():
     check(TU.site_of(h) or h in TU.BROWSER_ONLY, (h, f, "contacts a website the page doesn't list"))
 for h in ("evil.com", "notpathofexile.com", "pathofexile.com.evil.com", "xpoe.ninja", "discord.com.evil.io"):
@@ -245,7 +247,7 @@ else:
     check("clicks" in facts[0][1] and facts[0][0] is False and "own risk" in facts[0][1], ("Full says it first", facts[0]))
     check(not re.search(r"\b\d[\d,]* (clicks|keys)", text), ("Full shows no count", text))
 check("memory" in text and "password" in text, text)
-check("hotkeys" in text and "other windows isn't kept or sent" in text and ("looks at the screen only for the Temple page: one picture of the game's window each time you press its key" if SAFE_RUN else "looks at the screen only in a run") in text and "never saved or sent" in text or not SAFE_RUN and "No picture is saved or sent" in text, ("it says that it hears keys, and what it sees of the screen", text))
+check("hotkeys" in text and "other windows isn't kept or sent" in text and ("looks at the screen only for the Temple page: one picture of the part of the screen where the game's window is, each time you press its key" if SAFE_RUN else "looks at the screen only in a run") in text and "never saved or sent" in text or not SAFE_RUN and "No picture is saved or sent" in text, ("it says that it hears keys, and what it sees of the screen", text))
 code = open(os.path.join(ROOT, "poe2_roller.py"), encoding="utf-8").read()
 def where(word):
     """The functions of the app that use this."""

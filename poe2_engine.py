@@ -295,6 +295,8 @@ function do_.skills(q)
       if not q.names then
         build.mainSocketGroup = i; again(); added()
         one.now, one.average = numbers(build.calcsTab.mainOutput), average()
+        local kinds = build.calcsTab.mainEnv.player.mainSkill.skillTypes or {}
+        one.cond = (kinds[SkillType.HasUsageCondition] or kinds[SkillType.TargetsDestructibleCorpses]) and true or false      -- it needs corpses or a full charge first: nobody does that many of them
       end
       r[#r + 1] = one
     end
@@ -966,11 +968,12 @@ class Engine:
         rewards: names of rewards from the Logbooks he says he has. They only count for a code that says nothing about the campaign's rewards: then the answer's "asks" lists them all."""
         self.q.put(("load", {"xml": xml, "saved": saved or {}, "change": change, "skill": skill, "rewards": list(rewards)}, then, True))
 
-    def look(self, xml, then, saved=None, skill="", mine=()):
+    def look(self, xml, then, saved=None, skill="", mine=(), far=False):
         """Another build's numbers, once (the guide's): then the player's own is loaded again. skill: whose damage; mine: the player's skills, his main one
         first, when he hasn't picked any: then it's the other build's main skill if he has it, or his. A build without that skill: its main one.
+        far: the other build can be an import from the game, too: its strong skill counts as its main one (best_skill). That takes a few seconds.
         The answer: "now", "label" (the skill), "skills" (all their names) and "worn" ({place: the item with its text})."""
-        self.q.put(("look", {"xml": xml, "saved": saved or {}, "skill": skill, "mine": list(mine)}, then, False))
+        self.q.put(("look", {"xml": xml, "saved": saved or {}, "skill": skill, "mine": list(mine), "far": far}, then, False))
 
     def pick_skill(self, index, then):
         self.skill = ("skill", {"index": index})
@@ -1079,7 +1082,9 @@ class Engine:
             r = self._load(n, with_["xml"], with_["saved"])
             all_ = self._one(n, "skills", {"names": True})["skills"]
             main = next((s["label"] for s in all_ if s["index"] == r["main"]), "")
-            want = with_["skill"] or (main if main in with_["mine"] or not with_["mine"] else with_["mine"][0])
+            best = best_skill(self._one(n, "skills", {})) if with_.get("far") and not with_["skill"] else None
+            its = best["label"] if best else main
+            want = with_["skill"] or (its if its in with_["mine"] or not with_["mine"] else with_["mine"][0])
             i = next((s["index"] for s in all_ if s["label"] == want), None) if want != main else None
             if i is not None:
                 r.update(self._one(n, "skill", {"index": i}))
@@ -1238,11 +1243,14 @@ FAR = 3                   # so many times the damage of the build's main skill
 def best_skill(all_):
     """The skill that counts when nobody picked one and the build's main one is far behind: an import from the game makes the first skill on the list the main one, whatever it is (a player's bow
     character, 1 Jan 2027: 301 damage a second from a unique in the second weapon set, where his Ice Shot had 35,050; the page looked for bows for the wrong one). all_: the engine's answer to
-    "skills", with the numbers. None: the build's main one stays. Hits aren't compared with damage a second."""
-    own = next((s for s in all_["skills"] if s["index"] == all_["main"]), None)
-    others = [s for s in all_["skills"] if s is not own and not s["average"] and damage(s["now"]) > 0]
+    "skills", with the numbers. None: the build's main one stays: when it isn't the first on the list (then somebody picked it), and when it's a minion's (the number can be that of one of many).
+    Left out are skills with a number that nobody reaches, because they need corpses or a full charge ("cond"). Hits aren't compared with damage a second."""
+    own = all_["skills"][0] if all_["skills"] and all_["skills"][0]["index"] == all_["main"] else None
+    if own is None or own["now"].get("MinionDPS"):
+        return None
+    others = [s for s in all_["skills"][1:] if not s["average"] and not s.get("cond") and damage(s["now"]) > 0]
     best = max(others, key=lambda s: damage(s["now"]), default=None)
-    has = damage(own["now"]) if own else 0
+    has = damage(own["now"])
     return best if best and (has <= 0 or not own["average"] and damage(best["now"]) > FAR * has) else None
 
 

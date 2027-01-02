@@ -282,6 +282,13 @@ looks = GAME.c_down; list_.clear(); a._wr_worth(); [a._poll() for _ in range(6)]
 check([x[:2] for x in list_] == [("row 1, column 1", "2.2 div")] and GAME.c_down == looks, ("not read a second time", list_))
 a.wr_worth_tree.selection = lambda: ("0",); opened = []; a._open_url = opened.append; a._wr_worth_open()
 check("map_magic_monsters" in opened[0] and "60" in opened[0] and "Test%20league" in opened[0], opened)
+# what is unknown is said, and never called worth selling
+def says(ways, ask): list_.clear(); line.clear(); a._wr_priced(dict(WP.work([WP.Way((0, i), 15, {**{k: 0 for k in WP.NAME}, **w}, False, "") for i, w in enumerate(ways)], ask), league="L", other="", when="12:00"), ""); return list(list_), line[-1]
+got, said = says([{"effectiveness": 62}, {}], lambda need: {"price": 1.0, "n": 2, "total": 2}); check(got and got[0][1] == "unknown" and "none is marked as worth selling" in said and "are worth selling" not in said, (got, said))
+got, said = says([{"effectiveness": 82}, {}, {}], lambda need: {"price": None, "n": 0, "total": 0} if need.get("effectiveness", 0) > 70 else {"price": 1.0, "n": 9, "total": 90})
+check([x[1:4] for x in got] == [("unknown", "hardly any", "82% Monster Effectiveness")] and "None of these 3 is surely worth selling" in said and "1 has a total that hardly anybody sells" in said and "2 bring about 1 chaos, like any Tier 15" in said, (got, said))
+steep = lambda need: {"price": 1 + sum(v / 10 for k, v in need.items() if k != "tier"), "n": 9, "total": 90}
+got, said = says([{k: 10 * ((i * n) % 9) for n, k in enumerate(WP.NAME, 1)} for i in range(60)], steep); check("can be worth more: there were no questions left for them" in said or "no question left for it" in said, said)
 
 # ---- the card in the real window ----
 import importlib.machinery, subprocess, sys, tempfile

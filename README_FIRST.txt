@@ -142,8 +142,8 @@ Sales
   Everyone who whispers to buy from you, with replies (Safe edition: copied for you to paste).
 
 Temple
-  Open the Temple Console in the game and press F3: the app takes one picture of the game's window,
-  reads your board, cards and medallions, and says which card goes on which tile. It never clicks.
+  Open the Temple Console in the game and press F3: the app takes one picture of the screen where
+  the game's window is, reads your board, cards and medallions, and says which card goes on which tile. It never clicks.
   "Worth selling today" shows what the currency rooms bring and how many runs they take (estimates).
   The planning is Temple Solver by HonorCodes (Mozilla Public License 2.0).
 

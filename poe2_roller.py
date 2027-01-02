@@ -225,6 +225,26 @@ def game_rect():
         return None
 
 
+def front_window():
+    """The window in front. Windows only: None elsewhere."""
+    if not IS_WIN:
+        return None
+    import ctypes
+    from ctypes import wintypes as T
+    u = ctypes.WinDLL("user32")
+    u.GetForegroundWindow.restype = T.HWND
+    return u.GetForegroundWindow()
+
+
+def game_front():
+    """window_rect() of the game when it is in front, or None. Only for a window that is really the game's (game_windows): "Path of Exile 2 - Wiki" in a browser isn't."""
+    try:
+        win = front_window()
+        return window_rect(win) if win and win in game_windows() else None
+    except Exception:
+        return None
+
+
 def window_rect(win):
     """The inside of a window of the game that needn't be in front (left, top, right, bottom), or None when it is minimised."""
     try:
@@ -4425,8 +4445,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         if not a or a["label"] != self.en_label:
             return ""
         now = f" ({self._en_short(EN.damage(self.en_now))} a second)" if self.en_now else ""
-        was = f"{self._en_short(a['instead']['damage'])} a second" if a["instead"]["damage"] else "no damage"
-        return f"Counted for {a['label']}, your skill with the most damage{now}. Your file has {a['instead']['label']} as its main skill, with {was}. Not the one you play? Pick yours in the list."
+        was = f"far less ({self._en_short(a['instead']['damage'])} a second)" if a["instead"]["damage"] else "no damage"
+        return f"Counted for {a['label']}{now}. Your file has {a['instead']['label']} as its main skill, and that one does {was}. Not the one you play? Pick yours in the list."
 
     def _en_use(self, label, then=None):
         """From here on the numbers are for this skill. then(): they are there. False: he has no such skill."""
@@ -4796,7 +4816,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                    "It's an estimate: Path of Building doesn't know every effect.")
     UP_SALE_TIP = ("Asks the trade site for items with what you have to keep and as many as possible of the stats that help you most, from the cheapest to the dearest you can pay for. For a weapon it asks for its damage instead: at least as much as "
                    "yours, the strongest first. Up to 40 of them go on your build one by one, and you see what each would do. There can be better ones it didn't try.\n\n"
-                   "The trade site allows 30 questions in ten minutes, your browser included, and one place takes three to seven. When they are used up the app waits and goes on by itself.\n\n"
+                   "The trade site allows 30 questions in ten minutes, your browser included, and one place takes three to eight, rarely more. When they are used up the app waits and goes on by itself.\n\n"
                    "Each is counted with 20% quality, your runes and your amulet's anointed passive: on a new item those cost extra. Prices are what sellers ask: an item can "
                    "be gone when you get there.")
     UP_WEIGHT = (("damage", "Damage"), ("both", "Both"), ("survivability", "Survivability"))
@@ -5347,13 +5367,14 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         seq, picked = self.up_seq, self.vars["build_skill"].get()
         stats = BD.Build(st.code).stats if st.own == PC.PobBuild(st.code).stage("").title else {}
         self.en.look(xml, lambda r, err: self.q.put(("engine", lambda: self._up_looked(r, err) if seq == self.up_seq else None)), stats,
-                     picked if picked == self.en_label else "", [self.en_label] + [s["label"] for s in self.en_names if s["label"] != self.en_label])
+                     picked if picked == self.en_label else "", [self.en_label] + [s["label"] for s in self.en_names if s["label"] != self.en_label], far=bool(self.en_auto))
 
     def _up_looked(self, r, err):
         self.up_guide = {"error": err} if err else {"now": r["now"], "label": r["label"], "gear": UG.guide_gear(r["worn"]), "spirit": r.get("spirit")}
         seq = self.up_seq
-        small = self.en_auto["instead"]["label"] if self.en_auto else ""
-        if not err and self.vars["build_skill"].get() != self.en_label != r["label"] != small:      # he hasn't picked a skill: the guide's, if he has it
+        plain = lambda label: re.sub(r" \(\d+\)$", "", label)                         # "Spark (2)": the second one of that name
+        small = bool(self.en_auto) and self.en_auto["instead"]["label"] == r.get("label") and plain(r["label"]) == plain(self.en_label) if not err else False
+        if not err and self.vars["build_skill"].get() != self.en_label != r["label"] and not small:      # he hasn't picked a skill: the guide's, if he has it
             if self._en_use(r["label"], lambda: self._up_work() if seq == self.up_seq else None):
                 self.vars["build_skill"].set(r["label"])
                 self.up_key = self._up_what()
@@ -6647,8 +6668,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                ("spirit", "Spirit", "What takes your Spirit, and the next step that switches on something more.", "a moment"),
                ("stages", "Guide's sets", "Every set of your guide on your own character, as a whole.", "a few seconds"),
                ("marks", "Before and after", "Your numbers of an earlier day, those of now and the guide's, side by side.", ""))
-    CK_TIP = ("Questions about your own character that Path of Building's engine can answer on this PC. Nothing is bought and nothing is asked on the trade site: a Search button opens it in your "
-              "browser with everything filled in.\n\nEvery gain is an estimate for your main skill in the fight picked above. Prices are poe.ninja's of the last hour. One it doesn't have is shown as unknown.")
+    CK_TIP = ("Questions about your own character that Path of Building's engine can answer on this PC. Nothing is bought, and no item is looked up on the trade site: a Search button opens it in your "
+              "browser with everything filled in (once a week the app gets the site's list of stats for that).\n\nEvery gain is an estimate for your main skill in the fight picked above. Prices are poe.ninja's of the last hour. One it doesn't have is shown as unknown.")
 
     def _ck_card(self, root):
         self.ck, self.ck_run, self.ck_notes = {}, 0, {}                                # what each found; the one that runs; what the page says by itself (Spirit, points, weapon sets)
@@ -11702,17 +11723,19 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             self._wr_worth_end(err, RED)
             return
         self.wr_worth_out = out
-        good = out["good"] = [r_ for r_ in out["rows"] if r_["worth"]]
-        rest, tier = len(out["rows"]) - len(good), f"Tier {out['tier']}"
+        good, tier = [r_ for r_ in out["rows"] if r_["worth"]], f"Tier {out['tier']}"
+        rare, left = [r_ for r_ in out["rows"] if r_["rare"]], sum(1 for r_ in out["rows"] if r_["open"])
+        out["good"], rest = good + rare, len(out["rows"]) - len(good) - len(rare) - left
         floor = out["floor"]
         any_ = self._price_words(floor["price"]) if WP.sold(floor) else ""
-        say = f"{len(good)} of {len(out['rows'])} are worth selling." if good else f"None of these {len(out['rows'])} is worth more than any other {tier}."
-        if good and rest:
-            say += f" The other {rest} bring{'s' if rest == 1 else ''} about {any_ or 'what'}{',' if any_ else ''} {'like ' if any_ else ''}any {tier}{'' if any_ else ' does'}."
-        elif not good and any_:
-            say += f" Those ask about {any_}."
-        if not any_:
-            say += f" Fewer than {WP.SELLERS} sellers have any {tier}, so there is no price to compare with."
+        say = f"{len(good)} of {len(out['rows'])} are worth selling." if good else f"None of these {len(out['rows'])} is worth more than any other {tier}." if any_ and not rare and not left else \
+            f"None of these {len(out['rows'])} is surely worth selling." if any_ else f"Fewer than {WP.SELLERS} sellers have any {tier}, so there is no price to compare with: none is marked as worth selling."
+        if any_ and rest:
+            say += f" {'The other ' if good and not rare and not left else ''}{rest} bring{'s' if rest == 1 else ''} about {any_}, like any {tier}." if good or rare or left else f" Those ask about {any_}."
+        if rare:
+            say += f" {len(rare)} {'has' if len(rare) == 1 else 'have'} a total that hardly anybody sells: the price is unknown, so look for yourself."
+        if left:
+            say += f" {left} can be worth more: there {'was' if left == 1 else 'were'} no question{'' if left == 1 else 's'} left for {'it' if left == 1 else 'them'}."
         say += f" {out['lower']} of a lower tier {'was' if out['lower'] == 1 else 'were'}n't looked at." if out["lower"] else ""
         say += f" It stopped early ({str(out['cut'])[:90]}), so some can be worth more." if out["cut"] else ""
         say += f" Estimates at {out['when']}: what sellers ask, the five cheapest on average" + (f", counted with prices from {out['other']}." if out["other"] else ".")
@@ -11720,11 +11743,12 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         tv = self.wr_worth_tree
         tv.delete(*tv.get_children())
         self._wr_pointed = None
-        for i, r_ in enumerate(good):
+        for i, r_ in enumerate(out["good"]):
             tv.insert("", "end", iid=str(i), values=(self._wr_cell_words(r_["way"].cell), self._wr_ask_words(r_), r_["n"] or ("hardly any" if r_["few"] else ""), r_["why"], r_["way"].tier))
-            self.wr_grid.set_cell(*r_["way"].cell, "sell")
-        if good:
-            tv.configure(height=min(10, len(good)))
+            if r_["worth"]:
+                self.wr_grid.set_cell(*r_["way"].cell, "sell")
+        if out["good"]:
+            tv.configure(height=min(10, len(out["good"])))
             self.wr_worth_box.grid(row=3, column=0, sticky="ew", pady=(8, 0))
             self.wr_worth_more.pack(side="left")
         best = f" The best one: {self._wr_cell_words(good[0]['way'].cell)}, {self._wr_ask_words(good[0])}." if good else ""
@@ -11738,8 +11762,8 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         """The chosen one lights up on the grid."""
         row = self._wr_worth_row()
         if self._wr_pointed:
-            self.wr_grid.set_cell(*self._wr_pointed, "sell")
-        self._wr_pointed = row["way"].cell if row else None
+            self.wr_grid.set_cell(*self._wr_pointed[0], self._wr_pointed[1])
+        self._wr_pointed = (row["way"].cell, "sell" if row["worth"] else "sel") if row else None
         if row:
             self.wr_grid.set_cell(*row["way"].cell, "work")
 
@@ -19105,7 +19129,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         limit, tier = self._num("max_chaos", 1, 100000), self.vars["est_chaos_tier"].get()
         money = self.chaos_money(limit, short=True).split(" (")[0]          # how old the prices are stands in the line above
         self.rare_lbl.config(text=f"Very rare. With your limit of {limit:,} {self.chaos_name()} Orb{'s' * (limit != 1)}"
-                                  + (f" (≈ {money})" if money else "") + f", {LR.in_hundred(LR.share(LR.mean_of(res), limit))} runs hit (estimate). "
+                                  + (f" (≈ {money})" if money else "") + f", {LR.hits(res, limit)} runs hit (estimate). "
                                   + ("Better odds with:" if LR.ways(self.targets, tier) else "The rest use them all for nothing."))
 
     def _rare_way(self, way):
@@ -19147,7 +19171,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         other = [w.label for w in LR.ways(targets, tier)] if not goal else []
         return "VERY RARE", ORANGE, (
             f"This item takes {most} ({'estimate' if known else 'estimate, and the real odds are worse: nobody knows the weights of this base'}). "
-            f"With your limit of {limit:,}, {LR.in_hundred(LR.share(LR.mean_of(res), limit))} runs hit. Nothing was used yet: press Start again to go on anyway"
+            f"With your limit of {limit:,}, {LR.hits(res, limit)} runs hit. Nothing was used yet: press Start again to go on anyway"
             + (f", or try {' or '.join([', '.join(other[:-1])] * (len(other) > 1) + other[-1:])} first." if other else "."))
 
     def chaos_more_than(self, floor):
@@ -20233,7 +20257,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             return
         name = str(name).lower()
         if name == self.__dict__.get("temple_key") and not self._running():
-            if game_rect():             # only with the game in front; the picture is taken at once, before anything else covers the board
+            if game_front():            # only with the game in front; the picture is taken at once, before anything else covers the board
                 self.q.put(("temple",))
             return
         if SAFE:                        # only the keys that read what the player copied

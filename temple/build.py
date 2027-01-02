@@ -65,7 +65,7 @@ def fingerprint():
     h = hashlib.sha256()
     for d in (SOLVER, HERE, ICONS):
         for n in sorted(os.listdir(d)):
-            if n.endswith((".mjs", ".lua", ".png")) or n in ("LICENSE", "version.json"):
+            if n.endswith((".mjs", ".lua", ".png")) or n in ("LICENSE", "libraries.txt", "version.json"):
                 with open(os.path.join(d, n), "rb") as f:
                     b = f.read()
                 h.update(n.encode() + b"\0" + (b if n.endswith(".png") else b.replace(b"\r\n", b"\n")) + b"\0")
@@ -119,8 +119,9 @@ def pack():
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         put = lambda name, blob: z.writestr(zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0)), blob, zipfile.ZIP_DEFLATED, 9)
         put("about.json", json.dumps(about, indent=1))
-        with open(os.path.join(HERE, "LICENSE"), "rb") as f:
-            put("LICENSE", f.read())
+        for name in ("LICENSE", "libraries.txt"):
+            with open(os.path.join(HERE, name), "rb") as f:
+                put(name, f.read().replace(b"\r\n", b"\n"))
         put("solver.js", code)
         with open(os.path.join(HERE, "fast.lua"), "rb") as f:
             put("fast.lua", f.read())

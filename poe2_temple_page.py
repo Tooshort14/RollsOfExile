@@ -21,6 +21,7 @@ ICON = {"access": "IconAccessChamber", "alchemy": "IconAlchemyLab", "architect":
 MEDAL = {"add": "MedallionBonusRoom", "extra": "MedallionExtraRewardRoom", "upgrade": "MedallionLevelUpRoom", "lock": "MedallionPreventDeletionOfRoom",
          "waystone": "MedallionRandomWaystoneModifier", "reroll": "MedallionRerollRemainingRewardRoom", "reward": "MedallionRerollRewardRoom"}
 ROMAN = ("", "I", "II", "III", "IV")
+MOST_POINTS = 40_000_000                     # of a picture the player opens: two 4K screens side by side have 17 million
 GOALS = (("farm", "Full temple", "Fill the temple with rooms that make each other better, leave the Architect alive and clear it every run: currency, gold and gear."),
          ("money", "Currency room", "Get one room to tier III next to your road and take the currency in it. Which one: see WORTH SELLING TODAY."),
          ("smithies", "Smithies", "Collect a Vaal Infuser from every tier III and IV forge each run and sell them. The forges stay."),
@@ -219,7 +220,7 @@ class TemplePage:
         self.key_box = ttk.Combobox(row, textvariable=self.app.vars["temple_key"], values=["Off"] + [ui.hk_show(k) for k in KEYS], state="readonly", width=9)
         self.key_box.pack(side="left", padx=(8, 0))
         self.key_box.bind("<<ComboboxSelected>>", lambda e: self.key_changed())
-        ui.InfoIcon(row, "Press it in the game with the Temple Console open. The app takes one picture of the game and reads your board, cards and medallions from it. "
+        ui.InfoIcon(row, "Press it in the game with the Temple Console open. The app takes one picture of the screen where the game's window is and reads your board, cards and medallions from it. "
                          "It presses nothing and clicks nothing.").pack(side="left", padx=(6, 0))
         self.file_btn = ttk.Button(row, text="Open a picture …", style="Small.TButton", command=self.open_picture)
         self.file_btn.pack(side="right")
@@ -343,7 +344,7 @@ class TemplePage:
 
     def key_pressed(self):
         """The player pressed the key in the game: one picture, now."""
-        self._take(self.ui.game_rect())
+        self._take(self.ui.game_front())
 
     def read_now(self):
         box = None
@@ -362,6 +363,8 @@ class TemplePage:
         if box and self.raw is None:
             self.raw = self.ui.FM.screen() or False
         bits = self.raw(box) if box and self.raw else None
+        if self.raw and hasattr(self.raw, "close"):
+            self.raw.close()                         # the memory the picture was in: nothing of it stays
         if not bits:
             return self._say_heard({"note": "The game's window couldn't be read.", "tone": "bad"})
         self.taken = box
@@ -376,6 +379,12 @@ class TemplePage:
 
     def read_file(self, path):
         try:
+            with open(path, "rb") as f:
+                head = f.read(24)
+            if not head.startswith(b"\x89PNG\r\n\x1a\n") or len(head) < 24:
+                raise ValueError("no PNG")
+            if int.from_bytes(head[16:20], "big") * int.from_bytes(head[20:24], "big") > MOST_POINTS:            # before it is opened: a small file can hold a picture that fills the memory
+                return self._say_heard({"note": "That picture is too large. Take a screenshot of the game's window only.", "tone": "bad"})
             img = tk.PhotoImage(master=self.app, file=path)
             w, h = img.width(), img.height()
             pixels = ppm(self.app.tk.call(img.name, "data", "-format", "ppm"), w, h)
@@ -747,11 +756,12 @@ class TemplePage:
                 pic.grid(row=0, column=0, rowspan=2, padx=(8, 0), pady=4)
             one = len(r["prices"]) == 1
             name = r["prices"][0][0] if one else "A Vaal Infuser every run"
-            price = say(r["low"]) if one else (f"{say(r['low'])} to {say(r['high'])}" if r["low"] is not None else say(None))
+            price = say(r["low"]) if one else (f"{say(r['low'])} to {say(r['high'])}" + (f", {r['gaps']} unknown" if r["gaps"] else "") if r["low"] is not None else say(None))
             w = max(110, room - round(150 * ui.ui_scale(self.worth_box)))
             tk.Label(f, text=f"{name}: {price}", bg="#1f232b", fg=ui.GREEN if r["id"] == top else ui.TEXT, font=("Segoe UI Semibold", 10), anchor="w", justify="left", wraplength=w).grid(
                 row=0, column=1, sticky="ew", padx=8, pady=(4, 0))
-            how = f"{r['room']} · about {r['runs']} runs to get there, unlucky {r['unlucky']}" + (" · which one is luck, the room stays" if r["stays"] else "")
+            how = f"{r['room']} · from an empty temple, half have it by run {r['runs']}, 9 in 10 by run {r['unlucky']}" + (" · which one is luck, the room stays" if r["stays"] else "") + \
+                (" · with a Sacrifice Room card every run" if r["id"] in TP.ALTAR else "")
             tk.Label(f, text=how, bg="#1f232b", fg=ui.MUTED, font=("Segoe UI", 8), anchor="w", justify="left", wraplength=w).grid(row=1, column=1, sticky="ew", padx=8, pady=(0, 4))
             btn = ttk.Button(f, text="Your goal" if going == r["id"] else "Go for it", style="Small.TButton", command=lambda i=r["id"]: self.act("goal:money=" + i))
             btn.grid(row=0, column=2, rowspan=2, padx=(0, 8))
@@ -761,7 +771,7 @@ class TemplePage:
                 ui.Tooltip(btn, "\n".join(f"{n}: {say(p)}" for n, p in r["prices"]))
         known = any(r["low"] is not None for r in rows)
         age = self.app.book.age_text() if self.app.book.when else ""
-        self.worth_lbl.config(text=("Green brings the most for each run. " if top else "") + ("Prices from poe.ninja" + (f", {age}. " if age else ". ") if known else "No prices yet. ") +
+        self.worth_lbl.config(text=("Green brings the most for each run, of the rooms with one orb and a known price. The forge isn't compared. " if top else "") + ("Prices from poe.ninja" + (f", {age}. " if age else ". ") if known else "No prices yet. ") +
                               "All of it is an estimate: the runs come from our own simulation without medallions. Using or taking what stands in a room costs you the room, only the forge stays.")
         self.worth_btn.config(text="New prices" if known else "Load prices")
 

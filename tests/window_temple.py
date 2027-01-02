@@ -56,10 +56,18 @@ for wide in (1300, 1100, 1000):
     size(a, wide, 1000); until(a, lambda: False, .5); fits(wide)
 check(not restless(a, range(1050, 1090, 3), 1000), "the page never comes to rest")
 # the key: heard only with the game in front, kept away from keys that do something already
-m.game_rect = lambda: None; K = type("K", (), {"name": "f3"}); a._on_key(K); check(a.q.empty() or all(x[0] != "temple" for x in list(a.q.queue)), "the game isn't in front")
-taken = []; t._take = taken.append; m.game_rect = lambda: (0, 0, 1920, 1080); a._on_key(K); until(a, lambda: taken, 5); check(taken == [(0, 0, 1920, 1080)], taken)
+m.game_front = lambda: None; K = type("K", (), {"name": "f3"}); a._on_key(K); check(a.q.empty() or all(x[0] != "temple" for x in list(a.q.queue)), "the game isn't in front")
+taken = []; t._take = taken.append; m.game_front = lambda: (0, 0, 1920, 1080); a._on_key(K); until(a, lambda: taken, 5); check(taken == [(0, 0, 1920, 1080)], taken)
 a.vars["temple_key"].set("F6"); t.key_changed(); check(a.temple_key == "" and "something else" in t.key_note.cget("text"), a.temple_key); a.vars["temple_key"].set("Off"); t.key_changed(); check(a.temple_key == "" and not t.key_note.winfo_ismapped(), "off")
 del t._take; t._take(None); check(until(a, lambda: "couldn't be read" in words(), 5), words()[-200:])
-bits = bytes(b"".join(bytes((px[i + 2], px[i + 1], px[i], 0)) for i in range(0, len(px), 4))); t.raw = lambda box: bits; t._take((5, 7, 5 + w, 7 + h)); until(a, lambda: not t.busy, 60); check(t.page_now["taken"] == (5, 7, 5 + w, 7 + h), "where the picture was taken")
+shut = []; bits = bytes(b"".join(bytes((px[i + 2], px[i + 1], px[i], 0)) for i in range(0, len(px), 4))); t.raw = lambda box: bits; t.raw.close = lambda: shut.append(1); t._take((5, 7, 5 + w, 7 + h)); until(a, lambda: not t.busy, 60); check(t.page_now["taken"] == (5, 7, 5 + w, 7 + h), "where the picture was taken")
+check(shut == [1], "the memory the picture was in is given back at once")
+# a picture made to fill the memory: refused before it is opened. And what isn't a PNG
+import struct, zlib
+big = os.path.join(DIR, "big.png"); chunk = lambda kind, body: struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+open(big, "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 20000, 20000, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(b"")) + chunk(b"IEND", b""))
+t.read_file(big); check(until(a, lambda: "too large" in words(), 5) and not t.busy, words()[-200:])
+open(big, "w").write("no picture"); t.read_file(big); check(until(a, lambda: "doesn't open as a picture" in words(), 5) and not t.busy, words()[-200:])
+t._say_heard({"note": "-"}); t.read_file(os.path.join(DIR, "nowhere.png")); check(until(a, lambda: "doesn't open as a picture" in words(), 5) and not t.busy, words()[-200:])
 check(not os.path.exists(m.ERROR_LOG), open(m.ERROR_LOG).read()[-900:] if os.path.exists(m.ERROR_LOG) else "")
 a._close(); print(ok, "checks passed", flush=True); os._exit(0)

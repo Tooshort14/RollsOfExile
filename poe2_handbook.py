@@ -243,7 +243,7 @@ def _gear(copy):
         step("Do you follow a build guide? Load it, too: copy its Path of Building code or pobb.in link and click here.", "Upgrades", "Paste code or link"),
         text("Two bars show how far your character is from the guide. Without a guide you still see what helps you most."),
         head("What to buy next"),
-        step("Look at the skill it counts for. A file from the game often names a small one as your main skill. Then the app takes the one with the most damage and says so. You can pick another one.", "Upgrades", "Skill"),
+        step("Look at the skill it counts for. A file from the game often names a small one as your main skill. When another one does far more damage, the app counts for that one and says so. You can pick another one.", "Upgrades", "Skill"),
         step("Say what matters more to you: damage, survivability, or both.", "Upgrades", "Both"),
         step("The list WHAT TO UPGRADE NEXT starts with the piece that brings the most. Click it to see which stats to look for."),
         step("Let it try real items: it asks the trade site and puts each one on your build.", "Upgrades", "Find it on trade"),
@@ -308,7 +308,7 @@ def _temple(full):
     return Chapter("temple", "Your temple", "Your temple", "Which card goes on which tile, so that the good rooms stay and the bad ones get lost. Without counting by yourself.", [
         head("Show it your temple"),
         step("In the game, open the Temple Console, with your cards to see. Nothing may lie over it, and the mouse should be beside the board.", "Temple", "YOUR TEMPLE"),
-        step("Press the key. F3 is set at first, you can choose another one. The app takes one picture of the game's window, reads the board, your cards and your medallions, and throws the picture away.", "Temple", "Read the screen"),
+        step("Press the key. F3 is set at first, you can choose another one. The app takes one picture of the screen where the game's window is, reads the board, your cards and your medallions, and throws the picture away.", "Temple", "Read the screen"),
         text("It never clicks in the game. You place the cards yourself, in the order of the numbers."),
         bullet("Something it can't read? It asks you what it is, instead of guessing."),
         bullet("Another screenshot tool or no Windows? Save a PNG and open it with \"Open a picture\"."),

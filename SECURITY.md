@@ -14,13 +14,13 @@ this page is about the one for Windows.)
 | | Full | Safe |
 | --- | --- | --- |
 | Presses keys, clicks, moves the mouse | Yes, in a run you start or when you press its key | **Never.** The part that could isn't in the download |
-| Looks at your screen | Only in a run, when you click **Find my orbs**, and for the Temple page. In a run: the light of the stash search in Fast mode, which cells of your stash or inventory hold something, and your Omens. For the Temple: as in the Safe edition. No picture is saved or sent | Only for the Temple page: one picture of the game's window each time you press its key in the game or click **Read the screen**. It is read on your PC and thrown away, never saved or sent |
+| Looks at your screen | Only in a run, when you click **Find my orbs**, and for the Temple page. In a run: the light of the stash search in Fast mode, which cells of your stash or inventory hold something, and your Omens. For the Temple: as in the Safe edition. No picture is saved or sent | Only for the Temple page: one picture of the part of the screen where the game's window is, each time you press its key in the game or click **Read the screen**. What lies over the game there is in it, too. It is read on your PC and thrown away, never saved or sent |
 | Uses the clipboard | Reads the items it copies, and puts texts on it | Reads it after your own key press or click, and puts replies and search texts on it for you to paste |
 
 Both editions also:
 
 - **hear your keys**, to know when you press one of the app's hotkeys, also while another window is in front. What you type in other windows isn't kept or sent.
-- **read** the game's log file (for Sales and the Map tracker), and your loot filter and Path of Building files when you ask for that. Full also looks up your keys in the game's settings.
+- **read** the game's log file (for Sales and the Map tracker), your loot filter and Path of Building files when you ask for that, and the builds in the game's own build planner when you click **From the game** on Upgrades. Full also looks up your keys in the game's settings.
 - **save** settings and logs in one folder: `%APPDATA%\PoE2Roller` for the exe, the app's own folder for the script version. While it runs, the exe unpacks itself into Windows' folder for
   temporary files. An update puts the new files in the old ones' place, with a small Windows script that then starts the app again. A loot filter goes where you save it; in Full, **Write filter** puts a new one into the game's filter folder.
 - **start** Windows' own PowerShell to show a notification, and a second copy of themselves that does the damage check. Full can start itself again as administrator when you click that, and
@@ -34,7 +34,7 @@ Like any website you visit, each one sees your internet address. The app's page 
 
 | Website | Why | What it's told |
 | --- | --- | --- |
-| Path of Exile (pathofexile.com, poecdn.com) | The official trade site: price checks, what the Craft planner can start from, upgrades for sale, stat names, pictures. | What a price check, the Craft planner, Upgrades or the Tablets page's price list looks for (item type, base, stats, rarity, item level, highest price, league). |
+| Path of Exile (pathofexile.com, poecdn.com) | The official trade site: price checks, what the Craft planner can start from, upgrades for sale, stat names, pictures. | What a price check, the Craft planner, Upgrades, the Waystone roller or the Tablets page's price list looks for (item type, base, stats, damage, defences, waystone tier, rarity, item level, the level your character has, highest price, league). |
 | poe.ninja (poe.ninja) | Prices of currency, omens, essences and runes. | The name of your league. |
 | GitHub (github.com, githubusercontent.com) | New versions of this app, and "Check my copy". | Nothing about you. "Check my copy" asks for the SHA-256 number of the app's file: its fingerprint, the same for everybody with that version. |
 | pobb.in (pobb.in) | Only when you paste a pobb.in link. | The link you pasted. |

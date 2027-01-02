@@ -63,6 +63,22 @@ check(by[0, 0]["price"] == 3 and by[0, 0]["why"] == "Tier 16" and by[0, 1]["pric
 out, by, site = price([way(0, 12, effectiveness=60), way(1, 9)]); check(out["tier"] == 12 and site.got[0] == {"tier": 12} and out["lower"] == 1, ("nothing better in the tab: the best tier there is", site.got))
 # one seller is no price
 out, by, site = price([way(0, effectiveness=62), way(1)], Site(sellers=2)); check(all(r["price"] is None for r in out["rows"]), ("two sellers: unknown, never 0", out["rows"]))
+check(not any(r["worth"] or r["open"] for r in out["rows"]), ("no price for any of the tier: nothing can be called worth selling", out["rows"]))
+# a total that nobody sells, and the step below costs what any does: its price is unknown, and the list says for which total
+class Cheap(Site):
+    def __call__(s, need):
+        a = super().__call__(need); return a if a["price"] is None or need.get("tier") == 16 else dict(a, price=1.0)
+out, by, site = price([way(0, effectiveness=80), way(1, effectiveness=30), way(2)], Cheap())
+check(by[0, 0]["rare"] and not by[0, 0]["worth"] and by[0, 0]["price"] is None and by[0, 0]["why"] == "80% Monster Effectiveness" and not by[0, 1]["rare"] and by[0, 1]["price"] == 1, ("unknown isn't 1 Chaos and isn't worth selling", by[0, 0]))
+# steps there was no question left for: not "like any other"
+class Slope(Site):
+    def __call__(s, need):
+        s.got.append(dict(need)); need = dict(need); tier = need.pop("tier"); return {"price": 1 + sum(v / 10 for v in need.values()), "n": 9, "total": 90}
+ways = [way(i, effectiveness=10 * (i % 8), rarity=10 * (i // 8 % 9), pack=10 * (i // 24 % 5), waystones=10 * (i % 15), magic_rare=10 * (i % 7)) for i in range(140)]
+out, by, site = price(ways, Slope()); left = [r for r in out["rows"] if r["open"]]
+true = lambda w_: 1 + max(w_.totals.values()) / 10
+check(left and not any(r["worth"] for r in left) and all(r["open"] or r["worth"] or true(r["way"]) < 2 * WP.WORTH + 1 for r in out["rows"]), ("what it didn't ask about is counted apart", len(left), [(r["way"].totals, true(r["way"])) for r in out["rows"] if not r["open"] and not r["worth"]][:3]))
+check(all(r["worth"] == (r["price"] is not None and r["price"] >= 2) for r in out["rows"]), "worth selling only with a price")
 # the site is busy: what it knew before counts; busy from the start: that's said
 out, by, site = price([way(0, effectiveness=62), way(1, rarity=85), way(2)], Site(dry=3)); check(isinstance(out["cut"], TR.RateLimited) and by[0, 0]["price"] == 40, (out["cut"], by[0, 0]))
 try: WP.work([way(0, effectiveness=62)], Site(dry=1)); check(False, "no error")

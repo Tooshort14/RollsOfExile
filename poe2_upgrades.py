@@ -856,7 +856,7 @@ def as_hard(row, pool, bases):
     out = DP.filters(d, 1)
     if "pdps" in out and not any("Physical" in l for l in helps):
         out = {"dps": {"min": max(1, int(d["total"]))}}
-    if "edps" in out and not any(e in l for l in helps for e in ELEMENTS):
+    if "edps" in out and (any("Physical" in l for l in helps) or not any(e in l for l in helps for e in ELEMENTS)):        # both help: a purely physical one that hits harder is as good
         del out["edps"]
     return out
 
@@ -868,9 +868,9 @@ def to_keep(row, locks):
 
 
 def hard_words(row):
-    """as_hard() for the player: "434 physical DPS", or ""."""
+    """as_hard() for the player: "434 physical DPS", "362 DPS, 204 of it elemental", or ""."""
     f = row.get("dps") or {}
-    return f"{f['pdps']['min']:,} physical DPS" if "pdps" in f else f"{f['dps']['min']:,} DPS" if "dps" in f else ""
+    return f"{f['pdps']['min']:,} physical DPS" if "pdps" in f else f"{f['dps']['min']:,} DPS" + (f", {f['edps']['min']:,} of it elemental" if "edps" in f else "") if "dps" in f else ""
 
 
 def _filters(row, level, most, attributes, lean=0, least=0):

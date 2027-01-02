@@ -261,15 +261,18 @@ class Solver:
             except Exception as e:
                 planner = None                              # whatever state it was in: the next question starts from what was saved
                 then(None, f"{type(e).__name__}: {e}"[:600])
+            job = args = then = page = None                 # nothing holds on to the picture while it waits
 
 
 # ---------------------------------------------------------------- what the rooms give
 # What stands in a room at tier III and sells on the Currency Exchange (game data by raiddex.com and poexile.com, read 1 Jan 2027). runs: how many runs it took in our
 # own simulation from an empty temple (temple/simulate.mjs: 6 cards, a third of them Paths, a run takes a tenth of the tiles): half of the temples had it by the first
-# number, 9 in 10 by the second. Without medallions; for the Altar with one Sacrifice Room card a turn.
+# number, 9 in 10 by the second. Without medallions. ALTAR: these two grow with Sacrifice Room cards, and the simulation gives one every run once the Altar stands. How often they really come, nobody has
+# counted. With one in a third of the runs it takes 10 to 13 runs (9 in 10: 30 to 33) for the Apex and 11 (27 to 29) for the Cathedral, so the page names the condition.
 ROOMS = (("corruption", "Locus of Corruption", ("Architect's Orb",), False), ("sacrifice", "Apex of Oblation", ("Vaal Cultivation Orb",), False),
          ("alchemy", "Grand Phylactory", ("Core Destabiliser",), False), ("thaumaturge", "Thaumaturge's Cathedral", ("Crystallised Corruption",), False),
          ("smithy", "Golden Forge", ("Vaal Armourer's Infuser", "Vaal Blacksmith's Infuser", "Vaal Arcanist's Infuser", "Vaal Catalysing Infuser"), True))
+ALTAR = ("sacrifice", "thaumaturge")
 RUNS = {"corruption": (8, 21), "sacrifice": (6, 16), "alchemy": (10, 21), "thaumaturge": (7, 16), "smithy": (9, 18)}
 
 
@@ -282,7 +285,7 @@ def worth(price_of):
         known = [p for _n, p in prices if p is not None]
         half, most = RUNS[rid]
         out.append({"id": rid, "room": room, "prices": prices, "stays": stays, "runs": half, "unlucky": most, "low": min(known) if known else None, "high": max(known) if known else None,
-                    "middle": statistics.median(known) if len(known) == len(names) else None, "each": known[0] / half if len(names) == 1 and known else None})
+                    "gaps": len(names) - len(known), "middle": statistics.median(known) if len(known) == len(names) else None, "each": known[0] / half if len(names) == 1 and known else None})
     return sorted(out, key=lambda r: (r["each"] is None, -(r["each"] or 0), -(r["high"] or 0)))
 
 

@@ -452,7 +452,7 @@ check(a.build.level == 81 and a.pb.level == 95 and v["own_file"].get() == "" and
 a.tabs.select(page["Upgrades"]); check(done(), ""); a._up_mine(BD.encode(OWN)); check(done(), "")
 # an import from the game: the first skill on the list is the main one, a small one (1 Jan 2027: bows for Blazing Vortex instead of Ice Shot)
 i, j = OWN.index("<Skill "), OWN.index("</Skill>") + 8; SMALL = OWN[:i] + re.sub(r'\blevel="\d+"', 'level="2"', OWN[i:j]) + OWN[i:]; was_ = v["build_skill"].get(); v["build_skill"].set("")
-a._up_mine(BD.encode(SMALL)); check(done(), ""); check(a.en_label == "Spark (2)" and "Counted for Spark (2), your skill with the most damage" in a.up_which.cget("text") and "has Spark as its main skill" in a.up_which.cget("text") and a.up_which.winfo_ismapped(),
+a._up_mine(BD.encode(SMALL)); check(done(), ""); check(a.en_label == "Spark (2)" and "Counted for Spark (2) (" in a.up_which.cget("text") and "has Spark as its main skill, and that one does far less" in a.up_which.cget("text") and a.up_which.winfo_ismapped(),
                                                        (a.en_label, a.up_which.cget("text")))
 check(v["build_skill"].get() == "" and a.up_all["now"] == a.en_now and until(lambda: len(a.en_skills) == 2), "nothing is kept that he didn't pick"); shot(a, "upgrades_which", a.up_which)
 a.tabs.select(page["Build"]); a.update(); check(a.en_which.winfo_ismapped() and a.en_which.cget("text") == a.up_which.cget("text"), a.en_which.cget("text")); a.tabs.select(page["Upgrades"]); a.update()

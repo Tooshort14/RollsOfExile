@@ -36,4 +36,7 @@ Our own simulation (temple/simulate.mjs, 300 temples each, 1 Jan 2027): an empty
 | Thaumaturge | 7 | 16 |
 | Smithy | 9 | 18 |
 
+The Sacrificial Chamber and the Thaumaturge assume a Sacrifice Room card every run once the Altar of Sacrifice stands. Nobody has counted how often it really comes. With one in a third of the runs (the same simulation):
+Sacrificial Chamber 10 to 13 runs and 30 to 33, Thaumaturge 11 and 27 to 29.
+
 They rest on the players' rules for which cards come and what is lost. Nobody has checked them against real runs. 2 of the 1,500 temples didn't have the room after 60 runs.

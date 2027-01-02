@@ -231,7 +231,9 @@ for lean in (0, 1, 2):
 F = U.best_first(dict(b_, weights=[("1% increased Physical Damage", 2.0)]), phys_, 90)["query"]["filters"]; check(F["equipment_filters"]["filters"] == b_["dps"], ("the whole list in his browser, too", F))
 check(bow_(HARD, runes=["40% increased Physical Damage"])["dps"] == b_["dps"], "without his runes: a new one gets them as well")
 cold_ = ["Adds 60 to 100 Cold Damage", "Adds 50 to 90 Fire Damage"]; e_ = bow_(cold_, good=("Adds 40 to 60 Cold Damage",)); d_ = DP.total(DP.build(BASES[BOW], cold_))
-check(e_["dps"] == {"dps": {"min": int(d_["total"])}, "edps": {"min": int(d_["ele"])}} and U.hard_words(e_) == f"{int(d_['total']):,} DPS", (e_["dps"], d_))
+check(e_["dps"] == {"dps": {"min": int(d_["total"])}, "edps": {"min": int(d_["ele"])}} and U.hard_words(e_) == f"{int(d_['total']):,} DPS, {int(d_['ele']):,} of it elemental", (e_["dps"], d_))
+both_ = ["60% increased Physical Damage", "Adds 60 to 100 Cold Damage"]; m_ = bow_(both_, good=("150% increased Physical Damage", "Adds 40 to 60 Cold Damage")); d2_ = DP.total(DP.build(BASES[BOW], both_))
+check(d2_["ele"] > .25 * d2_["total"] and m_["dps"] == {"dps": {"min": int(d2_["total"])}} and U.hard_words(m_) == f"{int(d2_['total']):,} DPS", ("both kinds help him: a purely physical bow that hits harder mustn't be left out", m_["dps"], d2_))
 check(bow_(HARD, good=("Adds 40 to 60 Cold Damage",))["dps"] == {"dps": {"min": int(does["total"])}}, "a physical bow, and physical damage doesn't help him: any kind of damage")
 for why_, none_ in (("a caster", bow_(HARD, good=("80% increased Spell Damage",))), ("only speed helps", bow_(HARD, good=("20% increased Attack Speed",))), ("a unique", bow_(HARD, rarity="UNIQUE")), ("no weapon that hits", bow_(HARD, cls="Wands")),
                     ("another kind of weapon", bow_(HARD, cls="Crossbows")), ("a base the app doesn't know", bow_(HARD, n_={})), ("an empty hand", dict(b_, worn=None, dps=U.as_hard(dict(b_, worn=None), P.data["Bows"], BASES)))):
