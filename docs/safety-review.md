@@ -1,7 +1,7 @@
 # Safety review of Rolls of Exile 0.33.0
 
 - **Commits:** [v0.32.0...v0.33.0](https://github.com/Tooshort14/RollsOfExile/compare/v0.32.0...v0.33.0)
-- **Reviewed commit:** `9f1148d0635ea51e27094458ec4af24f157c0bdf`
+- **Reviewed commit:** `3e9371b6a0e9527f34aaf7e5a0e898523726095c`
 - **Date:** January 1, 2027
 - **Who did it:** an AI agent (Claude) that didn't write the changes. It read the changes to the program since the last version before it came out (what it only searched stands at the end). This is not an independent audit by a person,
   and the changes were written with the same kind of AI, so both can miss the same thing. It says what was looked at, not that nothing bad can happen.
@@ -37,13 +37,18 @@ This review found these. They were fixed in commit f3d4252 (the first one also i
 - "From the game" on Upgrades reads the builds you saved in the game's own build planner. Neither "Is it safe?" nor SECURITY.md said so.
 - A small picture file made on purpose could fill your PC's memory when you opened it on the Temple page. Now the app looks at the size first and refuses pictures that are too large.
 
-Another check of this version found that the whole app could hang on the Temple page at some window heights, because the board and the scroll bar kept changing each other's size. Fixed in commit 7915f61. Then our
-tests on one of GitHub's Windows machines found a second loop: the page built itself again and again. Fixed in commit 9f1148d. Here both changes were only read.
+Other checks of this version found these:
+
+- **The wrong orb (Full):** the Waystone roller and Transmute & Augment used any orb that lay at an orb's place. With a Vaal Orb there, a run could have corrupted a whole tab. Now they look at the orb's name before they use it.
+  Fixed in commit 5e0bc94.
+- **A hang:** the whole app could hang on the Temple page at some window heights, because the board and the scroll bar kept changing each other's size. Fixed in commit 7915f61. Then
+  our tests on one of GitHub's Windows machines found a second loop: the page built itself again and again. Fixed in commit 9f1148d. Here both changes were only read.
 
 Found and left as it is:
 
 - Another program can still be taken for the game when its title is the game's name with a word behind it, like "Path of Exile 2 notes". Then the Temple key takes a picture of that window. It is read and thrown away like any
   other, and not sent. In Full, a chat button in the app could type its line there while the game isn't open.
+- Custom route (Full) still only looks if something lies at an orb's place, not which orb it is. So check your positions before you start it.
 - The script version's starter takes the newest quickjs-ng from PyPI, as it does with the other libraries. Only the exe files are built from fixed versions.
 
 ## What couldn't be checked
