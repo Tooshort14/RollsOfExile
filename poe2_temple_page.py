@@ -192,7 +192,7 @@ class TemplePage:
 
     def __init__(self, app, ui, folder):
         self.app, self.ui, self.pics, self.raw, self.page_now, self.open_folds = app, ui, {}, None, None, set()
-        self.solver, self.busy, self.wide, self.redraw, self.taken, self.drawn = TP.Solver(folder), False, 0, None, None, 0.0
+        self.solver, self.busy, self.wide, self.redraw, self.taken, self.drawn, self.told = TP.Solver(folder), False, 0, None, None, 0.0, None
         root = app._tab("Temple")
         root.columnconfigure(0, weight=11, uniform="t")
         root.columnconfigure(1, weight=9, uniform="t")
@@ -309,6 +309,7 @@ class TemplePage:
 
     def _ask(self, what, *args):
         self.busy = True
+        self.told = self.told if what == "page" else None
 
         def then(page, error):
             self.app.q.put(("engine", lambda: self._answer(page, error)))
@@ -379,12 +380,17 @@ class TemplePage:
         if self.raw and hasattr(self.raw, "close"):
             self.raw.close()                         # the memory the picture was in: nothing of it stays
         if not bits:
-            return self._say_heard({"note": "The game's window couldn't be read.", "tone": "bad"})
+            return self._no_picture("The game's window couldn't be read.")
         if max(max(bits[k::4 * 997], default=0) for k in range(3)) < 8:                # about 2,000 points of it, all colours
-            return self._say_heard({"note": "The picture is black: Windows gives no picture of a game in exclusive full screen. Set the game to Windowed Fullscreen in its options and press the key again.", "tone": "bad"})
+            return self._no_picture("The picture is black: Windows gives no picture of a game in exclusive full screen. Set the game to Windowed Fullscreen in its options and press the key again.")
         self.taken = box
         self._say_heard({"note": "Reading your temple …"})
         self._ask("screen", box[2] - box[0], box[3] - box[1], bits)
+
+    def _no_picture(self, why):
+        """Said until the next question: the key opens this page, and drawing it for the first time would take the words away again."""
+        self.told = {"note": why, "tone": "bad"}
+        self._say_heard(self.told)
 
     def open_picture(self):
         from tkinter import filedialog
@@ -467,7 +473,7 @@ class TemplePage:
             heard = {"note": page["unsaved"], "tone": "bad"}
         elif page.get("notice"):
             heard = {"note": page["notice"], "tone": "bad"}
-        self._say_heard(heard)
+        self._say_heard(self.told or heard)
         self._clear(self.turn)
         self._blocks(self.turn, page["blocks"])
         self.show_worth()

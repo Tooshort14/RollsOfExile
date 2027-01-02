@@ -95,6 +95,7 @@ shut = []; bits = bytes(b"".join(bytes((px[i + 2], px[i + 1], px[i], 0)) for i i
 check(shut == [1], "the memory the picture was in is given back at once")
 # a game in exclusive full screen gives a black picture: that is said, not "open the console"
 t.raw = lambda box: b"\x00\x00\x00\xff" * 64000; t._take((0, 0, 320, 200)); check(until(a, lambda: "Windowed Fullscreen" in words(), 5) and not t.busy, words()[-300:])
+t._ask("page"); until(a, lambda: not t.busy, 10); a.update(); check("Windowed Fullscreen" in words(), "the first press opens the page, and drawing it kept nothing of what was said"); do("undo"); check("Windowed Fullscreen" not in words(), "until the next step")
 # the key shows this page, whatever was open; the second click of a double click takes nothing away
 index = lambda name: next(i for i in range(a.tabs.index("end")) if a.tabs.tab(i, "text") == name)
 a.tabs.select(index("Home")); a.update(); m.game_front = lambda: None; t.key_pressed(); a.update(); check(a.tabs.tab(a.tabs.select(), "text") == "Temple", a.tabs.tab(a.tabs.select(), "text"))
