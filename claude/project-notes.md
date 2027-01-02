@@ -1756,3 +1756,33 @@ for all other items.
 - **The app doesn't list anything.** The player asked for that, too ("price check and post them"): at Ange a listing sells at once, so a wrong price costs the waystone.
 - **Not tried in the game.** Full only: Safe doesn't show the page. An idea for Safe: price the waystones he copies himself.
 
+**Which skill counts** (1 Jan 2027, a player with 50 Divine and "really bad bows" every time, in spite of the new weapon search; not released). `EN.best_skill`, `Engine._picked` / `_all`, `App._en_which`, tests/smoke_engine.py, window_upgrades.py.
+
+- **What was wrong:** his file's main skill was Blazing Vortex (301 damage a second), granted by a unique bow in his second weapon set. He plays Ice Shot (35,050). An import from the game makes the first skill on the list the main one.
+  So the page looked for bows for the wrong skill, and for the wrong bow: weapon set 2.
+- **Now:** nobody picked a skill and another one has more than 3 times the damage (`FAR`): that one counts, and the page says so in orange with both numbers. His own pick always wins, and so does the guide's skill when he has it
+  (but not when that is the small one). Hits aren't compared with damage a second. Nothing is written to `build_skill`.
+- **Costs nothing:** it needs every skill's damage (3.6 s for 11 skills), and the list on the page needs the same: worked out once for a build (`every`).
+- **On his build, on the real site (by hand, in the browser):** his bow does 257 physical DPS. With Ice Shot and up to 50 Divine the search finds +63% for 40 Divine, +64% for 44, and +50% for 5. Bows with "+2 to Level of all Attack
+  Skills" beat ones with 50 more DPS: the engine sees it, the question doesn't ask for it. Asking for it, or sorting by all DPS instead of physical, brought 4 points more at most: left as it is.
+
+**Temple page** (1 Jan 2027, the owner: "I want both", "I want their app to be incorp with ours", "yes" to the design with the small room pictures; not released). Facts of the mechanic: docs/temple.md.
+`poe2_temple.py` (no window: `Planner`, `Solver`, `worth`), `poe2_temple_page.py` (`Board`, `TemplePage`), `temple/` (the source, MPL 2.0), `data/temple.zip` (packed by `python temple/build.py`), tests/smoke_temple.py,
+temple_scene.py (a pretend console) and window_temple.py.
+
+- **Temple Solver by HonorCodes** (github.com/HonorCodes/a-temple-solver, commit 0736c57) does the planning and the reading. Its 25 files in `temple/solver` are unchanged. Ours are page.mjs (the page's logic, from its app.mjs and
+  capture.mjs), money.mjs (the goal "currency room"), reader.mjs, fast.mjs and fast.lua, names.mjs, simulate.mjs. All of them stay under the MPL. The name and the license are on the page, in the README and in the zip.
+  A new version of it: `python temple/build.py take CHECKOUT`, then pack (needs npx esbuild@0.25.12 and Pillow), then the tests. `about.json` has a fingerprint: smoke_temple says when somebody forgot to pack.
+- **QuickJS** (PyPI quickjs-ng, MIT) runs it on a thread of its own with a stack of 32 MB. It can calculate and nothing else: no files, no network. After 10 minutes without a question the memory is free again.
+- **LuaJIT for the pixels:** in QuickJS alone reading a picture took 15 to 18 s. bestMatch, imageData, evenLight, diagonalEdges, period and cardFrame are in fast.lua now: .75 s on average, the same answer bit for bit (40 pictures, and a
+  check in smoke_temple). Without lupa it still works, slowly. A picture with more than 1,600 lines is halved.
+- **The picture:** `FM.screen()` of the game's window, when the key (`temple_key`, F3) is pressed with the game in front or "Read the screen" is clicked. Nothing is saved or sent. `_take` is the only place that does it, and smoke_trust checks that.
+  "Is it safe?" and SECURITY.md used to say that Safe never looks at the screen: both say now what it does.
+- **Keys:** the chat keys win, a clash is shown under the box. On Linux and Mac there is no picture of the screen: "Open a picture" takes a PNG.
+- **Kept** in `temple.json` in the data folder, after every click that changes something. Only looking writes nothing.
+- **Currency room** (our addition): `bestTarget` makes a small layout around what already stands, `planMoney` lets Temple Solver follow it, `moneyStep` puts Quipolatl's Medallion on the room. `RUNS` in poe2_temple.py are from
+  simulate.mjs with 300 games a room.
+- **Worth selling today:** the prices every other page uses, no new website. Each row: what it gives, how many runs (half of the temples, 9 in 10). "Best" is the price per run. A Smithy gives one of four, so it has a range and is never called the best.
+- **Not tried in the game.** One real screenshot of the owner's console (1920x1080) was read without a mistake. Not known: other resolutions and HDR on a real screen, the game in another language (it reads pictures, not words, so it should work).
+- Idea, asked and not answered: the numbers on the game's own board, as an overlay that only shows.
+
