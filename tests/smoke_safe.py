@@ -48,6 +48,8 @@ check([x[0] for x in a._hk_actions()] == ["odds"], "Hotkeys page: only the craft
 a.sales = [{"who": "Buyer1", "item": "Thing", "price": "1 div", "left": 3, "top": 4, "time": "12:00"}]
 a.shop_rows = [{"id": "x1", "new": 7, "title": "Doom Song", "status": "undercut", "reason": "", "amount": 9,
                 "currency": "chaos", "mk": None, "hours": 1, "my": 9}]
+for k in m.DEFAULTS:                                                 # every position is set: without one a button stops before it gets to what Safe has to stop
+    if re.search(r"_[xy]\d?$", k): a.vars[k].set(300)
 calls = []
 for kind in (None, "chaos", "ta", "wr", "pl", "sc", "bn", "tb", "ch"):
     calls.append(("start", lambda k=kind: a.start(from_hotkey=True, kind=k)))

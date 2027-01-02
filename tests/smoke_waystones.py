@@ -236,8 +236,8 @@ class Rated(Way):
     def text(s): return super().text().replace(f"Waystone Tier: {s.tier}\n", f"Waystone Tier: {s.tier}\nMonster Effectiveness: +{s.eff}% (augmented)\nWaystone Drop Chance: +{s.drop}% (augmented)\n")
 class Shop:
     """The trade site, with the prices of 1 Jan 2027."""
-    def __init__(s): s.got = []
-    def patient(s, stop=None): return s
+    def __init__(s): s.got, s.waits = [], False
+    def patient(s, stop=None): s.waits = True; return s
     def prices(s, q, league, n):
         f = q["query"]["filters"]["map_filters"]["filters"]; s.got.append((league, {k: v["min"] for k, v in f.items()}))
         least = lambda k: f.get(k, {}).get("min", 0)
@@ -274,6 +274,7 @@ check(got[0][3] == "63% Monster Effectiveness" and got[2][3] == "Tier 16" and "3
 check(not GAME.used and not GAME.lefts and not GAME.rights and not GAME.takes, ("it only reads", GAME.used, GAME.lefts))
 check(all(l == "Test league" for l, _f in shop.got) and len(shop.got) <= WP.ASKS and {"map_tier": 15, "map_magic_monsters": 60} in [f for _l, f in shop.got], shop.got)
 check(a.wr_grid.state.get((0, 2)) == "sell" and a.wr_grid.state.get((0, 5)) != "sell", a.wr_grid.state)
+check(shop.waits, "when the site's requests are used up, it waits and goes on by itself")
 check(a._wr_look is False and a.wr_texts is None, "the next Start uses orbs again, and the next Price them reads again")
 got, said = price([Rated("Rare", SIX, drop=60)]); check(got == [] and "None of these 1 brings twice what any Tier 15 does. Any Tier 15 asks about 1 chaos" in said, said)
 got, said = price([Way("Rare", SIX, extra="Unidentified")]); check("no waystone to price" in said and not shop.got, said)

@@ -260,6 +260,13 @@ check(where("screen_part(") == {"_omen_look"} and where("FM.screen") == {"_fast_
 temple = open(os.path.join(ROOT, "poe2_temple_page.py"), encoding="utf-8").read(); take = temple[temple.index("    def _take("):temple.index("    def open_picture(")]
 check(temple.count("FM.screen") == take.count("FM.screen") == 1 and temple.count("self.raw(") == take.count("self.raw(") == 1 and temple.count("self._take(") == 2 and "open(" not in take, "the Temple page takes its picture in one place, for the key and the button, and doesn't save it")
 import poe2_temple; check(not any(w in open(poe2_temple.__file__, encoding="utf-8").read() for w in ("FM.", "screen_part", "ImageGrab", "BitBlt", "urllib", "socket")), "the planner only gets the picture: it takes none and sends nothing")
+src = open(poe2_temple.__file__, encoding="utf-8").read(); check(src.count('"w"') == 1 and not re.search(r'"[wax]b"|write_bytes', src + temple), "and writes one file, as text: the temple itself, never the picture")
+# what clicks, types or moves the mouse: only the library that Safe never loads, only in poe2_roller.py, and every function that does it stops in Safe before it gets there
+PRESS = re.compile(r"pyautogui\.(click|moveTo|press|hotkey|keyDown|keyUp|mouse|drag|scroll|write|typewrite|\w+Click)")
+for f in sorted(glob.glob(os.path.join(ROOT, "poe2_*.py"))):
+    src = open(f, encoding="utf-8").read(); check(not re.search("mouse_event|keybd_event|SendInput|SetCursorPos|Controller\\(", src) and (f.endswith("poe2_roller.py") or "pyautogui." not in src), (f, "presses or clicks in a way of its own"))
+free = {re.match(r" *def (\w+)", p).group(1) for p in re.split(r"(?m)^(?= {0,4}def )", code)[1:] for at in [PRESS.search(p)] if at and not re.search(r"\bSAFE\b|_no_input\(", p[:at.start()])}
+check(free == {"let_go", "_fast_box", "hover"}, ("these three are only called after such a stop. Any other one needs _no_input() or SAFE first", free))
 watch = " ".join(t for _g, t in TU.facts(False))
 check("stash or inventory" in watch and "Find my orbs" in watch and "stash or inventory" in open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "SECURITY.md"), encoding="utf-8").read(), ("and it says that a run looks which cells hold something", watch))
 check(all("Craft planner" in x and "item level" in x and "rarity" in x for x in (TU.SITES[0].why + TU.SITES[0].sent,)), "what the planner asks the trade site by itself")
