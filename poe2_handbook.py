@@ -44,7 +44,7 @@ def word(name, t): return _b("word", f"{name}: {t}")
 def chapters(safe, copy="Ctrl+Alt+C"):
     """Every chapter for this edition, in order."""
     full = not safe
-    return [_start(full, copy), _sell(full, copy), _craft(full, copy), _swaps(full), _gear(copy), _maps(full, copy), _numbers(full), _trouble(full, copy), _basics(copy)]
+    return [_start(full, copy), _sell(full, copy), _craft(full, copy), _swaps(full), _gear(copy), _maps(full, copy), _temple(full), _numbers(full), _trouble(full, copy), _basics(copy)]
 
 
 def _only(yes, *blocks):
@@ -243,6 +243,7 @@ def _gear(copy):
         step("Do you follow a build guide? Load it, too: copy its Path of Building code or pobb.in link and click here.", "Upgrades", "Paste code or link"),
         text("Two bars show how far your character is from the guide. Without a guide you still see what helps you most."),
         head("What to buy next"),
+        step("Look at the skill it counts for. A file from the game often names a small one as your main skill. Then the app takes the one with the most damage and says so. You can pick another one.", "Upgrades", "Skill"),
         step("Say what matters more to you: damage, survivability, or both.", "Upgrades", "Both"),
         step("The list WHAT TO UPGRADE NEXT starts with the piece that brings the most. Click it to see which stats to look for."),
         step("Let it try real items: it asks the trade site and puts each one on your build.", "Upgrades", "Find it on trade"),
@@ -300,6 +301,30 @@ def _maps(full, copy):
         *(_only(full, step("Put your hideout, invites and thank-yous on keys. One key press sends one chat command.", "Hotkeys", "Go to your hideout")) or
           [text("Leave the Sales page open while you map. It lists who whispered you for what, so you can answer between two maps.")]),
         step("Before you pick up a rare, look at its item type. The loot filter on the Craft planner makes the base you craft on stand out in big text.", "Craft planner", "LOOT FILTER"),
+    ])
+
+
+def _temple(full):
+    return Chapter("temple", "Your temple", "Your temple", "Which card goes on which tile, so that the good rooms stay and the bad ones get lost. Without counting by yourself.", [
+        head("Show it your temple"),
+        step("In the game, open the Temple Console, with your cards to see. Nothing may lie over it, and the mouse should be beside the board.", "Temple", "YOUR TEMPLE"),
+        step("Press the key. F3 is set at first, you can choose another one. The app takes one picture of the game's window, reads the board, your cards and your medallions, and throws the picture away.", "Temple", "Read the screen"),
+        text("It never clicks in the game. You place the cards yourself, in the order of the numbers."),
+        bullet("Something it can't read? It asks you what it is, instead of guessing."),
+        bullet("Another screenshot tool or no Windows? Save a PNG and open it with \"Open a picture\"."),
+        head("Every turn"),
+        step("Place the cards in the order of the list. The tile's name is on the right, and the board shows the same numbers.", "Temple", "THIS TURN"),
+        why("Some tiles are lost after every run, and the loose ends go first. So the app builds the good rooms beside the road and puts the cards you don't need at the ends, to take the losses."),
+        step("Run the rooms under \"Worth running\". The others can wait.", "Temple", "THIS TURN"),
+        step("After the run, press the key again with your next cards. The app sees what you've lost and plans the next turn.", "Temple", "Read the screen"),
+        tip("\"After the run\" shows what can get lost, and \"What may come\" how the temple could look later."),
+        head("What do you want from it?"),
+        bullet("Full temple: many rooms that make each other better, for a full clear every time. Good if you run it a lot."),
+        bullet("Currency room: one room at tier III, then you take its orb and the room is gone. Good if you want to sell something soon."),
+        bullet("Smithies, Atziri, or a layout of your own."),
+        step("See what the rooms are worth today. The orbs have live prices, and beside each one stands how many runs it takes until the room is there.", "Temple", "WORTH SELLING TODAY"),
+        careful("How many runs it takes is an estimate from 300 simulated temples that start empty. A price nobody knows is shown as unknown. And an orb for a lot of money isn't worth it if it takes you twenty runs."),
+        text("The planning is done by Temple Solver, a free program by HonorCodes, which comes with this app. Its rules are what players have measured, because the game doesn't tell."),
     ])
 
 

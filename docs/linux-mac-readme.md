@@ -10,6 +10,7 @@ It's the Safe edition, with zero automation: it never clicks, presses keys or mo
 
 - **Craft planner:** pick your stats and get the craft step by step, with chances and costs.
 - **Live helper:** copy your item in the game. It shows and says what comes next, and warns you about the wrong orb.
+- **Temple**: which card goes on which tile. Here it reads a screenshot that you save as PNG.
 - **Item check, Appraise, Vaal, Prices, Search regex, Sales, My shop, Map tracker.**
 
 The code is the same as [the Windows version's](https://github.com/Tooshort14/RollsOfExile), where the work happens. To run the code itself: `./Start_RollsOfExile.sh` (Linux) or `Start_RollsOfExile.command` (Mac).

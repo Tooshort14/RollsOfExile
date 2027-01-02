@@ -23,7 +23,7 @@ def check(c, msg):
 edition = sys.argv[1] if len(sys.argv) > 1 else ""
 if not edition:
     import poe2_handbook as HB
-    ORDER = ["start", "sell", "craft", "swaps", "gear", "maps", "numbers", "trouble", "basics"]
+    ORDER = ["start", "sell", "craft", "swaps", "gear", "maps", "temple", "numbers", "trouble", "basics"]
     AUTO = ("Chaos spam", "Transmute & Augment", "Waystone roller", "Stash scanner", "Custom route", "Net worth", "Fast mode", "F8", "F9", "Start (")
     for safe in (False, True):
         book = HB.chapters(safe)

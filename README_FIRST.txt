@@ -83,8 +83,9 @@ Search regex
   searches by name.
 
 Waystone roller (full edition)
-  Rolls waystones with Chaos Orbs until they have the mods you picked on the Search regex tab and
-  none you avoid.
+  Makes a whole tab of waystones ready: Orb of Alchemy, Exalted Orbs up to 6 modifiers, and a Vaal Orb
+  if you tick it. One with a mod you avoid (Search regex tab) gets no more orbs. "Price them" says
+  which ones are worth selling (an estimate).
 
 Tablets
   Mark the affixes: "Always keep" (one is enough), "Want" or dead. "Look up prices" asks the trade
@@ -139,6 +140,12 @@ Net worth (full edition)
 
 Sales
   Everyone who whispers to buy from you, with replies (Safe edition: copied for you to paste).
+
+Temple
+  Open the Temple Console in the game and press F3: the app takes one picture of the game's window,
+  reads your board, cards and medallions, and says which card goes on which tile. It never clicks.
+  "Worth selling today" shows what the currency rooms bring and how many runs they take (estimates).
+  The planning is Temple Solver by HonorCodes (Mozilla Public License 2.0).
 
 Map tracker
   Times every map from the game's log: how long, how many deaths, maps per hour.

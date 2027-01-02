@@ -30,6 +30,7 @@ trade_stats.json
 prices_cache.json
 tablet_prices.json
 networth.csv
+temple.json
 
 # Claude Code: this computer only
 .claude/.last_check

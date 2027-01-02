@@ -142,7 +142,7 @@ on_thread(planner)
 folder = tempfile.mkdtemp(); got = []; ready = threading.Event()
 def ask(s, what, *a):
     ready.clear(); s.ask(what, *a, then=lambda page, error: (got.append((page, error)), ready.set())); check(ready.wait(60), what); return got.pop()
-s = T.Solver(folder); page, error = ask(s, "page"); check(not error and page["phase"] == "setup" and "save" not in page and page["unsaved"] == "", error)
+s = T.Solver(folder); page, error = ask(s, "page"); check(not error and page["phase"] == "setup" and "save" not in page and page["unsaved"] == "" and not os.listdir(folder), ("only looking writes nothing", error, os.listdir(folder)))
 page, _e = ask(s, "act", "load:demo"); check(page["phase"] == "review" and os.path.exists(os.path.join(folder, T.KEPT)) and not os.path.exists(os.path.join(folder, T.KEPT + ".new")), "saved")
 page, error = ask(s, "no_such_question"); check(page is None and error, "an error comes back"); again, error = ask(s, "page"); check(not error and again["phase"] == "review" and steps(again), "and the next question works")
 other, _e = ask(T.Solver(folder), "page"); check(steps(other) == steps(again), "the next start goes on where it was")

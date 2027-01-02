@@ -128,6 +128,10 @@ themselves; they are identical (same SHA-256). New downloads: take the RollsOfEx
   are worth more than the three that go in (estimates).
 - **Net worth** (full edition): add your Stash scanner scans and track your wealth over the league.
 - **Sales**: everyone who whispers to buy from you, with replies (Safe edition: copied for you to paste).
+- **Temple**: open the Temple Console in the game and press F3. The app reads your board, cards and medallions from one picture of the game's window and says which
+  card goes on which tile, which rooms to run, and what gets lost. It never clicks: you place the cards. Goals: a full temple, one room for its currency, Smithies,
+  the way to Atziri, or your own layout. It also says what the currency rooms are worth at today's prices, and how many runs they take (estimates).
+  The planning is [Temple Solver](https://github.com/HonorCodes/a-temple-solver) by HonorCodes, which comes with the app.
 - **Map tracker**: times every map from the game's log: how long, how many deaths, maps per hour.
 - **Hotkeys**: chat keys (hideout, invite, trade, thanks...), one chat command per key press (full edition), and
   the craft odds key in both editions.
@@ -162,6 +166,7 @@ expected, and the text from the **Copy log** button.
 ## Thanks to
 
 - [Path of Building 2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2) (MIT): its engine does the damage and survivability numbers, and the stats of uniques and what gems need come from its data.
+- [Temple Solver](https://github.com/HonorCodes/a-temple-solver) by HonorCodes (Mozilla Public License 2.0): plans the temple and reads it from the picture. Its files and what we changed in them are in the folder `temple`, under that same license. The small room pictures are from Path of Exile 2 and belong to Grinding Gear Games.
 - [Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2) (MIT): the game's words in its other languages.
 - [Craft of Exile](https://www.craftofexile.com) and its community: the roll weights. [poe.ninja](https://poe.ninja): the exchange prices.
 

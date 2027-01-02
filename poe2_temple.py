@@ -255,7 +255,8 @@ class Solver:
                 else:
                     page = None
                 page = page or getattr(planner, what)(*args)
-                page["unsaved"] = self._keep(page.pop("save"))
+                text = page.pop("save")
+                page["unsaved"] = "" if what == "page" else self._keep(text)                       # only looking at it writes nothing
                 then(page, "")
             except Exception as e:
                 planner = None                              # whatever state it was in: the next question starts from what was saved
