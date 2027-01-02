@@ -276,7 +276,7 @@ def _maps(full, copy):
                step("Open Waystone roller and tick the orbs you want to use: an Orb of Alchemy, Exalted Orbs up to 6 modifiers, and a Vaal Orb at the end if you like.", "Waystone roller", "Exalted Orbs up to 6 modifiers"),
                step("It uses the mods you just picked. A waystone with one you avoid gets no more orbs. Below Tier 15 it can still go into the 3 to 1.", "Waystone roller", "Choose mods..."),
                step("Test it on the first one, then start.", "Waystone roller", "Test read"),
-               step("Which ones to sell? This asks the trade site about ten questions for the whole tab and lists the ones that bring more than the rest, with their price and where they are.", "Waystone roller", "Price them"),
+               step("Which ones to sell? This asks the trade site about ten questions for the whole tab and lists the ones that bring at least twice what any other does, with their price and where they are.", "Waystone roller", "Price them"),
                careful("This page clicks in the game for you: ban risk."),
                head("Roll your tablets"),
                *marks,
@@ -323,7 +323,7 @@ def _temple(full):
         bullet("Currency room: one room at tier III, then you take its orb and the room is gone. Good if you want to sell something soon."),
         bullet("Smithies, Atziri, or a layout of your own."),
         step("See what the rooms are worth today. The orbs have live prices, and beside each one stands how many runs it takes until the room is there.", "Temple", "WORTH SELLING TODAY"),
-        careful("How many runs it takes is an estimate from 300 simulated temples that start empty. A price nobody knows is shown as unknown. And an orb for a lot of money isn't worth it if it takes you twenty runs."),
+        careful("How many runs it takes is an estimate from 600 simulated temples for each room, all starting empty. A price nobody knows is shown as unknown. And an orb for a lot of money isn't worth it if it takes you twenty runs."),
         text("The planning is done by Temple Solver, a free program by HonorCodes, which comes with this app. Its rules are what players have measured, because the game doesn't tell."),
     ])
 

@@ -188,7 +188,7 @@ ticks()
 # ---- another orb at an orb's place (the inventory has shifted): it is never used. Vaal Orbs where the Alchemy should be corrupted ten of ten, and the page called them "Used: 10 Alchemy"
 real_go = dict(alch=ALCH, exalt=EX, vaal=VAAL)
 for at, wrong in ((ALCH, "Vaal Orb"), (EX, "Chaos Orb"), (EX, "Vaal Orb"), (EX, "Perfect Exalted Orb"), (VAAL, "Exalted Orb")):
-    wp = Way(); end, text, log, st, _c = go(wp, names={at: wrong}); check(GAME.stacks[at] == [wrong, 20] and end == "STOPPED" and "Out of" in text and any(wrong in str(l) for l in log), (wrong, end, text, GAME.used, log[-3:]))
+    wp = Way(); end, text, log, st, _c = go(wp, names={at: wrong}); check(GAME.stacks[at] == [wrong, 20] and end == "STOPPED" and text.startswith(f"{wrong} lies at the") and any(wrong in str(l) for l in log), (wrong, end, text, GAME.used, log[-3:]))
 # ---- missed clicks, empty stacks ----
 picks()
 for deaf in ({1}, {2, 3}, {4}, {1, 3, 5, 7}):
@@ -276,7 +276,7 @@ check(all(l == "Test league" for l, _f in shop.got) and len(shop.got) <= WP.ASKS
 check(a.wr_grid.state.get((0, 2)) == "sell" and a.wr_grid.state.get((0, 5)) != "sell", a.wr_grid.state)
 check(shop.waits, "when the site's requests are used up, it waits and goes on by itself")
 check(a._wr_look is False and a.wr_texts is None, "the next Start uses orbs again, and the next Price them reads again")
-got, said = price([Rated("Rare", SIX, drop=60)]); check(got == [] and "None of these 1 brings twice what any Tier 15 does. Any Tier 15 asks about 1 chaos" in said, said)
+got, said = price([Rated("Rare", SIX, drop=60)]); check(got == [] and "This one doesn't bring twice what any Tier 15 does. Sellers ask about 1 chaos for any Tier 15" in said, said)
 got, said = price([Way("Rare", SIX, extra="Unidentified")]); check("no waystone to price" in said and not shop.got, said)
 def tired(*x): raise TR.RateLimited("too many requests: try again in 9 minutes")
 shop.prices, real_ = tired, shop.prices; got, said = price(tab); check("The trade site is busy" in said and got == [], said); shop.prices = real_

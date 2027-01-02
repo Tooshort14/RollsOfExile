@@ -11742,10 +11742,10 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
         out["good"], rest = good + rare, len(out["rows"]) - len(good) - len(rare) - left
         floor = out["floor"]
         any_ = self._price_words(floor["price"]) if WP.sold(floor) else ""
-        say = f"{len(good)} of {len(out['rows'])} are worth selling." if good else f"None of these {len(out['rows'])} brings twice what any {tier} does." if any_ and not rare and not left else \
+        say = f"{len(good)} of {len(out['rows'])} are worth selling." if good else (f"None of these {len(out['rows'])} brings" if len(out["rows"]) > 1 else "This one doesn't bring") + f" twice what any {tier} does." if any_ and not rare and not left else \
             f"None of these {len(out['rows'])} is surely worth selling." if any_ else f"Fewer than {WP.SELLERS} sellers have any {tier}, so there is no price to compare with: none is marked as worth selling."
         if any_ and rest:
-            say += f" {'The other ' if good and not rare and not left else ''}{rest} bring{'s' if rest == 1 else ''} less than twice the {any_} of any {tier}." if good or rare or left else f" Any {tier} asks about {any_}."
+            say += f" {'The other ' if good and not rare and not left else ''}{rest} bring{'s' if rest == 1 else ''} less than twice the {any_} of any {tier}." if good or rare or left else f" Sellers ask about {any_} for any {tier}."
         if rare:
             say += f" {len(rare)} {'has' if len(rare) == 1 else 'have'} a total that hardly anybody sells: the price is unknown, so look for yourself."
         if left:
@@ -11986,6 +11986,12 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             q.put(("item", text, [], info))
             return text, info, rd
 
+        wrong = {}                                        # what lay at an orb's place instead
+
+        def gone(kind, orbs):
+            return (f"{wrong[kind]} lies at the {names[kind]} position. Nothing there was used: put the {orbs} there, or set the position again." if kind in wrong else
+                    f"Out of {orbs}. Check the {names[kind]} position(s).")
+
         def use(kind, x, y, before):
             """As in _ta_run: a missed click is tried again, _Stuck after 3. None when every stack is used up."""
             tries = 0
@@ -11993,15 +11999,17 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 ox, oy = stacks[kind][idx[kind]]
                 self._use_ctx = ("Waystone roller", names[kind])
                 try:
+                    wrong.pop(kind, None)
                     self._orb_ready(ox, oy, cfg, self.WR_NAMES[kind], True)          # the orb that is meant, not only any stack: a Vaal Orb there would corrupt all of them
                     self._apply_orb(ox, oy, x, y, cfg, checked=True)
                 except _NoOrb as e:
                     if e.found:
+                        wrong[kind] = e.found
                         q.put(("log", e.text(), RED))
                     self._use_ctx = None
                     idx[kind] += 1                    # empty stack, found before any click: try the next one
                     if idx[kind] < len(stacks[kind]):
-                        q.put(("log", f"{names[kind]} stack {idx[kind]} is empty, using stack {idx[kind] + 1}.",
+                        q.put(("log", f"{names[kind]} stack {idx[kind]} can't be used, now stack {idx[kind] + 1}.",
                                ACCENT))
                     continue
                 text, info, rd = read(x, y, before=before)
@@ -12070,7 +12078,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                     return "left", "the app can't count its modifiers"
                 got = use("exalt", x, y, text)
                 if got is None:
-                    result = ("STOPPED", ACCENT, "Out of Exalted Orbs. Check the Exalted Orb position(s).")
+                    result = ("STOPPED", ACCENT, gone("exalt", "Exalted Orbs"))
                     return None
                 st["exalt"] += not cfg["dry_run"]
                 exalts += 1
@@ -12083,7 +12091,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
             was = tier(text)
             got = use("vaal", x, y, text)
             if got is None:
-                result = ("STOPPED", ACCENT, "Out of Vaal Orbs. Check the Vaal position(s).")
+                result = ("STOPPED", ACCENT, gone("vaal", "Vaal Orbs"))
                 return None
             if cfg["dry_run"]:
                 return "good", ""
@@ -12165,7 +12173,7 @@ f"{'Copy the search' if SAFE else 'Search text'} gives you the next one.")
                 if rd["rarity"] in ("normal", "magic"):
                     got = use("alch", x, y, text)
                     if got is None:
-                        result = ("STOPPED", ACCENT, "Out of Orbs of Alchemy. Check the Alchemy position(s).")
+                        result = ("STOPPED", ACCENT, gone("alch", "Orbs of Alchemy"))
                         return
                     st["alch"] += not cfg["dry_run"]
                     text, info, rd = got
@@ -23692,7 +23700,7 @@ class _NoOrb(Exception):
 
     def text(self):
         if self.found:
-            return f"The {self.want} position has {self.found} on it, not a {self.want}."
+            return f"{self.found} lies at the position for: {self.want}. It wasn't used."
         return f"There's no {self.want} under the {self.want} position: you're out of them, or the position is off."
 
 

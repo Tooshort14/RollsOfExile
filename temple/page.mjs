@@ -262,7 +262,7 @@ function visits(board, now) {
   const { loot: here, beyond } = lootRooms(state, board)
   const clearing = now?.clearing && board === (state.run ? state.board : plan?.board) ? now.clearing : clearAdvice(state, board)
   const short = now?.rooms ? now : null
-  const labs = [...reachable(board)].filter((i) => sealedLab(board[i]) && !(more.money === 'alchemy' && !state.run))
+  const labs = [...reachable(board)].filter((i) => sealedLab(board[i]) && more.money !== 'alchemy')
   const crossing = labs.filter((i) => short?.rooms.some((r) => r.i === i))
   const out = []
   if (labs.length)
